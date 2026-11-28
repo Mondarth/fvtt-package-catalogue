@@ -36,7 +36,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.16",
+    "@electric-sql/pglite": "^0.6.0",
     "@inlang/paraglide-js": "^3.2.2",
     "@mondarth/accounts-contract": "workspace:*",
     "@mondarth/fvtt-package-catalogue-contract": "workspace:*",
