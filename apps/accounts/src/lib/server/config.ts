@@ -48,6 +48,9 @@ export const TestProviderUrl = given.pipe(z.url().optional());
 /** The catalogue's Patreon campaign, whose patrons are subscribed; none, and Patreon subscribes no one. */
 export const PatreonCampaignId = given;
 
+/** Patreon's creator's access or refresh token, to list the campaign's tiers; none, and they cannot be listed. */
+export const PatreonCreatorToken = given;
+
 /** Patreon's address, for the end-to-end tests' stand-in alone: Patreon's own when unset. */
 export const PatreonUrl = given.pipe(z.url().optional());
 

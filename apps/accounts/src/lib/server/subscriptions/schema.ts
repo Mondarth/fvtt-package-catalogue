@@ -8,9 +8,9 @@
  * service until the latest span of it, or of any service above it, ends (see `store.ts`). No payment details are kept:
  * a credit names its payment provider and the provider's own reference alone, where the invoice is kept.
  *
- * A user with a Patreon account linked has access too, to the services the admins set, while Patreon says they are a
- * member of Mondarth's Patreon, pledging the least amount the admins set: Patreon's answer is kept a day
- * (`patreon_memberships`, see `patreon.ts`), and makes no credits.
+ * A user with a Patreon account linked has access too, while Patreon says they are an active patron of Mondarth's
+ * campaign: to the services the admins map their pledge's tiers to (`patreon_tiers`, `patreon_tier_services`). Patreon's
+ * answer is kept a day (`patreon_memberships`, see `patreon.ts`), and makes no credits.
  *
  * What `subscription_credits`, `credit_services` and `patreon_memberships` hold of a user is on the website's
  * "What we store" page (`/privacy`): change one, change both. Services, offers and settings hold nothing of anyone.
@@ -200,9 +200,38 @@ export const patreonMemberships = pgTable('patreon_memberships', {
   askedAt: timestamp({ withTimezone: true }).notNull(),
   /** Why the last asking failed; none when Patreon answered. */
   failure: text({ enum: PATREON_FAILURES }),
+  /** The campaign's tiers Patreon says they are entitled to now, by id. */
+  tierIds: jsonb().$type<string[]>().notNull().default([]),
 });
 
-/** What admins set for the whole catalogue, by name, such as the least Patreon pledge that subscribes. */
+/** The campaign's tiers, as Patreon last listed them to its creator (see `patreon.ts`). */
+export const patreonTiers = pgTable('patreon_tiers', {
+  /** Patreon's id for it. */
+  id: text().primaryKey(),
+  title: text().notNull(),
+  /** What it costs a month, in the minor unit of the campaign's currency. */
+  amount: integer().notNull(),
+  /** Whether patrons can choose it now. */
+  published: boolean().notNull(),
+  /** When Patreon last listed it. */
+  fetchedAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+/** The services a pledge of each tier gives access to: none mapped, and it gives none. */
+export const patreonTierServices = pgTable(
+  'patreon_tier_services',
+  {
+    tierId: text()
+      .notNull()
+      .references(() => patreonTiers.id, { onDelete: 'cascade' }),
+    serviceId: text()
+      .notNull()
+      .references((): AnyPgColumn => subscriptionServices.id),
+  },
+  table => [primaryKey({ columns: [table.tierId, table.serviceId] })],
+);
+
+/** What is set for the whole of the accounts, by name, such as Patreon's creator token. */
 export const catalogueSettings = pgTable('catalogue_settings', {
   key: text().primaryKey(),
   value: jsonb().notNull(),
@@ -212,8 +241,9 @@ export const catalogueSettings = pgTable('catalogue_settings', {
 });
 
 /**
- * What a subscription gives access to: a service, such as the catalogue, in a tree. Access to one gives access to every one under it: time on `apps` gives `catalogue` and `aide` too. Never deleted once made, so that what was bought for one stays as it
- * was: one no longer offered is retired.
+ * What a subscription gives access to: a service, such as the catalogue, in a tree. Access to one gives access to every
+ * one under it: time on `apps` gives `catalogue` and `aide` too. Never deleted once made, so that what was bought for
+ * one stays as it was: one no longer offered is retired.
  */
 export const subscriptionServices = pgTable(
   'subscription_services',

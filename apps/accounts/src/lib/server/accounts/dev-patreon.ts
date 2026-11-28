@@ -10,7 +10,9 @@
  * - `GET /oauth2/authorize` asks which patron to sign in as, and `GET /choose` sends the browser back with a code;
  * - `POST /api/oauth2/token` trades the code for a token, `dev-ptoken-<patron>`, which outlives the server's restarts;
  * - `GET /api/oauth2/v2/identity` says who the token is for, and, asked for memberships, their membership of the
- *   campaign {@link DEV_CAMPAIGN}, as it was set.
+ *   campaign {@link DEV_CAMPAIGN}, as it was set, with the dearest of {@link DEV_TIERS} their pledge reaches;
+ * - `GET /api/oauth2/v2/campaigns/<campaign>` lists the campaign's tiers to its creator, whose token
+ *   ({@link DEV_CREATOR}) it takes; `POST /api/oauth2/token` refreshes it, as it trades a code.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -24,6 +26,22 @@ export const DEV_CAMPAIGN = 'dev-campaign';
 
 /** The prefix of the tokens it gives. */
 const TOKEN = 'dev-ptoken-';
+
+/** The campaign's tiers: two patrons can choose, and one they no longer can. */
+export const DEV_TIERS = [
+  { id: 'dev-tier-supporter', title: 'Supporter (£3)', amount: 300, published: true },
+  { id: 'dev-tier-patron', title: 'Patron (£5)', amount: 500, published: true },
+  { id: 'dev-tier-founder', title: 'Founder (£10)', amount: 1000, published: false },
+] as const;
+
+/**
+ * The tier a pledge reaches: the dearest that patrons can choose, at its amount or less.
+ * @param cents - The pledge
+ * @returns The tier's id, if any
+ */
+export function devTierOf(cents: number): string | undefined {
+  return DEV_TIERS.filter(tier => tier.published && tier.amount <= cents).at(-1)?.id;
+}
 
 /** A made-up patron, and their pledge to start with. */
 export interface DevPatron {
@@ -44,12 +62,16 @@ export const DEV_PATRONS: readonly DevPatron[] = [
   { id: 'patron-linus', name: 'Linus (no member)', status: null, cents: 0 },
 ];
 
-/** Where the server takes Patreon from: the app, Patreon's address and the campaign. */
+/** Where the server takes Patreon from: the app, Patreon's address, the campaign and its creator's tokens. */
 export interface PatreonSetting {
   readonly app: { readonly clientId: string; readonly clientSecret: string } | undefined;
   readonly url: string | undefined;
   readonly campaignId: string | undefined;
+  readonly creator: { readonly accessToken: string; readonly refreshToken: string } | undefined;
 }
+
+/** The stand-in creator's tokens. */
+export const DEV_CREATOR = { accessToken: 'dev-creator', refreshToken: 'dev-creator-refresh' } as const;
 
 /**
  * Patreon as the server takes it: as set, or, on the development server without a Patreon app, this stand-in.
@@ -65,6 +87,7 @@ export function devPatreon(given: PatreonSetting, siteUrl: string, dev: boolean)
     app: { clientId: 'dev-patreon', clientSecret: 'dev-patreon' },
     url: `${siteUrl}${DEV_PATREON_PATH}`,
     campaignId: given.campaignId ?? DEV_CAMPAIGN,
+    creator: DEV_CREATOR,
   };
 }
 
@@ -252,7 +275,13 @@ export function devPatreonProvider(): Middleware {
 
     if (route === 'POST /api/oauth2/token') {
       void bodyOf(request).then(body => {
-        const code = new URLSearchParams(body).get('code') ?? '';
+        const form = new URLSearchParams(body);
+        if (form.get('grant_type') === 'refresh_token') {
+          // The creator's token, refreshed: the same, as the stand-in's never expire.
+          json(200, { access_token: DEV_CREATOR.accessToken, refresh_token: DEV_CREATOR.refreshToken });
+          return;
+        }
+        const code = form.get('code') ?? '';
         const patron = codes.get(code);
         codes.delete(code);
         if (patron === undefined) {
@@ -295,7 +324,15 @@ export function devPatreonProvider(): Middleware {
                   currently_entitled_amount_cents: pledge.cents,
                   next_charge_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
                 },
-                relationships: { campaign: { data: { id: DEV_CAMPAIGN, type: 'campaign' } } },
+                relationships: {
+                  campaign: { data: { id: DEV_CAMPAIGN, type: 'campaign' } },
+                  currently_entitled_tiers: {
+                    data:
+                      pledge.status === 'active_patron' && devTierOf(pledge.cents) !== undefined
+                        ? [{ id: devTierOf(pledge.cents), type: 'tier' }]
+                        : [],
+                  },
+                },
               },
             ]
           : [];
@@ -306,6 +343,22 @@ export function devPatreonProvider(): Middleware {
           attributes: { email: `${patron.id}@dev.test`, full_name: patron.name, is_email_verified: true },
         },
         included: member,
+      });
+      return;
+    }
+
+    if (route.startsWith('GET /api/oauth2/v2/campaigns/')) {
+      if (request.headers.authorization !== `Bearer ${DEV_CREATOR.accessToken}`) {
+        json(401, { errors: [{ status: '401' }] });
+        return;
+      }
+      json(200, {
+        data: { id: route.slice('GET /api/oauth2/v2/campaigns/'.length), type: 'campaign' },
+        included: DEV_TIERS.map(({ id, title, amount, published }) => ({
+          id,
+          type: 'tier',
+          attributes: { title, amount_cents: amount, published },
+        })),
       });
       return;
     }

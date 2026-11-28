@@ -22,16 +22,22 @@
   const DONE: Readonly<Record<string, () => string>> = {
     create: m.admin_done_create,
     retire: m.admin_done_retire,
-    patreon: m.admin_done_patreon,
+    patreonTiers: m.admin_done_patreon,
+    patreonTier: m.admin_done_patreon_tier,
   };
 
   const { date } = useDates();
   const problem = $derived(form !== null && 'problem' in form ? form.problem : undefined);
-  const minimum = $derived(
-    data.patreonMinimum === undefined || data.patreonMinimum === null
-      ? null
-      : formatPrice(data.patreonMinimum.currency, data.patreonMinimum.amount, getLocale()),
-  );
+  /** What a Patreon action was refused for, if it was: the tiers not listed, or a tier's services not saved. */
+  const patreonProblem = $derived(form !== null && 'patreon' in form ? form.patreon : undefined);
+  const PATREON_PROBLEMS = {
+    unavailable: m.admin_patreon_tiers_unavailable,
+    failed: m.admin_patreon_tiers_failed,
+    services: m.admin_patreon_tier_problem,
+    tier: m.admin_patreon_tiers_failed,
+  } as const;
+  /** A tier's amount, in its currency's major unit: the campaign's currency, which Patreon does not name. */
+  const major = (minor: number) => (minor / 100).toLocaleString(getLocale(), { minimumFractionDigits: 2 });
   const given = (name: 'name' | 'months' | 'days' | 'prices') => {
     const value = form === null ? undefined : (form as Record<string, unknown>)[name];
     return typeof value === 'string' ? value : '';
@@ -224,25 +230,56 @@
   {/if}
 </section>
 
-{#if data.patreonMinimum !== undefined}
-  <section aria-labelledby="patreon-minimum">
-    <h2 id="patreon-minimum">{m.admin_patreon_heading()}</h2>
-    <p>{minimum === null ? m.admin_patreon_unset() : m.admin_patreon_set({ amount: minimum })}</p>
-    <form method="POST" action="?/patreonMinimum" class="minimum">
-      {#if problem === 'minimum'}
-        <Callout id="minimum-problem">{m.admin_patreon_problem()}</Callout>
-      {/if}
-      <label for="minimum">{m.admin_patreon_label()}</label>
-      <input
-        id="minimum"
-        name="minimum"
-        placeholder="GBP 5.00"
-        value={problem === 'minimum' && form !== null && 'minimum' in form ? form.minimum : ''}
-        aria-invalid={problem === 'minimum'}
-        aria-describedby={problem === 'minimum' ? 'minimum-problem' : 'minimum-hint'} />
-      <p id="minimum-hint" class="hint">{m.admin_patreon_hint()}</p>
-      <Button type="submit">{m.admin_patreon_save()}</Button>
+{#if data.patreonTiers !== undefined}
+  <section aria-labelledby="patreon-tiers">
+    <h2 id="patreon-tiers">{m.admin_patreon_heading()}</h2>
+    <p class="hint">{m.admin_patreon_tiers_lede()}</p>
+    {#if patreonProblem !== undefined}
+      <Callout id="patreon-problem">{PATREON_PROBLEMS[patreonProblem]()}</Callout>
+    {/if}
+    <form method="POST" action="?/patreonTiers">
+      <Button type="submit">{m.admin_patreon_tiers_fetch()}</Button>
     </form>
+    {#if data.patreonTiers.length === 0}
+      <p>{m.admin_patreon_tiers_none()}</p>
+    {:else}
+      <Table caption={m.admin_patreon_heading()} hideCaption>
+        <thead>
+          <tr>
+            <th scope="col">{m.admin_patreon_tier_column()}</th>
+            <th scope="col">{m.admin_patreon_tier_amount()}</th>
+            <th scope="col">{m.admin_patreon_tier_services()}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each data.patreonTiers as tier (tier.id)}
+            <tr>
+              <th scope="row">
+                {tier.title}
+                {#if !tier.published}<Badge>{m.admin_patreon_tier_unpublished()}</Badge>{/if}
+              </th>
+              <td>{major(tier.amount)}</td>
+              <td>
+                <form method="POST" action="?/patreonTier" class="tier">
+                  <input type="hidden" name="tier" value={tier.id} />
+                  <ServicePicker
+                    id="tier-{tier.id}"
+                    services={data.services}
+                    legend={m.admin_patreon_tier_legend({ tier: tier.title })}
+                    chosen={tier.services}
+                    required={false}
+                    problemId={patreonProblem === 'services' && form !== null && 'tier' in form && form.tier === tier.id
+                      ? 'patreon-problem'
+                      : undefined} />
+                  <Button type="submit" aria-label={m.admin_patreon_tier_save_named({ tier: tier.title })}
+                    >{m.admin_patreon_tier_save()}</Button>
+                </form>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </Table>
+    {/if}
   </section>
 {/if}
 
@@ -282,6 +319,7 @@
       id="offer-service"
       services={data.services}
       legend={m.admin_offer_services()}
+      required
       chosen={givenServices}
       problemId={problem === 'services' ? 'offer-problem' : undefined} />
     <div class="period">
@@ -369,7 +407,7 @@
   }
 
   .new,
-  .minimum {
+  .tier {
     display: grid;
     gap: var(--mdr-space-2);
     justify-items: start;

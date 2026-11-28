@@ -50,6 +50,13 @@
       "when": 1795871580409,
       "tag": "0006_introductory-claims",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795876555304,
+      "tag": "0007_patreon-tiers",
+      "breakpoints": true
     }
   ]
 }

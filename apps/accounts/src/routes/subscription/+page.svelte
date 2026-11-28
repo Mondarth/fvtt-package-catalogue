@@ -132,18 +132,13 @@
    * @returns What it means, in words
    */
   function patreonSays(patreon: NonNullable<PageProps['data']['patreon']>): string {
-    const { membership, minimum } = patreon;
+    const { membership } = patreon;
     if (membership?.failure === 'revoked' || membership?.failure === 'scope') return m.subscription_patreon_relink();
     if (membership?.checkedAt == null) return m.subscription_patreon_never();
-    if (patreon.subscribed) return m.subscription_patreon_subscribed();
+    if (patreon.subscribed) return m.subscription_patreon_subscribed({ services: namesOf(patreon.services) });
     switch (membership.patronStatus) {
       case 'active_patron':
-        return minimum === null || membership.amount === null
-          ? m.subscription_patreon_no_minimum()
-          : m.subscription_patreon_below({
-              amount: formatPrice(minimum.currency, membership.amount, getLocale()),
-              minimum: formatPrice(minimum.currency, minimum.amount, getLocale()),
-            });
+        return m.subscription_patreon_no_services();
       case 'declined_patron':
         return m.subscription_patreon_declined();
       case 'former_patron':
@@ -192,15 +187,18 @@
 {#if data.patreon !== null}
   <section aria-labelledby="patreon">
     <h2 id="patreon">{m.subscription_patreon_heading()}</h2>
-    <!-- How a pledge subscribes, for anyone it does not subscribe yet. -->
+    <!-- What each tier gives, for anyone a pledge gives nothing yet. -->
     {#if !(data.patreon.linked && data.patreon.subscribed)}
-      <p>
-        {data.patreon.minimum === null
-          ? m.subscription_patreon_intro_unset()
-          : m.subscription_patreon_intro({
-              amount: formatPrice(data.patreon.minimum.currency, data.patreon.minimum.amount, getLocale()),
-            })}
-      </p>
+      {#if data.patreon.tiers.length === 0}
+        <p>{m.subscription_patreon_intro_unset()}</p>
+      {:else}
+        <p>{m.subscription_patreon_intro()}</p>
+        <ul class="tiers">
+          {#each data.patreon.tiers as tier (tier.id)}
+            <li>{m.subscription_patreon_tier({ tier: tier.title, services: namesOf(tier.services) })}</li>
+          {/each}
+        </ul>
+      {/if}
     {/if}
     {#if patreonProblem !== null}
       <Callout id="patreon-problem"

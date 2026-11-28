@@ -271,15 +271,14 @@ it says so.
   (`known_identities`); the "What we store" page says so. They are keyed by `AUTH_SECRET`.
 - The Terms and Conditions are published at `/terms`, which every page, and the purchase consent, link to.
 
-**Patreon.** A user who links Patreon, from their **Subscription** page, is subscribed while they are a paid member of
-Mondarth's Patreon, pledging at least the least pledge set on the admin pages' **Subscriptions** page.
+**Patreon.** A user who links Patreon, from their **Subscription** page, has access while they are a paid member of Mondarth's Patreon to the services an admin maps their pledge's tiers to, on the admin pages' **Subscriptions** page. A pledge of no tier, of at least the lowest published tier's amount, counts as that tier.
 It makes no credits: Patreon is asked, with the patron's own token, as they use what a subscription gives.
 
 - Set `PATREON_CAMPAIGN_ID` to the campaign's id: Patreon's API gives it
   (`curl -H "Authorization: Bearer <creator's access token>" https://www.patreon.com/api/oauth2/v2/campaigns`, the
   creator's access token from the client's page in the developer portal), and `docker compose up -d accounts`.
-- Set the least pledge, in the campaign's currency, such as `GBP 3.00`. Until it is set, Patreon subscribes no one. It
-  counts at once, against what Patreon last said of each patron. The audit log records each change.
+- Set `PATREON_CREATOR_ACCESS_TOKEN` and `PATREON_CREATOR_REFRESH_TOKEN` to the client's Creator's Access Token and Creator's Refresh Token, from its page in the developer portal, so that the accounts can list the campaign's tiers. Patreon gives a new refresh token each time the access token is refreshed, so the accounts keep the newest in their database; set both again only to start afresh, such as after resetting them in the portal.
+- On the admin pages' **Subscriptions** page, **List the tiers from Patreon**, then tick the services each tier gives and **Save** it. Until a tier is mapped, it gives nothing. The first listing gives the lowest published tier what the least pledge gave before (Apps). A change counts at once, against what Patreon last said of each patron. The audit log records each listing and each change.
 - Patreon's answer is kept a day, then asked again; a patron can ask again at once from their **Subscription** page.
   While Patreon cannot be asked, the last answer counts for three days more. A patron whose token Patreon no longer
   takes is not subscribed by it until they link Patreon again.

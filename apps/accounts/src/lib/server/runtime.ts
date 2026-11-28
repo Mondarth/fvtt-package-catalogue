@@ -20,6 +20,8 @@ import {
   INTERNAL_API_KEYS,
   LOG_LEVEL,
   PATREON_CAMPAIGN_ID,
+  PATREON_CREATOR_ACCESS_TOKEN,
+  PATREON_CREATOR_REFRESH_TOKEN,
   PATREON_URL,
   SITE_URL,
   STRIPE_API_URL,
@@ -51,7 +53,15 @@ export const log = createLogger({ level: LOG_LEVEL });
 export const connection = connect(DATABASE_URL);
 
 const patreonSetting = devPatreon(
-  { app: providerApp(AUTH_PATREON_ID, AUTH_PATREON_SECRET), url: PATREON_URL, campaignId: PATREON_CAMPAIGN_ID },
+  {
+    app: providerApp(AUTH_PATREON_ID, AUTH_PATREON_SECRET),
+    url: PATREON_URL,
+    campaignId: PATREON_CAMPAIGN_ID,
+    creator:
+      PATREON_CREATOR_ACCESS_TOKEN === undefined || PATREON_CREATOR_REFRESH_TOKEN === undefined
+        ? undefined
+        : { accessToken: PATREON_CREATOR_ACCESS_TOKEN, refreshToken: PATREON_CREATOR_REFRESH_TOKEN },
+  },
   SITE_URL,
   import.meta.env.DEV,
 );
@@ -108,6 +118,14 @@ export const patreon =
         ...(patreonSetting.url !== undefined && { baseUrl: patreonSetting.url }),
         accessToken: async (userId, accountId) =>
           (await auth.api.getAccessToken({ body: { accountId, userId } })).accessToken,
+        creator:
+          patreonSetting.creator === undefined
+            ? undefined
+            : {
+                ...patreonSetting.creator,
+                clientId: apps.patreon.clientId,
+                clientSecret: apps.patreon.clientSecret,
+              },
       });
 
 /** Stripe, if subscription time is sold through it. */

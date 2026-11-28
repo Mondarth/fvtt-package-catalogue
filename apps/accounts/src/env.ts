@@ -9,6 +9,7 @@ import {
   InternalApiKeys,
   LogLevel,
   PatreonCampaignId,
+  PatreonCreatorToken,
   PatreonUrl,
   ProviderCredential,
   SiteUrl,
@@ -54,8 +55,17 @@ export const variables = defineEnvVars({
   AUTH_PATREON_SECRET: { description: "The Patreon client's secret.", schema: ProviderCredential },
   PATREON_CAMPAIGN_ID: {
     description:
-      "Mondarth's Patreon campaign: its patrons, at the least pledge the admins set, are subscribed. Without it, Patreon is a way to sign in alone.",
+      "Mondarth's Patreon campaign: its patrons have access to the services the admins map their tiers to. Without it, Patreon is a way to sign in alone.",
     schema: PatreonCampaignId,
+  },
+  PATREON_CREATOR_ACCESS_TOKEN: {
+    description:
+      "The Patreon client's Creator's Access Token, to list the campaign's tiers for the admins to map. Once refreshed, the accounts keep its successor.",
+    schema: PatreonCreatorToken,
+  },
+  PATREON_CREATOR_REFRESH_TOKEN: {
+    description: "The Patreon client's Creator's Refresh Token, to refresh the Creator's Access Token.",
+    schema: PatreonCreatorToken,
   },
   PATREON_URL: {
     description: "Patreon's address, for the end-to-end tests' stand-in alone. Never set in a deployment.",
