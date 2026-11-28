@@ -283,8 +283,8 @@
       if it was given by mistake or misused.
     </li>
     <li>
-      <strong>Introductory offers,</strong> where we make them, are for new accounts only, and are limited to one per person.
-      Nothing is charged when one ends, unless you buy time.
+      <strong>Introductory offers,</strong> where we make them, are for accounts that have never had the services they give,
+      and are limited to one per service per person. Nothing is charged when one ends, unless you buy time.
     </li>
   </ol>
 
@@ -469,7 +469,7 @@
     </li>
   </ul>
 
-  <p class="updated">Last updated: 25 November 2026.</p>
+  <p class="updated">Last updated: 28 November 2026.</p>
 </article>
 
 <style>
