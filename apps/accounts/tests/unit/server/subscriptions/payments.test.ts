@@ -24,6 +24,7 @@ beforeEach(async () => {
   await db.insert(users).values({ id: 'u1', name: 'One', email: 'one@example.test', handle: 'amber-fox-oak-01' });
   const offer = await subscriptions.createOffer({
     name: '1 month',
+    services: ['catalogue', 'aide'],
     months: 1,
     days: 0,
     prices: { GBP: 300 },
@@ -86,7 +87,13 @@ describe("a Stripe event's purchase", () => {
         actorId: STRIPE_ACTOR,
         action: 'payment.credit',
         subjectId: 'u1',
-        after: expect.objectContaining({ paymentIntent: 'pi_1', mode: 'test', name: '1 month' }) as unknown,
+        after: expect.objectContaining({
+          paymentIntent: 'pi_1',
+          mode: 'test',
+          name: '1 month',
+          // The time it gave each of the offer's services.
+          spans: [expect.objectContaining({ service: 'aide' }), expect.objectContaining({ service: 'catalogue' })],
+        }) as unknown,
       }),
     );
 
@@ -140,18 +147,26 @@ describe("a Stripe refund or dispute of a payment's credit", () => {
 
   it('takes back its share of time, once, audited by Stripe', async () => {
     await bought();
-    const before = (await subscriptions.status('u1')).paidUntil;
+    const before = (await subscriptions.status('u1', 'catalogue')).paidUntil;
     expect((await apply({ kind: 'refunded', paymentIntent: 'pi_1', amount: 360, refunded: 360 })).applied).toBe(
       'taken-back',
     );
-    expect((await subscriptions.status('u1')).paidUntil?.getTime()).toBeLessThan(before?.getTime() ?? 0);
+    expect((await subscriptions.status('u1', 'catalogue')).paidUntil?.getTime()).toBeLessThan(before?.getTime() ?? 0);
     expect(await credit()).toMatchObject({ refundedAmount: 360 });
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({
         actorId: STRIPE_ACTOR,
         action: 'payment.refund',
         subjectId: 'u1',
-        after: expect.objectContaining({ paymentIntent: 'pi_1', refunded: 360, amount: 360 }) as unknown,
+        before: expect.objectContaining({
+          access: { aide: expect.any(String) as unknown, catalogue: expect.any(String) as unknown },
+        }) as unknown,
+        after: expect.objectContaining({
+          paymentIntent: 'pi_1',
+          refunded: 360,
+          amount: 360,
+          access: { aide: expect.any(String) as unknown, catalogue: expect.any(String) as unknown },
+        }) as unknown,
       }),
     );
     record.mockClear();
@@ -186,6 +201,7 @@ describe("a Stripe refund or dispute of a payment's credit", () => {
   it('counts a dispute lost of a payment whose total was not kept as all of it', async () => {
     await subscriptions.credit({
       userId: 'u1',
+      services: ['catalogue'],
       source: 'payment',
       provider: 'stripe',
       externalRef: 'pi_old',

@@ -134,7 +134,8 @@ describe("a user's admin page", () => {
           } as unknown as AccountsStore,
           audit: { recent } as unknown as AuditStore,
           subscriptions: {
-            status: () => Promise.resolve({ paidUntil: null, active: false }),
+            access: () => Promise.resolve({ catalogue: new Date('2027-01-01T00:00:00Z') }),
+            services: () => Promise.resolve([{ id: 'catalogue', name: 'Catalogue', parentId: null, retiredAt: null }]),
             history: () => Promise.resolve([]),
           } as unknown as SubscriptionStore,
           adminUserIds,
@@ -144,7 +145,8 @@ describe("a user's admin page", () => {
 
   it('shows what is held of the user, and what admins did about them', async () => {
     await expect(loaded('u1', 'http://catalogue.test/admin/users/u1?done=ban')).resolves.toMatchObject({
-      subscription: { paidUntil: null, active: false },
+      access: { catalogue: new Date('2027-01-01T00:00:00Z') },
+      services: [{ id: 'catalogue', name: 'Catalogue', parentId: null, retired: false }],
       credits: [],
       user: { id: 'u1', providers: ['github'], sessions: 2, admin: false, configured: false, self: false },
       audit: [],

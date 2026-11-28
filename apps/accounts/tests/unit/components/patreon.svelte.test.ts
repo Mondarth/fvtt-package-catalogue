@@ -7,6 +7,7 @@ import User from '../../../src/routes/admin/users/[id]/+page.svelte';
 import Privacy from '../../../src/routes/privacy/+page.svelte';
 import Subscription from '../../../src/routes/subscription/+page.svelte';
 import { messagesOf } from '../support/messages.js';
+import { offersPage, subscriptionPage, userPage } from '../support/subscription-pages.js';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://catalogue.test/subscription') } }));
 vi.mock('$app/state', () => state);
@@ -40,12 +41,11 @@ describe("the subscription page's Patreon", () => {
     more: { form?: unknown; patreonDone?: string; patreonError?: string; entitlement?: Record<string, unknown> } = {},
   ) =>
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: null, active: false, patreon: false, entitled: false, ...more.entitlement },
         admin: false,
         history: [],
         offers: [],
-        introductory: null,
         purchasesRefused: false,
         patreon:
           patreon === null
@@ -53,7 +53,7 @@ describe("the subscription page's Patreon", () => {
             : { linked: true, subscribed: false, minimum: MINIMUM, membership: membership(), ...patreon },
         patreonDone: more.patreonDone ?? null,
         patreonError: more.patreonError ?? null,
-      },
+      }),
       form: more.form ?? null,
       params: {},
     } as never);
@@ -154,7 +154,7 @@ describe("the subscription page's Patreon", () => {
 describe("the offers page's least Patreon pledge", () => {
   const show = (patreonMinimum: unknown, form: unknown = null, done: string | null = null) =>
     render(Offers, {
-      data: { offers: [], refundRequests: [], disputes: [], patreonMinimum, done },
+      data: offersPage({ offers: [], refundRequests: [], disputes: [], patreonMinimum, done }),
       form,
       params: {},
     } as never);
@@ -206,7 +206,7 @@ describe("a user's admin page's Patreon", () => {
   };
   const show = (patreon: unknown) =>
     render(User, {
-      data: {
+      data: userPage({
         user: USER,
         audit: [],
         purchasesRefusedAt: null,
@@ -215,7 +215,7 @@ describe("a user's admin page's Patreon", () => {
         subscription: { paidUntil: null, active: false },
         credits: [],
         patreon,
-      },
+      }),
       form: null,
       params: { id: 'u1' },
     } as never);

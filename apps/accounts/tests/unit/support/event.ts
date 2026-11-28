@@ -19,7 +19,7 @@ export function noIdentities(standing: Partial<Awaited<ReturnType<KnownIdentitie
     remember: vi.fn<KnownIdentities['remember']>(() => Promise.resolve([])),
     rememberThese: vi.fn<KnownIdentities['rememberThese']>(() => Promise.resolve([])),
     standing: vi.fn<KnownIdentities['standing']>(() =>
-      Promise.resolve({ introductoryClaimed: false, purchasesRefusedAt: null, ...standing }),
+      Promise.resolve({ introductoryClaimed: [], purchasesRefusedAt: null, ...standing }),
     ),
     claimIntroductory: vi.fn<KnownIdentities['claimIntroductory']>(() => Promise.resolve()),
     refusePurchases: vi.fn<KnownIdentities['refusePurchases']>(() => Promise.resolve()),

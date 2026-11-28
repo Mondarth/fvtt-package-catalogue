@@ -71,6 +71,8 @@ function patreonWith(more: Partial<PatreonChecker> = {}): MockChecker {
 
 const subscriptions = {
   history: () => Promise.resolve([]),
+  access: () => Promise.resolve({}),
+  services: () => Promise.resolve([]),
   activeOffers: () => Promise.resolve([]),
   processingCheckouts: () => Promise.resolve([]),
 } as unknown as SubscriptionStore;
@@ -244,6 +246,7 @@ describe("the offers page's least Patreon pledge", () => {
         locals: {
           subscriptions: {
             offers: () => Promise.resolve([]),
+            services: () => Promise.resolve([]),
             refundRequests: () => Promise.resolve([]),
             openDisputes: () => Promise.resolve([]),
           } as unknown as SubscriptionStore,
@@ -320,8 +323,9 @@ describe("a user's admin page, with Patreon", () => {
             userDetail: () => Promise.resolve({ ...USER, role: 'user', providers: [{ providerId: 'patreon' }] }),
           } as unknown as AccountsStore,
           subscriptions: {
-            status: () => Promise.resolve({ paidUntil: null, active: false }),
-            history: () => Promise.resolve(credits),
+            access: () => Promise.resolve({}),
+            services: () => Promise.resolve([]),
+            history: () => Promise.resolve((credits as object[]).map(credit => ({ spans: [], ...credit }))),
           } as unknown as SubscriptionStore,
           audit: { recent: () => Promise.resolve([]) } as unknown as AuditStore,
         },

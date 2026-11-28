@@ -47,7 +47,27 @@
   };
 
   const { date } = useDates();
-  const { paidUntil, active, patreon: byPatreon } = $derived(data.entitlement);
+  const { active, patreon: byPatreon } = $derived(data.entitlement);
+  const now = new Date();
+
+  /** Each service, by name under its parent, with how deep it is. */
+  const tree = $derived.by(() => {
+    const under = (parentId: string | null, depth: number): ((typeof data.services)[number] & { depth: number })[] =>
+      data.services
+        .filter(service => service.parentId === parentId)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .flatMap(service => [{ ...service, depth }, ...under(service.id, depth + 1)]);
+    return under(null, 0);
+  });
+  /** Each service the user has, or had, access to, in the tree's order, with when it ends or ended. */
+  const accessRows = $derived(
+    tree.flatMap(service => {
+      const end = data.access[service.id];
+      return end === undefined ? [] : [{ service, end }];
+    }),
+  );
+  const serviceName = (id: string) => data.services.find(service => service.id === id)?.name ?? id;
+  const namesOf = (ids: readonly string[]) => ids.map(serviceName).join(', ');
 
   /** What a refused Patreon action, or link, came to. */
   const PATREON_PROBLEMS: Readonly<Record<string, () => string>> = {
@@ -145,17 +165,22 @@
 
 <h1>{m.subscription_heading()}</h1>
 
-<p class="status">
-  {#if active && paidUntil !== null}
-    {m.subscription_active({ date: date(paidUntil) })}
-  {:else if byPatreon}
-    {m.subscription_by_patreon()}
-  {:else if paidUntil !== null}
-    {m.subscription_ended({ date: date(paidUntil) })}
-  {:else}
-    {m.subscription_none()}
-  {/if}
-</p>
+{#if accessRows.length > 0}
+  <ul class="status access" aria-label={m.subscription_access_label()}>
+    {#each accessRows as { service, end } (service.id)}
+      <li style:--depth={service.depth}>
+        {end > now
+          ? m.subscription_service_active({ name: service.name, date: date(end) })
+          : m.subscription_service_ended({ name: service.name, date: date(end) })}
+      </li>
+    {/each}
+  </ul>
+{/if}
+{#if byPatreon}
+  <p class="status">{m.subscription_by_patreon()}</p>
+{:else if accessRows.length === 0}
+  <p class="status">{m.subscription_none()}</p>
+{/if}
 {#if data.admin}<p class="hint">{m.subscription_admin()}</p>{/if}
 {#if !active && !byPatreon}
   <p>
@@ -231,17 +256,26 @@
       <p role="status">{m.subscription_introductory_claimed()}</p>
       <BackLink to={data.returnTo} />
     {/if}
-    {#if data.introductory !== null}
-      <!-- Free time, for an account never subscribed, once a person: claimed, not bought. -->
+    {#each data.introductory as introductory (introductory.id)}
+      <!-- Free time, for an account that never had its services, once a person a service: claimed, not bought. -->
       <div class="introductory">
-        <p>{m.subscription_introductory({ name: data.introductory.name, period: periodLabel(data.introductory) })}</p>
+        <p>
+          {m.subscription_introductory({
+            name: introductory.name,
+            services: namesOf(introductory.services),
+            period: periodLabel(introductory),
+          })}
+        </p>
         <form method="POST" action="?/claim">
-          <input type="hidden" name="offer" value={data.introductory.id} />
-          <Button type="submit" variant="primary"
-            >{m.subscription_introductory_claim({ period: periodLabel(data.introductory) })}</Button>
+          <input type="hidden" name="offer" value={introductory.id} />
+          <Button
+            type="submit"
+            variant="primary"
+            aria-label={m.subscription_introductory_claim_named({ name: introductory.name })}
+            >{m.subscription_introductory_claim({ period: periodLabel(introductory) })}</Button>
         </form>
       </div>
-    {/if}
+    {/each}
     {#if buyProblem !== undefined}
       <Callout id="buy-problem">{BUY_PROBLEMS[buyProblem]?.() ?? m.subscription_buy_problem_stripe()}</Callout>
     {:else if checkoutDone !== undefined}
@@ -273,6 +307,7 @@
           <li>
             <strong>{offer.name}</strong>
             <span>{periodLabel(offer)}</span>
+            <span class="hint">{m.subscription_offer_services({ services: namesOf(offer.services) })}</span>
             {#if offer.stripePrice !== null}
               <span class="prices">
                 {m.subscription_price_before_tax({
@@ -334,8 +369,7 @@
       <thead>
         <tr>
           <th scope="col">{m.subscription_column_purchased()}</th>
-          <th scope="col">{m.subscription_column_from()}</th>
-          <th scope="col">{m.subscription_column_until()}</th>
+          <th scope="col">{m.subscription_column_time()}</th>
           <th scope="col">{m.subscription_column_source()}</th>
           <th scope="col">{m.subscription_column_period()}</th>
           <th scope="col">{m.subscription_column_paid()}</th>
@@ -346,8 +380,19 @@
         {#each data.history as credit (credit.id)}
           <tr>
             <td>{date(credit.purchasedAt)}</td>
-            <td>{date(credit.startsAt)}</td>
-            <td>{date(credit.endsAt)}</td>
+            <td>
+              <ul class="spans">
+                {#each credit.spans as span (span.service)}
+                  <li>
+                    {m.subscription_span({
+                      service: serviceName(span.service),
+                      from: date(span.startsAt),
+                      until: date(span.endsAt),
+                    })}
+                  </li>
+                {/each}
+              </ul>
+            </td>
             <td>{SOURCES[credit.source]?.() ?? credit.source}</td>
             <td>{credit.months + credit.days > 0 ? periodLabel(credit) : '–'}</td>
             <td>{credit.paid === null ? '–' : formatPrice(credit.paid.currency, credit.paid.amount, getLocale())}</td>
@@ -377,6 +422,17 @@
 <style>
   .status {
     font-size: var(--mdr-font-size-large);
+  }
+
+  .access,
+  .spans {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .access li {
+    padding-inline-start: calc(var(--depth) * var(--mdr-space-5));
   }
 
   .hint,

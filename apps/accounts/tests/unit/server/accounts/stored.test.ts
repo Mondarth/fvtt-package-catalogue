@@ -21,6 +21,7 @@ const TABLES = [
   'last_sessions',
   'access_records',
   'known_identities',
+  'introductory_claims',
 ];
 
 describe('what the "What we store" page lists', () => {

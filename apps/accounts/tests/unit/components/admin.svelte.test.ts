@@ -7,6 +7,7 @@ import Audit from '../../../src/routes/admin/audit/+page.svelte';
 import User from '../../../src/routes/admin/users/[id]/+page.svelte';
 import Users from '../../../src/routes/admin/users/+page.svelte';
 import { messagesOf } from '../support/messages.js';
+import { userPage } from '../support/subscription-pages.js';
 
 import type { AuditRow } from '../../../src/lib/server/accounts/audit.js';
 
@@ -124,7 +125,7 @@ describe("a user's admin page", () => {
     } = {},
   ) =>
     render(User, {
-      data: {
+      data: userPage({
         user: { ...USER, ...user },
         audit: more.audit ?? [],
         purchasesRefusedAt: null,
@@ -133,7 +134,7 @@ describe("a user's admin page", () => {
         subscription: more.subscription ?? { paidUntil: null, active: false },
         credits: more.credits ?? [],
         patreon: null,
-      },
+      }),
       form: more.form ?? null,
       params: { id: 'u1' },
     } as never);

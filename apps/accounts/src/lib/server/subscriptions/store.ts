@@ -1,41 +1,63 @@
 /**
- * Subscriptions: whether a user is subscribed, until when, and the credits and offers that make it so.
+ * Subscriptions: which services a user has access to, until when, and the credits and offers that make it so.
  *
- * A user is subscribed until the latest of their credits ends. Time bought or granted is fixed when it is: it starts
- * at the later of now and when the subscription would end, and runs for its period in calendar months and days, so a
- * price changed meanwhile changes nothing already bought. A payment is credited once, however often its provider says
- * so, by its provider and reference.
+ * A credit gives each service it names a span of its own. A user has access to a service until the latest span of it,
+ * or of any service above it, ends (see `services.ts`). Time bought or granted is fixed when it is: each service's span
+ * starts at the later of now and when access to that service would otherwise end, and runs for its period in calendar
+ * months and days, so a price changed meanwhile changes nothing already bought. A credit's own start and end are the
+ * earliest and latest of its spans. A payment is credited once, however often its provider says so, by its provider
+ * and reference.
  *
  * Each change to a user's credits is made in a transaction that holds their profile, so that two at once cannot both
  * start from the same end.
  */
 import { randomUUID } from 'node:crypto';
 
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, max, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
 import { users } from '../accounts/schema.js';
 import { isUniqueViolation } from '../db/errors.js';
-import { addService, listServices } from './services.js';
+import { accessOf, addService, listServices } from './services.js';
 import { addPeriod } from './period.js';
-import { subscriptionCheckouts, subscriptionCredits, subscriptionOffers } from './schema.js';
+import {
+  creditServices,
+  offerServices,
+  subscriptionCheckouts,
+  subscriptionCredits,
+  subscriptionOffers,
+  subscriptionServices,
+} from './schema.js';
 
 import type { Database } from '../db/database.js';
 import type { Service, ServiceInput } from './services.js';
 import type { Period } from './period.js';
 import type { CheckoutStatus, CreditSource, DisputeState, OfferProviderRefs, RefundReason } from './schema.js';
 
-/** Whether a user is subscribed, and until when. */
+/** Whether a user has access to a service, and until when. */
 export interface SubscriptionStatus {
-  /** When the latest credit ends; none if there has never been one. */
+  /** When access to it ends, counting time on the services above it; none if they have never had it. */
   readonly paidUntil: Date | null;
   readonly active: boolean;
 }
 
+/** When a user's access to each service ends, counting time on the services above it: none for one never had. */
+export type Access = Readonly<Record<string, Date>>;
+
 /** A credit, as it is read back. */
 export type Credit = typeof subscriptionCredits.$inferSelect;
 
-/** An offer, as it is read back. */
-export type Offer = typeof subscriptionOffers.$inferSelect;
+/** The span a credit gives a service. */
+export interface ServiceSpan {
+  readonly service: string;
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+}
+
+/** A credit, with the span it gives each of its services. */
+export type CreditSpans = Credit & { readonly spans: readonly ServiceSpan[] };
+
+/** An offer, as it is read back, with the services it adds time to. */
+export type Offer = typeof subscriptionOffers.$inferSelect & { readonly services: readonly string[] };
 
 /** A purchase begun, as it is read back. */
 export type Checkout = typeof subscriptionCheckouts.$inferSelect;
@@ -48,9 +70,11 @@ export interface CheckoutInput {
   readonly consentedAt: Date;
 }
 
-/** Time credited for a payment or a pledge, or granted. */
+/** Time credited for a payment, or granted. */
 export interface CreditInput extends Period {
   readonly userId: string;
+  /** The services it gives time to: one at least. */
+  readonly services: readonly string[];
   readonly source: CreditSource;
   readonly provider?: string | null | undefined;
   readonly method?: string | null | undefined;
@@ -69,6 +93,8 @@ export interface OfferInput extends Period {
   /** Its id, where it was put to a provider first; a new one otherwise. */
   readonly id?: string | undefined;
   readonly name: string;
+  /** The services it adds time to: one at least. */
+  readonly services: readonly string[];
   readonly prices: Readonly<Record<string, number>>;
   readonly availableFrom?: Date | null | undefined;
   readonly availableUntil?: Date | null | undefined;
@@ -91,11 +117,11 @@ export interface TakeBack {
   readonly disputed?: DisputeState | undefined;
 }
 
-/** What taking time back did: how many days, and the subscription's end before and after. */
+/** What taking time back did: how many days, and when access to each of the credit's services ended before and after. */
 export interface TakenBack {
   readonly days: number;
-  readonly before: Date;
-  readonly after: Date;
+  readonly before: Access;
+  readonly after: Access;
 }
 
 /** Why a buyer asked for a refund, where they said: a reason they chose, and, for `other`, their own words. */
@@ -110,7 +136,7 @@ export interface RefundRequest {
   readonly handle: string;
 }
 
-/** What changing a subscription's end did. */
+/** What changing when access to a service ends did. */
 export interface Changed {
   readonly before: Date | null;
   readonly after: Date | null;
@@ -122,20 +148,23 @@ export interface SubscriptionStore {
   services(): Promise<Service[]>;
   /** Adds a service, under another or at the top. */
   addService(input: ServiceInput): Promise<Service | 'taken' | 'no-parent'>;
-  status(userId: string, now?: Date): Promise<SubscriptionStatus>;
-  /** A user's credits, the latest first. */
-  history(userId: string): Promise<Credit[]>;
+  /** Whether a user has access to a service, counting time on the services above it. */
+  status(userId: string, service: string, now?: Date): Promise<SubscriptionStatus>;
+  /** When a user's access to each service ends. */
+  access(userId: string): Promise<Access>;
+  /** A user's credits, the latest first, each with its spans. */
+  history(userId: string): Promise<CreditSpans[]>;
   /**
-   * Credits time: from the later of now and when the subscription ends, for its period.
+   * Credits time: each of its services from the later of now and when access to it ends, for its period.
    *
    * @returns The credit, or `duplicate` for a payment credited already
    */
-  credit(input: CreditInput, now?: Date): Promise<Credit | 'duplicate'>;
+  credit(input: CreditInput, now?: Date): Promise<CreditSpans | 'duplicate'>;
   /**
-   * Sets when a user's subscription ends: a later end adds a granted credit to reach it; an earlier one cuts every
-   * credit back to it, now among them, which ends it.
+   * Sets when a user's access to a service ends: a later end adds a granted credit to reach it; an earlier one cuts
+   * their own spans of it back to it, now among them, which ends them. Time on a service above it is not touched.
    */
-  setEnd(userId: string, end: Date, by: string, note: string | null, now?: Date): Promise<Changed>;
+  setEnd(userId: string, service: string, end: Date, by: string, note: string | null, now?: Date): Promise<Changed>;
   /** Every offer, the newest first, retired ones too. */
   offers(): Promise<Offer[]>;
   /** The offers on sale now. */
@@ -163,7 +192,8 @@ export interface SubscriptionStore {
   /**
    * Takes back the time a refund, or a dispute lost, paid for: its share of the credit's days, as much as has been
    * refunded of its payment in all, rounded down to whole days, and all of them once all of it has; less what earlier
-   * refunds took. The days come off the end of the subscription, wherever the credit falls in it, used or not.
+   * refunds took. The days come off the end of the user's own time on each of the credit's services, wherever the
+   * credit falls in it, used or not.
    *
    * @returns What it took, `duplicate` for nothing more refunded than already taken back, or `undefined` for no such
    *   credit
@@ -181,8 +211,8 @@ export interface SubscriptionStore {
   refundRequests(): Promise<RefundRequest[]>;
   /** The payments disputed whose disputes are still being decided, the longest open first, with their buyers. */
   openDisputes(): Promise<RefundRequest[]>;
-  /** A credit, by its id. */
-  creditById(id: string): Promise<Credit | undefined>;
+  /** A credit, by its id, with its spans. */
+  creditById(id: string): Promise<CreditSpans | undefined>;
   /** The checkout that made a credit, if one did. */
   checkoutOfCredit(creditId: string): Promise<Checkout | undefined>;
 }
@@ -218,65 +248,178 @@ const UNSETTLED: readonly CheckoutStatus[] = ['open', 'processing'];
  * @returns The store
  */
 export function subscriptionStore(db: Database): SubscriptionStore {
-  /** When a user's latest credit ends, in a transaction or not. */
-  async function paidUntil(on: Pick<Database, 'select'>, userId: string): Promise<Date | null> {
-    const [found] = await on
-      .select({ end: max(subscriptionCredits.endsAt) })
-      .from(subscriptionCredits)
-      .where(eq(subscriptionCredits.userId, userId));
-    return found?.end ?? null;
+  /** When the user's own time on each service ends: the latest of their spans of it. */
+  async function ownEnds(on: Pick<Database, 'select'>, userId: string): Promise<Map<string, Date>> {
+    const spans = await on
+      .select({ service: creditServices.serviceId, endsAt: creditServices.endsAt })
+      .from(creditServices)
+      .innerJoin(subscriptionCredits, eq(subscriptionCredits.id, creditServices.creditId))
+      .where(eq(subscriptionCredits.userId, userId))
+      .orderBy(asc(creditServices.endsAt));
+    // The latest of each service's spans is the last of it.
+    return new Map(spans.map(({ service, endsAt }) => [service, endsAt]));
+  }
+
+  /** When a user's access to each service ends, in a transaction or not. */
+  async function accessNow(on: Pick<Database, 'select'>, userId: string): Promise<Access> {
+    const list = await on
+      .select({ id: subscriptionServices.id, parentId: subscriptionServices.parentId })
+      .from(subscriptionServices);
+    return accessOf(list, await ownEnds(on, userId));
   }
 
   /** Holds a user's profile until the transaction ends, so that changes to their credits come one after another. */
   const hold = (tx: Pick<Database, 'select'>, userId: string) =>
     tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
 
+  /** The user's own spans of a service that run past a time end there; one that starts after it is left as nothing. */
+  const cut = (tx: Pick<Database, 'select' | 'update'>, userId: string, service: string, end: Date) =>
+    tx
+      .update(creditServices)
+      .set({ startsAt: sql`least(${creditServices.startsAt}, ${end.toISOString()}::timestamptz)`, endsAt: end })
+      .where(
+        and(
+          eq(creditServices.serviceId, service),
+          gt(creditServices.endsAt, end),
+          inArray(
+            creditServices.creditId,
+            tx
+              .select({ id: subscriptionCredits.id })
+              .from(subscriptionCredits)
+              .where(eq(subscriptionCredits.userId, userId)),
+          ),
+        ),
+      );
+
+  /** Sets each of the user's credits' start and end to the earliest and latest of its spans, once they change. */
+  const fitCredits = (tx: Pick<Database, 'execute'>, userId: string) =>
+    tx.execute(sql`
+      update ${subscriptionCredits} set starts_at = spans.starts, ends_at = spans.ends
+      from (
+        select credit_id, min(starts_at) as starts, max(ends_at) as ends from ${creditServices} group by credit_id
+      ) as spans
+      where spans.credit_id = ${subscriptionCredits.id} and ${subscriptionCredits.userId} = ${userId}`);
+
+  /**
+   * Makes a credit, with its spans: each service's from the later of now and when access to it ends.
+   * @returns It
+   */
+  async function makeCredit(
+    tx: Pick<Database, 'select' | 'insert'>,
+    values: Omit<typeof subscriptionCredits.$inferInsert, 'id' | 'startsAt' | 'endsAt'> & { userId: string },
+    services: readonly string[],
+    span: (from: Date) => Date,
+    now: Date,
+  ): Promise<CreditSpans> {
+    if (services.length === 0) throw new Error('A credit gives time to one service at least');
+    const access = await accessNow(tx, values.userId);
+    const spans = services.map(service => {
+      const end = access[service];
+      const startsAt = end !== undefined && end > now ? end : now;
+      return { service, startsAt, endsAt: span(startsAt) };
+    });
+    const [made] = await tx
+      .insert(subscriptionCredits)
+      .values({
+        id: randomUUID(),
+        ...values,
+        startsAt: new Date(Math.min(...spans.map(({ startsAt }) => startsAt.getTime()))),
+        endsAt: new Date(Math.max(...spans.map(({ endsAt }) => endsAt.getTime()))),
+      })
+      .returning();
+    // An insert returns what it made.
+    /* v8 ignore next */
+    if (made === undefined) throw new Error('The credit was not made');
+    await tx
+      .insert(creditServices)
+      .values(
+        spans.map(({ service, startsAt, endsAt }) => ({ creditId: made.id, serviceId: service, startsAt, endsAt })),
+      );
+    return { ...made, spans };
+  }
+
+  /** Each of some offers, with the services it adds time to. */
+  async function withServices(rows: (typeof subscriptionOffers.$inferSelect)[]): Promise<Offer[]> {
+    if (rows.length === 0) return [];
+    const links = await db
+      .select()
+      .from(offerServices)
+      .where(
+        inArray(
+          offerServices.offerId,
+          rows.map(({ id }) => id),
+        ),
+      )
+      .orderBy(asc(offerServices.serviceId));
+    return rows.map(row => ({
+      ...row,
+      services: links.filter(({ offerId }) => offerId === row.id).map(({ serviceId }) => serviceId),
+    }));
+  }
+
   return {
     services: () => listServices(db),
     addService: input => addService(db, input),
-    async status(userId, now = new Date()) {
-      const end = await paidUntil(db, userId);
+    async status(userId, service, now = new Date()) {
+      const end = (await accessNow(db, userId))[service] ?? null;
       return { paidUntil: end, active: end !== null && end > now };
     },
 
-    history: userId =>
-      db
-        .select()
-        .from(subscriptionCredits)
-        .where(eq(subscriptionCredits.userId, userId))
-        .orderBy(desc(subscriptionCredits.startsAt), desc(subscriptionCredits.createdAt)),
+    access: userId => accessNow(db, userId),
+
+    async history(userId) {
+      const [credits, spans] = await Promise.all([
+        db
+          .select()
+          .from(subscriptionCredits)
+          .where(eq(subscriptionCredits.userId, userId))
+          .orderBy(desc(subscriptionCredits.startsAt), desc(subscriptionCredits.createdAt)),
+        db
+          .select({
+            creditId: creditServices.creditId,
+            service: creditServices.serviceId,
+            startsAt: creditServices.startsAt,
+            endsAt: creditServices.endsAt,
+          })
+          .from(creditServices)
+          .innerJoin(subscriptionCredits, eq(subscriptionCredits.id, creditServices.creditId))
+          .where(eq(subscriptionCredits.userId, userId))
+          .orderBy(asc(creditServices.serviceId)),
+      ]);
+      return credits.map(credit => ({
+        ...credit,
+        spans: spans
+          .filter(({ creditId }) => creditId === credit.id)
+          .map(({ service, startsAt, endsAt }) => ({ service, startsAt, endsAt })),
+      }));
+    },
 
     async credit(input, now = new Date()) {
+      const { services, months, days, ...rest } = input;
       try {
         return await db.transaction(async tx => {
           await hold(tx, input.userId);
-          const end = await paidUntil(tx, input.userId);
-          const startsAt = end !== null && end > now ? end : now;
-          const [made] = await tx
-            .insert(subscriptionCredits)
-            .values({
-              id: randomUUID(),
-              userId: input.userId,
-              source: input.source,
-              provider: input.provider ?? null,
-              method: input.method ?? null,
-              externalRef: input.externalRef ?? null,
-              providerAccount: input.providerAccount ?? null,
-              offerId: input.offerId ?? null,
-              amountPaid: input.amountPaid ?? null,
-              currencyPaid: input.currencyPaid ?? null,
-              months: input.months,
-              days: input.days,
-              startsAt,
-              endsAt: addPeriod(startsAt, input),
-              grantedBy: input.grantedBy ?? null,
-              note: input.note ?? null,
-            })
-            .returning();
-          // An insert returns what it made.
-          /* v8 ignore next */
-          if (made === undefined) throw new Error('The credit was not made');
-          return made;
+          return makeCredit(
+            tx,
+            {
+              userId: rest.userId,
+              source: rest.source,
+              provider: rest.provider ?? null,
+              method: rest.method ?? null,
+              externalRef: rest.externalRef ?? null,
+              providerAccount: rest.providerAccount ?? null,
+              offerId: rest.offerId ?? null,
+              amountPaid: rest.amountPaid ?? null,
+              currencyPaid: rest.currencyPaid ?? null,
+              months,
+              days,
+              grantedBy: rest.grantedBy ?? null,
+              note: rest.note ?? null,
+            },
+            services,
+            from => addPeriod(from, { months, days }),
+            now,
+          );
         });
       } catch (error) {
         if (isUniqueViolation(error)) return 'duplicate';
@@ -284,40 +427,29 @@ export function subscriptionStore(db: Database): SubscriptionStore {
       }
     },
 
-    async setEnd(userId, end, by, note, now = new Date()) {
+    async setEnd(userId, service, end, by, note, now = new Date()) {
       return db.transaction(async tx => {
         await hold(tx, userId);
-        const before = await paidUntil(tx, userId);
+        const before = (await accessNow(tx, userId))[service] ?? null;
         const from = before !== null && before > now ? before : now;
         if (end > from) {
-          await tx.insert(subscriptionCredits).values({
-            id: randomUUID(),
-            userId,
-            source: 'grant',
-            startsAt: from,
-            endsAt: end,
-            grantedBy: by,
-            note,
-          });
+          await makeCredit(tx, { userId, source: 'grant', grantedBy: by, note }, [service], () => end, now);
         } else {
-          // Each credit that runs past the end now ends there; one that starts after it is left as nothing, at the end.
-          // Who granted or paid for it is kept; the audit log records who changed its end.
-          await tx
-            .update(subscriptionCredits)
-            .set({
-              startsAt: sql`least(${subscriptionCredits.startsAt}, ${end.toISOString()}::timestamptz)`,
-              endsAt: end,
-            })
-            .where(and(eq(subscriptionCredits.userId, userId), gt(subscriptionCredits.endsAt, end)));
+          // Who granted or paid for each is kept; the audit log records who changed its end.
+          await cut(tx, userId, service, end);
+          await fitCredits(tx, userId);
         }
-        return { before, after: await paidUntil(tx, userId) };
+        return { before, after: (await accessNow(tx, userId))[service] ?? null };
       });
     },
 
-    offers: () => db.select().from(subscriptionOffers).orderBy(desc(subscriptionOffers.createdAt)),
+    offers: async () =>
+      withServices(await db.select().from(subscriptionOffers).orderBy(desc(subscriptionOffers.createdAt))),
 
     async offer(id) {
-      const [found] = await db.select().from(subscriptionOffers).where(eq(subscriptionOffers.id, id));
+      const [found] = await withServices(
+        await db.select().from(subscriptionOffers).where(eq(subscriptionOffers.id, id)),
+      );
       return found;
     },
 
@@ -386,20 +518,25 @@ export function subscriptionStore(db: Database): SubscriptionStore {
         }
         const all = creditDays(credit);
         const days = shareOf(all, input.refunded, input.amount) - shareOf(all, credit.refundedAmount, input.amount);
-        const before = await paidUntil(tx, credit.userId);
-        // The credit is the user's, so their subscription ends when the latest of theirs does.
-        /* v8 ignore next */
-        if (before === null) throw new Error(`The credit ${credit.id} makes no subscription`);
-        if (days > 0) {
-          // Off the end, wherever the credit falls: each credit that runs past the new end now ends there.
-          const end = new Date(before.getTime() - days * DAY_MS);
+        const services = (
           await tx
-            .update(subscriptionCredits)
-            .set({
-              startsAt: sql`least(${subscriptionCredits.startsAt}, ${end.toISOString()}::timestamptz)`,
-              endsAt: end,
-            })
-            .where(and(eq(subscriptionCredits.userId, credit.userId), gt(subscriptionCredits.endsAt, end)));
+            .select({ service: creditServices.serviceId })
+            .from(creditServices)
+            .where(eq(creditServices.creditId, credit.id))
+        ).map(({ service }) => service);
+        const of = (access: Access): Access =>
+          Object.fromEntries(services.flatMap(service => Object.entries(access).filter(([id]) => id === service)));
+        const before = of(await accessNow(tx, credit.userId));
+        if (days > 0) {
+          // Off the end of the user's own time on each, wherever the credit falls: each span past it now ends there.
+          const own = await ownEnds(tx, credit.userId);
+          for (const service of services) {
+            // The credit gives the service a span, so the user has time on it.
+            /* v8 ignore next */
+            const end = own.get(service) ?? now;
+            await cut(tx, credit.userId, service, new Date(end.getTime() - days * DAY_MS));
+          }
+          await fitCredits(tx, credit.userId);
         }
         await tx
           .update(subscriptionCredits)
@@ -409,11 +546,7 @@ export function subscriptionStore(db: Database): SubscriptionStore {
             ...(input.disputed !== undefined && { disputed: input.disputed }),
           })
           .where(eq(subscriptionCredits.id, credit.id));
-        const after = await paidUntil(tx, credit.userId);
-        // As before: taking days back leaves every credit in place, ending earlier.
-        /* v8 ignore next */
-        if (after === null) throw new Error(`The credit ${credit.id} makes no subscription`);
-        return { days, before, after };
+        return { days, before, after: of(await accessNow(tx, credit.userId)) };
       });
     },
 
@@ -432,7 +565,13 @@ export function subscriptionStore(db: Database): SubscriptionStore {
 
     async creditById(id) {
       const [found] = await db.select().from(subscriptionCredits).where(eq(subscriptionCredits.id, id));
-      return found;
+      if (found === undefined) return undefined;
+      const spans = await db
+        .select({ service: creditServices.serviceId, startsAt: creditServices.startsAt, endsAt: creditServices.endsAt })
+        .from(creditServices)
+        .where(eq(creditServices.creditId, id))
+        .orderBy(asc(creditServices.serviceId));
+      return { ...found, spans };
     },
 
     async checkoutOfCredit(creditId) {
@@ -499,49 +638,57 @@ export function subscriptionStore(db: Database): SubscriptionStore {
         .where(and(eq(subscriptionCheckouts.userId, userId), eq(subscriptionCheckouts.status, 'processing')))
         .orderBy(desc(subscriptionCheckouts.createdAt)),
 
-    activeOffers: (now = new Date()) =>
-      db
-        .select()
-        .from(subscriptionOffers)
-        .where(
-          and(
-            isNull(subscriptionOffers.retiredAt),
-            or(isNull(subscriptionOffers.availableFrom), lte(subscriptionOffers.availableFrom, now)),
-            or(isNull(subscriptionOffers.availableUntil), gt(subscriptionOffers.availableUntil, now)),
-          ),
-        )
-        .orderBy(asc(subscriptionOffers.months), asc(subscriptionOffers.days)),
+    activeOffers: async (now = new Date()) =>
+      withServices(
+        await db
+          .select()
+          .from(subscriptionOffers)
+          .where(
+            and(
+              isNull(subscriptionOffers.retiredAt),
+              or(isNull(subscriptionOffers.availableFrom), lte(subscriptionOffers.availableFrom, now)),
+              or(isNull(subscriptionOffers.availableUntil), gt(subscriptionOffers.availableUntil, now)),
+            ),
+          )
+          .orderBy(asc(subscriptionOffers.months), asc(subscriptionOffers.days)),
+      ),
 
     async createOffer(input) {
-      const [made] = await db
-        .insert(subscriptionOffers)
-        .values({
-          id: input.id ?? randomUUID(),
-          name: input.name,
-          months: input.months,
-          days: input.days,
-          prices: { ...input.prices },
-          availableFrom: input.availableFrom ?? null,
-          availableUntil: input.availableUntil ?? null,
-          createdBy: input.createdBy,
-          providers: [...(input.providers ?? [])],
-          providerRefs: input.providerRefs ?? {},
-          introductory: input.introductory ?? false,
-        })
-        .returning();
-      // An insert returns what it made.
-      /* v8 ignore next */
-      if (made === undefined) throw new Error('The offer was not made');
-      return made;
+      if (input.services.length === 0) throw new Error('An offer adds time to one service at least');
+      return db.transaction(async tx => {
+        const [made] = await tx
+          .insert(subscriptionOffers)
+          .values({
+            id: input.id ?? randomUUID(),
+            name: input.name,
+            months: input.months,
+            days: input.days,
+            prices: { ...input.prices },
+            availableFrom: input.availableFrom ?? null,
+            availableUntil: input.availableUntil ?? null,
+            createdBy: input.createdBy,
+            providers: [...(input.providers ?? [])],
+            providerRefs: input.providerRefs ?? {},
+            introductory: input.introductory ?? false,
+          })
+          .returning();
+        // An insert returns what it made.
+        /* v8 ignore next */
+        if (made === undefined) throw new Error('The offer was not made');
+        const services = [...new Set(input.services)].sort();
+        await tx.insert(offerServices).values(services.map(serviceId => ({ offerId: made.id, serviceId })));
+        return { ...made, services };
+      });
     },
 
     async retireOffer(id, now = new Date()) {
-      const [retired] = await db
+      const retired = await db
         .update(subscriptionOffers)
         .set({ retiredAt: now })
         .where(and(eq(subscriptionOffers.id, id), isNull(subscriptionOffers.retiredAt)))
         .returning();
-      return retired;
+      const [offer] = await withServices(retired);
+      return offer;
     },
   };
 }

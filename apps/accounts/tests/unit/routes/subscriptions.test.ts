@@ -9,6 +9,7 @@ import { fakeEvent, noIdentities } from '../support/event.js';
 import type { AuditStore } from '../../../src/lib/server/accounts/audit.js';
 import type { AccountsStore } from '../../../src/lib/server/accounts/store.js';
 import type { StripeGateway } from '../../../src/lib/server/subscriptions/stripe.js';
+import type { Service } from '../../../src/lib/server/subscriptions/services.js';
 import type { Credit, Offer, SubscriptionStore } from '../../../src/lib/server/subscriptions/store.js';
 
 const USER = { id: 'u1', handle: 'amber-fox-oak-01' };
@@ -44,9 +45,19 @@ const aCredit = (more: Partial<Credit> = {}): Credit => ({
   ...more,
 });
 
+/** The services the accounts begin with, and one retired, as the store gives them. */
+const SERVICES = [
+  ['mondarth', 'Mondarth', null, null],
+  ['apps', 'Apps', 'mondarth', null],
+  ['catalogue', 'Catalogue', 'apps', null],
+  ['aide', 'AIDE', 'apps', null],
+  ['old', 'Old', 'apps', BEFORE],
+].map(([id, name, parentId, retiredAt]) => ({ id, name, parentId, retiredAt, offers: 0 })) as unknown as Service[];
+
 const offer = (more: Partial<Offer> = {}): Offer => ({
   id: 'o1',
   name: '12 months',
+  services: ['catalogue'],
   months: 12,
   days: 0,
   prices: { GBP: 3000 },
@@ -86,10 +97,13 @@ describe('the subscription page', () => {
           entitlement: () => Promise.resolve({ paidUntil: AFTER, active: true, patreon: false, entitled: true }),
           subscriptions: {
             history: () =>
-              Promise.resolve([
-                aCredit(),
-                aCredit({ id: 'c2', source: 'payment', amountPaid: 3600, currencyPaid: 'GBP' }),
-              ]),
+              Promise.resolve(
+                [aCredit(), aCredit({ id: 'c2', source: 'payment', amountPaid: 3600, currencyPaid: 'GBP' })].map(
+                  credit => ({ ...credit, spans: [{ service: 'catalogue', startsAt: BEFORE, endsAt: AFTER }] }),
+                ),
+              ),
+            access: () => Promise.resolve({ catalogue: AFTER }),
+            services: () => Promise.resolve(SERVICES),
             activeOffers: () => Promise.resolve([offer()]),
             processingCheckouts: () => Promise.resolve([]),
           } as unknown as SubscriptionStore,
@@ -98,6 +112,8 @@ describe('the subscription page', () => {
     );
     expect(result).toEqual({
       entitlement: { paidUntil: AFTER, active: true, patreon: false, entitled: true },
+      access: { catalogue: AFTER },
+      services: SERVICES.map(({ id, name, parentId }) => ({ id, name, parentId })),
       admin: false,
       history: [
         {
@@ -105,6 +121,7 @@ describe('the subscription page', () => {
           source: 'grant',
           startsAt: BEFORE,
           endsAt: AFTER,
+          spans: [{ service: 'catalogue', startsAt: BEFORE, endsAt: AFTER }],
           months: 12,
           days: 0,
           purchasedAt: BEFORE,
@@ -117,6 +134,7 @@ describe('the subscription page', () => {
           source: 'payment',
           startsAt: BEFORE,
           endsAt: AFTER,
+          spans: [{ service: 'catalogue', startsAt: BEFORE, endsAt: AFTER }],
           months: 12,
           days: 0,
           purchasedAt: BEFORE,
@@ -131,9 +149,19 @@ describe('the subscription page', () => {
           }) as unknown,
         },
       ],
-      offers: [{ id: 'o1', name: '12 months', months: 12, days: 0, prices: { GBP: 3000 }, stripePrice: null }],
+      offers: [
+        {
+          id: 'o1',
+          name: '12 months',
+          services: ['catalogue'],
+          months: 12,
+          days: 0,
+          prices: { GBP: 3000 },
+          stripePrice: null,
+        },
+      ],
       canBuy: false,
-      introductory: null,
+      introductory: [],
       purchasesRefused: false,
       claimed: false,
       disputing: false,
@@ -160,6 +188,7 @@ describe("the offers page's refunds asked for", () => {
         locals: {
           subscriptions: {
             offers: () => Promise.resolve([]),
+            services: () => Promise.resolve([]),
             openDisputes: () => Promise.resolve([]),
             refundRequests: () =>
               Promise.resolve([
@@ -205,6 +234,7 @@ describe("the offers page's outstanding disputes", () => {
         locals: {
           subscriptions: {
             offers: () => Promise.resolve([]),
+            services: () => Promise.resolve([]),
             refundRequests: () => Promise.resolve([]),
             openDisputes: () =>
               Promise.resolve([
@@ -302,7 +332,7 @@ describe("a user's admin page's subscription actions", () => {
 
   function act(
     action: 'grant' | 'setEnd' | 'revoke',
-    form: Record<string, string>,
+    form: Record<string, string> | string[][],
     store: Partial<SubscriptionStore>,
     found = true,
   ) {
@@ -321,7 +351,8 @@ describe("a user's admin page's subscription actions", () => {
             userDetail: () => Promise.resolve(found ? { id: 'u1' } : undefined),
           } as unknown as AccountsStore,
           subscriptions: {
-            status: () => Promise.resolve({ paidUntil: BEFORE, active: true }),
+            access: () => Promise.resolve({ catalogue: BEFORE }),
+            services: () => Promise.resolve(SERVICES),
             ...store,
           } as SubscriptionStore,
           audit: { record } as unknown as AuditStore,
@@ -330,12 +361,25 @@ describe("a user's admin page's subscription actions", () => {
     );
   }
 
-  it('grants time, recording how the subscription ended and ends', async () => {
-    const credit = vi.fn<SubscriptionStore['credit']>(() => Promise.resolve(aCredit()));
-    const error = await thrown(() => act('grant', { months: '12', days: '', note: ' Goodwill ' }, { credit }));
+  it('grants time on the services chosen, recording when access to each ended and ends', async () => {
+    const credit = vi.fn<SubscriptionStore['credit']>(() => Promise.resolve('duplicate'));
+    // Before the grant, and after it.
+    const access = vi
+      .fn<SubscriptionStore['access']>()
+      .mockResolvedValueOnce({ catalogue: BEFORE })
+      .mockResolvedValueOnce({ catalogue: AFTER, aide: AFTER });
+    const form = [
+      ['service', 'catalogue'],
+      ['service', 'aide'],
+      ['months', '12'],
+      ['days', ''],
+      ['note', ' Goodwill '],
+    ];
+    const error = await thrown(() => act('grant', form, { credit, access }));
     expect(isRedirect(error) && error.location).toBe('/admin/users/u1?done=grant');
     expect(credit).toHaveBeenCalledWith({
       userId: 'u1',
+      services: ['catalogue', 'aide'],
       source: 'grant',
       months: 12,
       days: 0,
@@ -346,65 +390,72 @@ describe("a user's admin page's subscription actions", () => {
       actorId: 'admin',
       action: 'subscription.grant',
       subjectId: 'u1',
-      before: { paidUntil: BEFORE.toISOString() },
-      after: { paidUntil: AFTER.toISOString(), note: 'Goodwill' },
+      before: { access: { catalogue: BEFORE.toISOString(), aide: null } },
+      after: { access: { catalogue: AFTER.toISOString(), aide: AFTER.toISOString() }, note: 'Goodwill' },
       requestId: 'request-1',
     });
   });
 
-  it('records a first grant as from no subscription at all', async () => {
-    const credit = vi.fn<SubscriptionStore['credit']>(() => Promise.resolve(aCredit()));
-    const status = () => Promise.resolve({ paidUntil: null, active: false });
-    await thrown(() => act('grant', { months: '1' }, { credit, status }));
-    expect(record).toHaveBeenLastCalledWith(
-      expect.objectContaining({ before: { paidUntil: null }, after: { paidUntil: AFTER.toISOString() } }),
-    );
-  });
-
-  it('refuses a period there is not, or a note too long, without granting', async () => {
+  it('refuses no service, one there is not, or one retired; a period there is not, or a note too long', async () => {
     const credit = vi.fn<SubscriptionStore['credit']>();
-    expect(await act('grant', { months: '0', days: '0' }, { credit })).toMatchObject({
+    for (const services of [[], ['nowhere'], ['old'], ['catalogue', 'old']]) {
+      const form = [...services.map(service => ['service', service]), ['months', '1']];
+      expect(await act('grant', form, { credit })).toMatchObject({ status: 400, data: { problem: 'services' } });
+    }
+    const one = [['service', 'catalogue']];
+    expect(await act('grant', [...one, ['months', '0'], ['days', '0']], { credit })).toMatchObject({
       status: 400,
+      // What was chosen is kept, for the form.
+      data: { problem: 'period', services: ['catalogue'] },
+    });
+    expect(await act('grant', [...one, ['months', 'x'], ['days', '1']], { credit })).toMatchObject({
       data: { problem: 'period' },
     });
-    expect(await act('grant', { months: 'x', days: '1' }, { credit })).toMatchObject({ data: { problem: 'period' } });
-    expect(await act('grant', { months: '1', note: 'x'.repeat(201) }, { credit })).toMatchObject({
+    expect(await act('grant', [...one, ['months', '1'], ['note', 'x'.repeat(201)]], { credit })).toMatchObject({
       data: { problem: 'note' },
     });
     expect(credit).not.toHaveBeenCalled();
   });
 
-  it('sets the end, at the start of the day given, and records it', async () => {
+  it("sets the end of a service's access, at the start of the day given, and records it", async () => {
     const setEnd = vi.fn<SubscriptionStore['setEnd']>(() => Promise.resolve({ before: BEFORE, after: AFTER }));
-    const error = await thrown(() => act('setEnd', { end: '2027-12-01', note: '' }, { setEnd }));
+    const error = await thrown(() => act('setEnd', { service: 'aide', end: '2027-12-01', note: '' }, { setEnd }));
     expect(isRedirect(error) && error.location).toBe('/admin/users/u1?done=setEnd');
-    expect(setEnd).toHaveBeenCalledWith('u1', AFTER, 'admin', null);
+    expect(setEnd).toHaveBeenCalledWith('u1', 'aide', AFTER, 'admin', null);
     expect(record).toHaveBeenLastCalledWith(
-      expect.objectContaining({ action: 'subscription.set-end', after: { paidUntil: AFTER.toISOString() } }),
+      expect.objectContaining({
+        action: 'subscription.set-end',
+        before: { access: { aide: BEFORE.toISOString() } },
+        after: { access: { aide: AFTER.toISOString() } },
+      }),
     );
   });
 
-  it('refuses an end that is not a day', async () => {
+  it('refuses an end that is not a day, or no service', async () => {
     const setEnd = vi.fn<SubscriptionStore['setEnd']>();
     for (const end of ['', 'soon', '2027-13-45']) {
-      const result = await act('setEnd', { end }, { setEnd });
+      const result = await act('setEnd', { service: 'catalogue', end }, { setEnd });
       expect(isActionFailure(result) && result.data).toMatchObject({ problem: 'date' });
     }
+    const result = await act('setEnd', { end: '2027-01-01' }, { setEnd });
+    expect(isActionFailure(result) && result.data).toMatchObject({ problem: 'service' });
     expect(setEnd).not.toHaveBeenCalled();
   });
 
-  it('ends it now, recording it as revoked', async () => {
+  it("ends a service's access now, recording it as revoked", async () => {
     const setEnd = vi.fn<SubscriptionStore['setEnd']>(() => Promise.resolve({ before: AFTER, after: null }));
-    const error = await thrown(() => act('revoke', {}, { setEnd }));
+    const error = await thrown(() => act('revoke', { service: 'catalogue' }, { setEnd }));
     expect(isRedirect(error) && error.location).toBe('/admin/users/u1?done=revoke');
-    expect(setEnd.mock.calls[0]?.[0]).toBe('u1');
+    expect(setEnd.mock.calls[0]?.slice(0, 2)).toEqual(['u1', 'catalogue']);
     expect(record).toHaveBeenLastCalledWith(
-      expect.objectContaining({ action: 'subscription.revoke', after: { paidUntil: null } }),
+      expect.objectContaining({ action: 'subscription.revoke', after: { access: { catalogue: null } } }),
     );
+    const refused = await act('revoke', {}, { setEnd });
+    expect(isActionFailure(refused) && refused.data).toMatchObject({ problem: 'service' });
   });
 
   it.each(['grant', 'setEnd', 'revoke'] as const)('%s is not found for a user there is not', async action => {
-    const error = await thrown(() => act(action, { months: '1', end: '2027-01-01' }, {}, false));
+    const error = await thrown(() => act(action, { service: 'catalogue', months: '1', end: '2027-01-01' }, {}, false));
     expect(error).toMatchObject({ status: 404 });
   });
 });
@@ -420,6 +471,7 @@ describe('the offers page', () => {
         locals: {
           subscriptions: {
             offers,
+            services: () => Promise.resolve(SERVICES),
             refundRequests: () => Promise.resolve([]),
             openDisputes: () => Promise.resolve([]),
           } as unknown as SubscriptionStore,
@@ -428,6 +480,13 @@ describe('the offers page', () => {
     );
     expect(result).toEqual({
       offers: [offer()],
+      services: [
+        { id: 'mondarth', name: 'Mondarth', parentId: null, retired: false },
+        { id: 'apps', name: 'Apps', parentId: 'mondarth', retired: false },
+        { id: 'catalogue', name: 'Catalogue', parentId: 'apps', retired: false },
+        { id: 'aide', name: 'AIDE', parentId: 'apps', retired: false },
+        { id: 'old', name: 'Old', parentId: 'apps', retired: true },
+      ],
       refundRequests: [],
       disputes: [],
       stripeCurrency: null,
@@ -443,16 +502,25 @@ describe('the offers page', () => {
     stripe?: StripeGateway,
   ) {
     const run = offerActions[action];
+    // The services an offer adds time to, as the form's `service` fields; none where it gives `service` empty.
+    const fields = Object.entries(form).flatMap(([key, value]) =>
+      key === 'service'
+        ? value
+            .split(',')
+            .filter(Boolean)
+            .map(service => ['service', service])
+        : [[key, value]],
+    );
     if (run === undefined) throw new Error(`No ${action} action`);
     return run(
       fakeEvent<OfferEvent>({
         url: `http://catalogue.test/admin/subscriptions?/${action}`,
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(form).toString(),
+        body: new URLSearchParams(fields).toString(),
         locals: {
           user: ADMIN as never,
-          subscriptions: store as SubscriptionStore,
+          subscriptions: { services: () => Promise.resolve(SERVICES), ...store } as SubscriptionStore,
           audit: { record } as unknown as AuditStore,
           stripe,
         },
@@ -460,7 +528,15 @@ describe('the offers page', () => {
     );
   }
 
-  const valid = { name: ' 12 months ', months: '12', days: '', prices: 'GBP 30.00\nEUR 35', from: '', until: '' };
+  const valid = {
+    name: ' 12 months ',
+    service: 'catalogue,aide',
+    months: '12',
+    days: '',
+    prices: 'GBP 30.00\nEUR 35',
+    from: '',
+    until: '',
+  };
 
   it('makes an offer, and records it', async () => {
     const createOffer = vi.fn<SubscriptionStore['createOffer']>(() => Promise.resolve(offer()));
@@ -471,6 +547,7 @@ describe('the offers page', () => {
     expect(createOffer).toHaveBeenCalledWith({
       id: expect.any(String) as string,
       name: '12 months',
+      services: ['catalogue', 'aide'],
       months: 12,
       days: 0,
       prices: { GBP: 3000, EUR: 3500 },
@@ -479,7 +556,13 @@ describe('the offers page', () => {
       createdBy: 'admin',
       introductory: false,
     });
-    expect(record).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'offer.create', actorId: 'admin' }));
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: 'offer.create',
+        actorId: 'admin',
+        after: expect.objectContaining({ services: ['catalogue', 'aide'] }) as unknown,
+      }),
+    );
   });
 
   /** A Stripe that makes each offer's Product and Price, or fails as told. */
@@ -567,6 +650,8 @@ describe('the offers page', () => {
   it.each([
     [{ name: '' }, 'name'],
     [{ name: 'x'.repeat(81) }, 'name'],
+    [{ service: '' }, 'services'],
+    [{ service: 'catalogue,old' }, 'services'],
     [{ months: '0', days: '0' }, 'period'],
     [{ prices: 'GBP thirty' }, 'prices'],
     [{ from: '2027-02-01', until: '2027-01-01' }, 'dates'],

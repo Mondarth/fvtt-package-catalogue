@@ -10,7 +10,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { accounts, sessions, users } from '../../src/lib/server/accounts/schema.js';
 import { connect } from '../../src/lib/server/db/connect.js';
 import { MINIMUM_SETTING } from '../../src/lib/server/subscriptions/patreon.js';
-import { catalogueSettings, subscriptionCredits } from '../../src/lib/server/subscriptions/schema.js';
+import { catalogueSettings, creditServices, subscriptionCredits } from '../../src/lib/server/subscriptions/schema.js';
 import { E2E_ADMIN, E2E_PATREON_MINIMUM, E2E_TOKENS } from './environment.js';
 
 /** The accounts' directory, which their migrations are applied from. */
@@ -73,6 +73,15 @@ export async function seedAccounts(env: Readonly<Record<string, string>> & { rea
         userId: id,
         source: 'grant' as const,
         months: 1,
+        startsAt: new Date(ends - 30 * day),
+        endsAt: new Date(ends),
+      })),
+    );
+    // Each a span of the catalogue's, which the applications ask after.
+    await db.insert(creditServices).values(
+      holders.map(({ id, ends }) => ({
+        creditId: `${id}-credit`,
+        serviceId: 'catalogue',
         startsAt: new Date(ends - 30 * day),
         endsAt: new Date(ends),
       })),

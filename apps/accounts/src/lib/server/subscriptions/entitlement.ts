@@ -1,12 +1,16 @@
 /**
  * Whether whoever is signed in may use what a subscription gives: an admin always may; anyone else while subscribed,
- * by the credits that make a subscription, or by Patreon (see `patreon.ts`). What needs it is read-only without it: its
+ * by the credits that make a subscription, or by Patreon (see `patreon.ts`). Subscribed is having access to
+ * {@link ENTITLING_SERVICE}, the catalogue's, until the applications ask after their own services by name. What needs it is read-only without it: its
  * page loads, but what changes anything is refused (see `requireEntitled`).
  */
 import { error } from '@sveltejs/kit';
 
 import type { PatreonChecker } from './patreon.js';
 import type { SubscriptionStatus, SubscriptionStore } from './store.js';
+
+/** The service whose access is being subscribed, to the applications that ask whether a user is. */
+export const ENTITLING_SERVICE = 'catalogue';
 
 /** Whether a user is subscribed: by their credits, until when, and by Patreon. */
 export interface Subscribed extends SubscriptionStatus {
@@ -36,7 +40,7 @@ export function subscribedBy(
 ): SubscribedOf {
   return async (userId, now) => {
     const [status, viaPatreon] = await Promise.all([
-      store.status(userId, now),
+      store.status(userId, ENTITLING_SERVICE, now),
       patreon === undefined ? undefined : patreon.status(userId, { now }),
     ]);
     return { ...status, patreon: viaPatreon?.subscribed ?? false };

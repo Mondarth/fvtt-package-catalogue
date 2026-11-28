@@ -6,6 +6,7 @@ import { parsePrices } from '#lib/prices.js';
 import { actorOf } from '#lib/server/accounts/actor.js';
 import { dayOf, field, periodOf } from '#lib/server/form.js';
 import { isPeriod } from '#lib/server/subscriptions/period.js';
+import { chosenServices } from '#lib/server/subscriptions/services.js';
 import { suggestedRefund } from '#lib/server/subscriptions/refunds.js';
 import { stripeDashboardUrl } from '#lib/server/subscriptions/stripe.js';
 
@@ -20,6 +21,13 @@ const NAME_MAX = 80;
  */
 export const load: PageServerLoad = async ({ locals, url }) => ({
   offers: await locals.subscriptions.offers(),
+  // The services an offer may add time to, in their tree, retired ones to name those of older offers.
+  services: (await locals.subscriptions.services()).map(({ id, name, parentId, retiredAt }) => ({
+    id,
+    name,
+    parentId,
+    retired: retiredAt !== null,
+  })),
   // The refunds asked for, oldest first, each with what to refund now and where to make it.
   refundRequests: (await locals.subscriptions.refundRequests()).map(({ credit, handle }) => ({
     creditId: credit.id,
@@ -67,10 +75,11 @@ export const load: PageServerLoad = async ({ locals, url }) => ({
 
 export const actions: Actions = {
   /**
-   * Makes an offer, from its name, period, prices and the dates it is on sale between, if given. Where the catalogue
+   * Makes an offer, from its name, the services it adds time to, its period, prices and the dates it is on sale
+   * between, if given. Where the catalogue
    * sells through Stripe and the offer has a price in its currency, it is made a Stripe Product and Price first, and
    * sold through Stripe: if Stripe cannot make them, no offer is made. An introductory offer has no price, and is never
-   * sold: an account never subscribed claims it, once a person (Terms, Sec. B.V.3).
+   * sold: an account that never had its services claims it, once a person a service.
    */
   create: async ({ locals, request }) => {
     const form = await request.formData();
@@ -81,14 +90,17 @@ export const actions: Actions = {
     const prices = introductory ? ({ ok: true, prices: {} } as const) : parsePrices(field(form, 'prices'));
     const from = dayOf(field(form, 'from'));
     const until = dayOf(field(form, 'until'));
+    const services = chosenServices(form, await locals.subscriptions.services());
     const given = {
       name,
+      services: form.getAll('service').filter(value => typeof value === 'string'),
       months: field(form, 'months'),
       days: field(form, 'days'),
       prices: field(form, 'prices'),
       introductory,
     };
     if (name === '' || name.length > NAME_MAX) return fail(400, { ...given, problem: 'name' as const });
+    if (services === null) return fail(400, { ...given, problem: 'services' as const });
     if (!isPeriod(period)) return fail(400, { ...given, problem: 'period' as const });
     if (!prices.ok) return fail(400, { ...given, problem: 'prices' as const, line: prices.line });
     if (from !== null && until !== null && until <= from) return fail(400, { ...given, problem: 'dates' as const });
@@ -108,6 +120,7 @@ export const actions: Actions = {
     const offer = await locals.subscriptions.createOffer({
       id,
       name,
+      services,
       ...period,
       prices: prices.prices,
       availableFrom: from,
@@ -119,7 +132,15 @@ export const actions: Actions = {
     await locals.audit.record({
       actorId: admin,
       action: 'offer.create',
-      after: { offer: offer.id, name, ...period, prices: prices.prices, providers: offer.providers, introductory },
+      after: {
+        offer: offer.id,
+        name,
+        services,
+        ...period,
+        prices: prices.prices,
+        providers: offer.providers,
+        introductory,
+      },
       requestId: locals.requestId,
     });
     redirect(303, '/admin/subscriptions?done=create');

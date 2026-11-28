@@ -1,14 +1,16 @@
 /**
- * Subscriptions' tables: the offers a subscription is bought by, and the credits that make it, each a span of time a
- * user is subscribed for. A user is subscribed until the latest credit ends (see `store.ts`). No payment details are
- * kept: a credit names its payment provider and the provider's own reference alone, where the invoice is kept.
+ * Subscriptions' tables: the offers a subscription is bought by, and the credits that make it.
  *
- * A user with a Patreon account linked is subscribed too while Patreon says they are a member of Mondarth's Patreon,
- * pledging the least amount the admins set: Patreon's answer is kept a day (`patreon_memberships`, see
- * `patreon.ts`), and makes no credits.
+ * What a subscription gives access to is a **service**, such as the catalogue: services form a tree, and access to one
+ * gives access to every one under it (`subscription_services`, see `services.ts`). An offer adds time to the services
+ * it names (`offer_services`). A credit, made by a payment or an admin's grant, gives each service it names a span of
+ * its own (`credit_services`), starting when access to that service would otherwise end: a user has access to a
+ * service until the latest span of it, or of any service above it, ends (see `store.ts`). No payment details are kept:
+ * a credit names its payment provider and the provider's own reference alone, where the invoice is kept.
  *
- * What a subscription gives access to is a **service**, such as the catalogue: services form a tree, and access to one gives access to every one under it (`subscription_services`, see `services.ts`). An offer adds time to the services it names
- * (`offer_services`), and a credit gives its time to those it names (`credit_services`).
+ * A user with a Patreon account linked has access too, to the services the admins set, while Patreon says they are a
+ * member of Mondarth's Patreon, pledging the least amount the admins set: Patreon's answer is kept a day
+ * (`patreon_memberships`, see `patreon.ts`), and makes no credits.
  *
  * What `subscription_credits`, `credit_services` and `patreon_memberships` hold of a user is on the website's
  * "What we store" page (`/privacy`): change one, change both. Services, offers and settings hold nothing of anyone.
@@ -247,7 +249,7 @@ export const offerServices = pgTable(
   table => [primaryKey({ columns: [table.offerId, table.serviceId] })],
 );
 
-/** The services a credit gives its time to: those of its offer, or those an admin granted. */
+/** The services a credit gives its time to, each its own span: those of its offer, or those an admin granted. */
 export const creditServices = pgTable(
   'credit_services',
   {
@@ -257,6 +259,9 @@ export const creditServices = pgTable(
     serviceId: text()
       .notNull()
       .references(() => subscriptionServices.id),
+    /** The span the credit gives the service: from when access to it would otherwise have ended, for its period. */
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    endsAt: timestamp({ withTimezone: true }).notNull(),
   },
   table => [
     primaryKey({ columns: [table.creditId, table.serviceId] }),

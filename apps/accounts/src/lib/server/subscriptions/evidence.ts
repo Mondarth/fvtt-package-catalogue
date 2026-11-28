@@ -13,18 +13,18 @@ import { stripeDashboardUrl } from './stripe.js';
 import type { AccessRecord, LastSession } from '../accounts/access.js';
 import type { AuditRow } from '../accounts/audit.js';
 import type { SessionSummary, UserDetail } from '../accounts/store.js';
-import type { Checkout, Credit, Offer, SubscriptionStatus } from './store.js';
+import type { Access, Checkout, CreditSpans, Offer } from './store.js';
 
 /** What the evidence is made from. */
 export interface EvidenceInput {
-  readonly credit: Credit;
+  readonly credit: CreditSpans;
   /** The checkout that made it, which records the buyer's consent. */
   readonly checkout: Checkout | undefined;
   /** The offer it was bought by. */
   readonly offer: Offer | undefined;
   readonly buyer: UserDetail;
-  /** Their subscription now. */
-  readonly subscription: SubscriptionStatus;
+  /** When their access to each service ends, as of now. */
+  readonly serviceAccess: Access;
   /** The sessions they are signed in with now. */
   readonly sessions: readonly SessionSummary[];
   /** What the audit log records of them, the newest first. */
@@ -65,7 +65,7 @@ const period = ({ months, days }: { readonly months: number; readonly days: numb
  * @returns The text, lines ending in a newline
  */
 export function evidenceText(input: EvidenceInput): string {
-  const { credit, checkout, offer, buyer, subscription, sessions, audit, lastSession, access } = input;
+  const { credit, checkout, offer, buyer, serviceAccess, sessions, audit, lastSession, access } = input;
   const client = (id: string | null) => (id === null ? 'the website' : (CLIENTS[id] ?? id));
   const lines: string[] = [];
   const line = (label: string, value: string) => lines.push(`  ${label}: ${value}`);
@@ -80,10 +80,15 @@ export function evidenceText(input: EvidenceInput): string {
   line('Bought', at(credit.createdAt));
   line(
     'What it bought',
-    offer === undefined ? period(credit) : `${offer.name} (${period(offer)}) of subscription time`,
+    offer === undefined
+      ? period(credit)
+      : `${offer.name} (${period(offer)}) of subscription time, to ${offer.services.join(', ')}`,
   );
   line('Paid, tax included', money(credit.amountPaid, credit.currencyPaid));
   line('Time it bought', `from ${at(credit.startsAt)} until ${at(credit.endsAt)}`);
+  for (const span of credit.spans) {
+    line(`  To ${span.service}`, `from ${at(span.startsAt)} until ${at(span.endsAt)}`);
+  }
   line('Payment provider', credit.provider ?? '-');
   line('Payment', `${credit.externalRef ?? '-'}${credit.providerAccount === 'test' ? ' (a sandbox payment)' : ''}`);
   if (credit.provider === 'stripe' && credit.externalRef !== null) {
@@ -123,7 +128,9 @@ export function evidenceText(input: EvidenceInput): string {
       ? '-'
       : buyer.providers.map(({ providerId, linkedAt }) => `${providerId} (linked ${at(linkedAt)})`).join(', '),
   );
-  line('Subscribed until', at(subscription.paidUntil));
+  const services = Object.entries(serviceAccess);
+  if (services.length === 0) line('Access', 'none, ever');
+  for (const [service, end] of services) line(`Access to ${service} until`, at(end));
 
   heading('Signed in now');
   if (sessions.length === 0) lines.push('  No session is signed in now.');

@@ -15,6 +15,7 @@
   import { formatPrice } from '#lib/prices.js';
   import { providerName } from '#lib/providers.js';
   import { MAX_DAYS, MAX_MONTHS } from '#lib/subscription-limits.js';
+  import ServicePicker from '#lib/components/ServicePicker.svelte';
 
   import type { PageProps } from './$types';
 
@@ -41,6 +42,8 @@
   /** A form's problem, by what it was. */
   const PROBLEMS: Readonly<Record<string, () => string>> = {
     period: m.admin_problem_period,
+    services: m.admin_problem_services,
+    service: m.admin_problem_services,
     note: m.admin_problem_note,
     date: m.admin_problem_date,
     reason: m.admin_ban_reason_too_long,
@@ -55,7 +58,7 @@
     signOut: 'sessions',
     grant: 'grant',
     setEnd: 'setEnd',
-    revoke: 'grant',
+    revoke: 'access',
   };
 
   const SOURCES: Readonly<Record<string, () => string>> = {
@@ -74,6 +77,32 @@
   };
 
   const user = $derived(data.user);
+  const now = new Date();
+
+  /** The services in their tree, each with how deep it is, by name under its parent. */
+  const tree = $derived.by(() => {
+    const under = (parentId: string | null, depth: number): ((typeof data.services)[number] & { depth: number })[] =>
+      data.services
+        .filter(service => service.parentId === parentId)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .flatMap(service => [{ ...service, depth }, ...under(service.id, depth + 1)]);
+    return under(null, 0);
+  });
+  /** Each service the user has, or had, access to, in the tree's order, with when it ends or ended. */
+  const accessRows = $derived(
+    tree.flatMap(service => {
+      const end = data.access[service.id];
+      return end === undefined ? [] : [{ service, end }];
+    }),
+  );
+  /** The services time can be set on: those not retired. */
+  const openServices = $derived(tree.filter(service => !service.retired));
+  const serviceName = (id: string) => data.services.find(service => service.id === id)?.name ?? id;
+  /** The services a refused grant chose, ticked again. */
+  const grantServices = $derived.by(() => {
+    const given = form === null ? undefined : (form as Record<string, unknown>).services;
+    return Array.isArray(given) ? given.filter(service => typeof service === 'string') : [];
+  });
   const { date, dateTime: time } = useDates();
   // What went wrong, and in which section: a form's problem or refusal, beside its form; or the refusal viewing the
   // site as them came back with, at the top, as its section is not shown for everyone.
@@ -204,15 +233,41 @@
 
 <section aria-labelledby="subscription">
   <h2 id="subscription">{m.admin_subscription_heading()}</h2>
-  <p>
-    {#if data.subscription.active && data.subscription.paidUntil !== null}
-      {m.admin_subscription_until({ date: time(data.subscription.paidUntil) })}
-    {:else if data.subscription.paidUntil !== null}
-      {m.admin_subscription_ended({ date: time(data.subscription.paidUntil) })}
-    {:else}
-      {m.admin_subscription_none()}
-    {/if}
-  </p>
+  {@render failed('access')}
+  {#if accessRows.length === 0}
+    <p>{m.admin_subscription_none()}</p>
+  {:else}
+    <Table caption={m.admin_access_heading()} hideCaption>
+      <thead>
+        <tr>
+          <th scope="col">{m.admin_access_column_service()}</th>
+          <th scope="col">{m.admin_access_column_until()}</th>
+          <th scope="col"><span class="mdr-visually-hidden">{m.admin_revoke_button()}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each accessRows as { service, end } (service.id)}
+          <tr>
+            <th scope="row" style:--depth={service.depth}><span class="service">{service.name}</span></th>
+            <td>
+              {end > now
+                ? m.admin_subscription_until({ date: time(end) })
+                : m.admin_subscription_ended({ date: time(end) })}
+            </td>
+            <td>
+              {#if end > now && !service.retired}
+                <form method="POST" action="?/revoke">
+                  <input type="hidden" name="service" value={service.id} />
+                  <Button type="submit" variant="danger" aria-label={m.admin_revoke_named({ name: service.name })}
+                    >{m.admin_revoke_button()}</Button>
+                </form>
+              {/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </Table>
+  {/if}
   {#if data.purchasesRefusedAt !== null}
     <!-- Refused after a dispute was lost, by an identity the user is known by: an admin may allow them again. -->
     <div class="refused">
@@ -244,6 +299,12 @@
     <h3>{m.admin_grant_heading()}</h3>
     <p class="hint">{m.admin_grant_hint()}</p>
     {@render failed('grant')}
+    <ServicePicker
+      id="grant-service"
+      services={data.services}
+      legend={m.admin_grant_services()}
+      chosen={grantServices}
+      problemId={invalid('grant', 'services') ? 'grant-problem' : undefined} />
     <div class="row">
       <label>
         {m.admin_grant_months()}
@@ -282,6 +343,17 @@
     <h3>{m.admin_set_end_heading()}</h3>
     <p class="hint">{m.admin_set_end_hint()}</p>
     {@render failed('setEnd')}
+    <label for="end-service">{m.admin_set_end_service()}</label>
+    <select
+      id="end-service"
+      name="service"
+      required
+      aria-invalid={invalid('setEnd', 'service')}
+      aria-describedby={invalid('setEnd', 'service') ? 'setEnd-problem' : undefined}>
+      {#each openServices as service (service.id)}
+        <option value={service.id}>{'\u00a0\u00a0'.repeat(service.depth)}{service.name}</option>
+      {/each}
+    </select>
     <label for="end">{m.admin_set_end_date()}</label>
     <input
       id="end"
@@ -295,12 +367,6 @@
     <Button type="submit">{m.admin_set_end_button()}</Button>
   </form>
 
-  {#if data.subscription.active}
-    <form method="POST" action="?/revoke">
-      <Button type="submit" variant="danger">{m.admin_revoke_button()}</Button>
-    </form>
-  {/if}
-
   <h3>{m.admin_credits_heading()}</h3>
   {#if data.credits.length === 0}
     <p>{m.admin_credits_none()}</p>
@@ -310,6 +376,7 @@
         <tr>
           <th scope="col">{m.subscription_column_from()}</th>
           <th scope="col">{m.subscription_column_until()}</th>
+          <th scope="col">{m.admin_credit_column_services()}</th>
           <th scope="col">{m.subscription_column_source()}</th>
           <th scope="col">{m.subscription_column_period()}</th>
           <th scope="col">{m.admin_credit_column_by()}</th>
@@ -321,6 +388,19 @@
           <tr>
             <td>{date(credit.startsAt)}</td>
             <td>{date(credit.endsAt)}</td>
+            <td>
+              <ul class="spans">
+                {#each credit.spans as span (span.service)}
+                  <li>
+                    {m.admin_credit_span({
+                      service: serviceName(span.service),
+                      from: date(span.startsAt),
+                      until: date(span.endsAt),
+                    })}
+                  </li>
+                {/each}
+              </ul>
+            </td>
             <td>
               {SOURCES[credit.source]?.() ?? credit.source}
               {#if credit.dashboard !== null}<a class="hint" href={credit.dashboard} rel="external noopener"
@@ -440,6 +520,16 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 var(--mdr-space-2);
+  }
+
+  .spans {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .service {
+    padding-inline-start: calc(var(--depth) * var(--mdr-space-4));
   }
 
   .subscription {

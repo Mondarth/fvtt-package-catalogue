@@ -304,18 +304,11 @@ In the accounts:
 
 - **Services** (`subscription_services`, `services.ts`): what a subscription gives access to, as a tree. Access to one gives access to every one under it, so time on `apps` gives `catalogue` and `aide`. The accounts begin with Mondarth › Apps ›
   {Catalogue, AIDE} (migration `0004`). A service's id is what the applications ask for; it never changes, and a service is retired, never deleted. Admins add them on `/admin/services`, from a node's menu in the tree
-  (`Tree` and `ContextMenu` from `@mondarth/ui`). Offers say which services they add time to
-  (`offer_services`) and credits which they gave (`credit_services`); Patreon's pledge gives those in the
-  `patreon_services` setting. Until the offers, the Subscription page and the contract use them, every offer and
-  credit gives `catalogue`.
-- **Credits** (`subscription_credits`): each a span of time a user is subscribed for, with where it came from (`grant`,
-  `patreon` or `payment`), the provider, method and provider's reference of a payment, the offer it was bought by, its
-  period, and the admin who granted it with their note. A user is subscribed until the latest credit ends.
+  (`Tree` and `ContextMenu` from `@mondarth/ui`). Offers say which services they add time to (`offer_services`); Patreon's pledge gives those in the `patreon_services` setting. Until the applications ask after their own services (the accounts-contract), an entitlement is access to `catalogue` (`ENTITLING_SERVICE`).
+- **Credits** (`subscription_credits`): each time a user was given, with where it came from (`grant`, `introductory` or `payment`), the provider, method and provider's reference of a payment, the offer it was bought by, its period, and the admin who granted it with their note. It gives each of its services a span of its own (`credit_services`); its own start and end are the earliest and latest of them. A user has access to a service until the latest span of it, or of any service above it, ends (`access`, `services.ts`).
   `(provider, external_ref)` is unique, so a payment its provider reports twice is credited once.
-- **The credit rule** (`store.ts`): time starts at the later of now and the subscription's end, and runs for its period
-  in calendar months and days (`period.ts`: twelve months from 31 January end on 31 January; one month from it, on the
-  last day of February). Each change is made in a transaction that holds the user's profile (`FOR UPDATE`), so that
-  two cannot start from the same end. Setting an earlier end cuts every credit back to it.
+- **The credit rule** (`store.ts`): each service's span starts at the later of now and when access to that service would otherwise end, counting time on the services above it, so that nothing bought is wasted, and runs for its period in calendar months and days (`period.ts`: twelve months from 31 January end on 31 January; one month from it, on the last day of February). Each change is made in a transaction that holds the user's profile (`FOR UPDATE`), so that two cannot start from the same end. Setting an earlier end of a service cuts the user's own spans of it back to it, and a refund takes its days off the end of each of its credit's services; time on a service above is not touched.
+- **Introductory offers**: claimed once a person a service (`introductory_claims`, by each known identity's hash): only by an account that never had any of the offer's services, and known by no identity that claimed one to any of them, or to one above or below them.
 - **Offers** (`subscription_offers`): a period, a price in each currency in its minor unit (`lib/prices.ts`), the dates
   it is on sale between, when it was retired, and the payment providers it is sold through, with what each knows it by
   (`provider_refs`, such as its Stripe Product and Price). Never edited: a change is a new offer.
