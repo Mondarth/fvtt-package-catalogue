@@ -22,8 +22,9 @@
   <ul>
     {#each LINKS as link (link.href)}
       <li>
-        <a href={resolve(link.href)} aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}
-          >{link.label()}</a>
+        <a href={resolve(link.href)} aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}>
+          {link.label()}
+        </a>
       </li>
     {/each}
   </ul>

@@ -50,8 +50,9 @@
   const { date } = useDates();
 </script>
 
-<Button aria-haspopup="dialog" aria-label={label} onclick={() => (open = preview !== null)}
-  >{m.subscription_refund_ask()}</Button>
+<Button aria-haspopup="dialog" aria-label={label} onclick={() => (open = preview !== null)}>
+  {m.subscription_refund_ask()}
+</Button>
 {#if preview !== null}
   <Dialog
     bind:open

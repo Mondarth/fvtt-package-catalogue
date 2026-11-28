@@ -130,7 +130,9 @@
         variant="secondary"
         onclick={() => {
           startAdding(null);
-        }}>{m.admin_service_add_top()}</Button>
+        }}>
+        {m.admin_service_add_top()}
+      </Button>
     </p>
   </section>
 
@@ -219,7 +221,9 @@
       variant="secondary"
       onclick={() => {
         adding = null;
-      }}>{m.admin_service_cancel()}</Button>
+      }}>
+      {m.admin_service_cancel()}
+    </Button>
   {/snippet}
 </Dialog>
 

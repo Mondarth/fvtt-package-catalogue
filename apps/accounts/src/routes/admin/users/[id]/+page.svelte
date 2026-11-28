@@ -258,8 +258,9 @@
               {#if end > now && !service.retired}
                 <form method="POST" action="?/revoke">
                   <input type="hidden" name="service" value={service.id} />
-                  <Button type="submit" variant="danger" aria-label={m.admin_revoke_named({ name: service.name })}
-                    >{m.admin_revoke_button()}</Button>
+                  <Button type="submit" variant="danger" aria-label={m.admin_revoke_named({ name: service.name })}>
+                    {m.admin_revoke_button()}
+                  </Button>
                 </form>
               {/if}
             </td>
@@ -406,25 +407,26 @@
             </td>
             <td>
               {SOURCES[credit.source]?.() ?? credit.source}
-              {#if credit.dashboard !== null}<a class="hint" href={credit.dashboard} rel="external noopener"
-                  >{credit.provider}
-                  {credit.externalRef}{credit.providerAccount === 'test' ? ` (${m.admin_credit_test()})` : ''}</a
-                >{/if}{#if credit.disputed !== null}<span class="hint">{DISPUTES[credit.disputed]?.()}</span
-                >{:else if credit.refundedAmount > 0 && credit.currencyPaid !== null}<span class="hint"
-                  >{m.admin_credit_refunded({
+              {#if credit.dashboard !== null}<a class="hint" href={credit.dashboard} rel="external noopener">
+                  {credit.provider}
+                  {credit.externalRef}{credit.providerAccount === 'test' ? ` (${m.admin_credit_test()})` : ''}
+                </a>{/if}{#if credit.disputed !== null}<span class="hint">
+                  {DISPUTES[credit.disputed]?.()}
+                </span>{:else if credit.refundedAmount > 0 && credit.currencyPaid !== null}<span class="hint">
+                  {m.admin_credit_refunded({
                     amount: formatPrice(credit.currencyPaid, credit.refundedAmount, getLocale()),
-                  })}</span
-                >{:else if credit.refundRequestedAt !== null}<span class="hint"
-                  >{m.subscription_refund_requested()}</span
-                >{/if}{#if credit.dashboard === null && credit.provider !== null}<span class="hint"
-                  >{credit.provider}{credit.externalRef === null ? '' : ` ${credit.externalRef}`}</span
-                >{/if}
+                  })}
+                </span>{:else if credit.refundRequestedAt !== null}<span class="hint">
+                  {m.subscription_refund_requested()}
+                </span>{/if}{#if credit.dashboard === null && credit.provider !== null}<span class="hint">
+                  {credit.provider}{credit.externalRef === null ? '' : ` ${credit.externalRef}`}
+                </span>{/if}
             </td>
             <td>{credit.months + credit.days > 0 ? periodLabel(credit) : '–'}</td>
             <td>
-              {#if credit.grantedBy !== null}<a href={resolve('/admin/users/[id]', { id: credit.grantedBy })}
-                  ><code>{credit.grantedBy}</code></a
-                >{/if}
+              {#if credit.grantedBy !== null}<a href={resolve('/admin/users/[id]', { id: credit.grantedBy })}>
+                  <code>{credit.grantedBy}</code>
+                </a>{/if}
             </td>
             <td>{credit.note ?? ''}</td>
           </tr>
@@ -454,8 +456,9 @@
         <li>
           <time datetime={entry.at.toISOString()}>{time(entry.at)}</time>
           {actionLabel(entry.action)}
-          {#if changeOf(entry.before, entry.after) !== ''}<span class="hint">{changeOf(entry.before, entry.after)}</span
-            >{/if}
+          {#if changeOf(entry.before, entry.after) !== ''}<span class="hint">
+              {changeOf(entry.before, entry.after)}
+            </span>{/if}
         </li>
       {/each}
     </ul>

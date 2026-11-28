@@ -98,7 +98,9 @@
                 event.currentTarget,
                 event.currentTarget.previousElementSibling as HTMLElement,
               );
-            }}>⋯</button>
+            }}>
+            ⋯
+          </button>
         </li>
       {/each}
     </ul>

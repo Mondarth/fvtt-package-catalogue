@@ -49,12 +49,14 @@
 </script>
 
 <fieldset class="services" aria-describedby={problemId}>
-  <legend
-    >{legend}{#if required}<span class="required" aria-hidden="true">*</span>{/if}</legend>
+  <legend>
+    {legend}{#if required}<span class="required" aria-hidden="true">*</span>{/if}
+  </legend>
   {#each rows as { service, depth } (service.id)}
     <div style:--depth={depth}>
-      <Checkbox id="{id}-{service.id}" name="service" value={service.id} checked={chosen.includes(service.id)}
-        >{service.name}</Checkbox>
+      <Checkbox id="{id}-{service.id}" name="service" value={service.id} checked={chosen.includes(service.id)}>
+        {service.name}
+      </Checkbox>
     </div>
   {/each}
 </fieldset>
