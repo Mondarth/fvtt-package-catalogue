@@ -4,15 +4,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { actions, load } from '../../../src/routes/subscription/+page.server.js';
 import { fakeEvent, noIdentities } from '../support/event.js';
 
+import type { PatreonChecker } from '../../../src/lib/server/subscriptions/patreon.js';
 import type { StripeGateway } from '../../../src/lib/server/subscriptions/stripe.js';
 import type { Checkout, Offer, SubscriptionStore } from '../../../src/lib/server/subscriptions/store.js';
 
 const USER = { id: 'u1', handle: 'amber-fox-oak-01', email: 'amber@example.test' };
 const NOW = new Date('2026-12-01T00:00:00Z');
 
+/** The services the accounts begin with, as the store gives them. */
+const SERVICES = [
+  ['mondarth', 'Mondarth', null],
+  ['apps', 'Apps', 'mondarth'],
+  ['catalogue', 'Catalogue', 'apps'],
+  ['aide', 'AIDE', 'apps'],
+].map(([id, name, parentId]) => ({ id, name, parentId, retiredAt: null }));
+const services = () => Promise.resolve(SERVICES);
+
 const offer = (more: Partial<Offer> = {}): Offer => ({
   id: 'o1',
   name: '12 months',
+  services: ['catalogue'],
   months: 12,
   days: 0,
   prices: { GBP: 3000, EUR: 3500 },
@@ -58,9 +69,11 @@ function fakeStripe(fails = false) {
 }
 
 /** The subscriptions' store, as buying uses it. */
-function fakeStore(offers: Offer[] = [offer()], history: unknown[] = []) {
+function fakeStore(offers: Offer[] = [offer()], history: unknown[] = [], access: Record<string, Date> = {}) {
   return {
     history: vi.fn(() => Promise.resolve(history)),
+    access: vi.fn(() => Promise.resolve(access)),
+    services,
     activeOffers: vi.fn(() => Promise.resolve(offers)),
     openCheckout: vi.fn<SubscriptionStore['openCheckout']>(() => Promise.resolve(checkout())),
     attachSession: vi.fn<SubscriptionStore['attachSession']>(() => Promise.resolve()),
@@ -231,9 +244,10 @@ describe('the subscription page, where the catalogue sells through Stripe', () =
           user: USER as never,
           session: {} as never,
           isAdmin: false,
-          entitlement: () => Promise.resolve({ paidUntil: null, active: false, patreon: false, entitled: false }),
           subscriptions: {
             history: () => Promise.resolve([]),
+            access: () => Promise.resolve({}),
+            services,
             activeOffers: () =>
               Promise.resolve([
                 offer(),
@@ -252,38 +266,39 @@ describe('the subscription page, where the catalogue sells through Stripe', () =
 
   it('offers an introductory offer apart, to an account never subscribed, and says when purchases are refused', async () => {
     const FREE = offer({ id: 'free', name: '7 days free', months: 0, days: 7, prices: {}, introductory: true });
-    const subscriptions = (history: unknown[]) =>
+    const subscriptions = (access: Record<string, Date>) =>
       ({
-        history: () => Promise.resolve(history),
+        history: () => Promise.resolve([]),
+        access: () => Promise.resolve(access),
+        services,
         activeOffers: () => Promise.resolve([offer(), FREE]),
         processingCheckouts: () => Promise.resolve([]),
       }) as unknown as SubscriptionStore;
-    const fresh = await loaded({ subscriptions: subscriptions([]) }, 'https://catalogue.test/subscription?claimed');
+    const fresh = await loaded({ subscriptions: subscriptions({}) }, 'https://catalogue.test/subscription?claimed');
     expect(fresh).toMatchObject({
-      introductory: { id: 'free', name: '7 days free', months: 0, days: 7 },
+      introductory: [{ id: 'free', name: '7 days free', services: ['catalogue'], months: 0, days: 7 }],
       purchasesRefused: false,
       claimed: true,
     });
     expect(fresh.offers.map(given => given.id)).toEqual(['o1']);
-    // Once subscribed, or known by an identity that claimed one, it is offered no longer.
-    const granted = {
-      id: 'c1',
-      source: 'grant',
-      months: 1,
-      days: 0,
-      startsAt: NOW,
-      endsAt: NOW,
-      createdAt: NOW,
-      amountPaid: null,
-      currencyPaid: null,
-      disputed: null,
-    };
-    expect(await loaded({ subscriptions: subscriptions([granted]) })).toMatchObject({ introductory: null });
-    const claimed = await loaded({
-      subscriptions: subscriptions([]),
-      identities: noIdentities({ introductoryClaimed: true, purchasesRefusedAt: new Date() }),
+    // Once its service was had, by a service above it too, or one near it claimed by an identity, it is offered no
+    // longer; another service's time, or claim, changes nothing.
+    for (const access of [{ catalogue: NOW }, { apps: NOW, catalogue: NOW }]) {
+      expect(await loaded({ subscriptions: subscriptions(access) })).toMatchObject({ introductory: [] });
+    }
+    expect(await loaded({ subscriptions: subscriptions({ aide: NOW }) })).toMatchObject({
+      introductory: [{ id: 'free' }],
     });
-    expect(claimed).toMatchObject({ introductory: null, purchasesRefused: true, claimed: false });
+    for (const introductoryClaimed of [['catalogue'], ['apps']]) {
+      const claimed = await loaded({
+        subscriptions: subscriptions({}),
+        identities: noIdentities({ introductoryClaimed, purchasesRefusedAt: new Date() }),
+      });
+      expect(claimed).toMatchObject({ introductory: [], purchasesRefused: true, claimed: false });
+    }
+    expect(
+      await loaded({ subscriptions: subscriptions({}), identities: noIdentities({ introductoryClaimed: ['aide'] }) }),
+    ).toMatchObject({ introductory: [{ id: 'free' }] });
   });
 
   it('prices each offer sold through Stripe before tax, in its currency, and says how the checkout came back', async () => {
@@ -445,9 +460,10 @@ describe('how each purchase stands with refunds, on the subscription page', () =
           user: USER as never,
           session: {} as never,
           isAdmin: false,
-          entitlement: () => Promise.resolve({ paidUntil: null, active: false, patreon: false, entitled: false }),
           subscriptions: {
-            history: () => Promise.resolve(credits),
+            history: () => Promise.resolve(credits.map(credit => ({ spans: [], ...credit }))),
+            access: () => Promise.resolve({}),
+            services,
             activeOffers: () => Promise.resolve([]),
             processingCheckouts: () => Promise.resolve([]),
           } as unknown as SubscriptionStore,
@@ -616,8 +632,11 @@ describe("a purchase's refund, as its buyer sees it before confirming", () => {
       startsAt: bought,
       endsAt: new Date(bought.getTime() + 30 * DAY),
       createdAt: bought,
+      spans: [{ service: 'catalogue' }],
       ...more,
     };
+    // Access to the catalogue until the subscription ends, as the test gives it, or the credit does.
+    const end = 'paidUntil' in subscribed ? (subscribed.paidUntil as Date | null) : credit.endsAt;
     const result = (await load(
       fakeEvent<LoadEvent>({
         url: 'https://catalogue.test/subscription',
@@ -626,10 +645,23 @@ describe("a purchase's refund, as its buyer sees it before confirming", () => {
           session: {} as never,
           isAdmin: false,
           stripe: fakeStripe(),
-          entitlement: () =>
-            Promise.resolve({ paidUntil: credit.endsAt, active: true, patreon: false, entitled: true, ...subscribed }),
+          // Patreon, giving Apps, for a patron, or the AIDE alone.
+          ...(subscribed.patreon !== undefined && {
+            patreon: {
+              status: () =>
+                Promise.resolve({
+                  linked: true,
+                  subscribed: true,
+                  services: subscribed.patreon === true ? ['apps'] : ['aide'],
+                  membership: null,
+                }),
+              tiers: () => Promise.resolve([]),
+            } as unknown as PatreonChecker,
+          }),
           subscriptions: {
             history: () => Promise.resolve([credit]),
+            access: () => Promise.resolve(end === null ? {} : { catalogue: end }),
+            services,
             activeOffers: () => Promise.resolve([]),
             processingCheckouts: () => Promise.resolve([]),
           } as unknown as SubscriptionStore,
@@ -664,6 +696,8 @@ describe("a purchase's refund, as its buyer sees it before confirming", () => {
 
   it('ends nothing for a patron Patreon subscribes, or an admin', async () => {
     expect(await previewed({}, { patreon: true })).toMatchObject({ endsSubscription: false });
+    // Patreon giving another service alone still leaves the purchase's to end.
+    expect(await previewed({}, { patreon: false })).toMatchObject({ endsSubscription: true });
     expect(await previewed({}, {}, { isAdmin: true })).toMatchObject({ endsSubscription: false });
     expect(await previewed({}, { paidUntil: null })).toMatchObject({ endsSubscription: true });
   });
@@ -696,8 +730,8 @@ describe('claiming an introductory offer', () => {
   }
 
   /** The store, with credits given. */
-  const storeWith = (history: unknown[] = []) => ({
-    ...fakeStore([offer(), FREE], history),
+  const storeWith = (access: Record<string, Date> = {}) => ({
+    ...fakeStore([offer(), FREE], [], access),
     credit: vi.fn<SubscriptionStore['credit']>(() => Promise.resolve('duplicate')),
   });
 
@@ -710,21 +744,22 @@ describe('claiming an introductory offer', () => {
     expect(isRedirect(error) && error.location).toBe('/subscription?claimed');
     expect(store.credit).toHaveBeenCalledWith({
       userId: 'u1',
+      services: ['catalogue'],
       source: 'introductory',
       offerId: 'free',
       months: 0,
       days: 7,
     });
-    expect(identities.claimIntroductory).toHaveBeenCalledWith('u1');
+    expect(identities.claimIntroductory).toHaveBeenCalledWith('u1', ['catalogue']);
   });
 
-  it('refuses an account ever subscribed, one known by an identity that claimed one, or another offer', async () => {
-    for (const [history, standing, offerId] of [
-      [[{ disputed: null }], {}, 'free'],
-      [[], { introductoryClaimed: true }, 'free'],
-      [[], {}, 'o1'],
+  it('refuses an account that had its service, one known by an identity that claimed one, or another offer', async () => {
+    for (const [access, standing, offerId] of [
+      [{ catalogue: NOW }, {}, 'free'],
+      [{}, { introductoryClaimed: ['catalogue'] }, 'free'],
+      [{}, {}, 'o1'],
     ] as const) {
-      const store = storeWith([...history]);
+      const store = storeWith(access);
       const identities = noIdentities(standing);
       const result = await claim(offerId, { subscriptions: store as unknown as SubscriptionStore, identities });
       expect(isActionFailure(result) && result.data).toEqual({ claim: 'unavailable' });

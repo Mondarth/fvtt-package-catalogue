@@ -14,7 +14,13 @@ describe('GET /api/v2/me', () => {
     const response = await me({
       kind: 'user',
       user: USER,
-      entitlement: { paidUntil: new Date('2027-01-01T00:00:00Z'), active: false, patreon: false, entitled: true },
+      entitlement: {
+        service: 'catalogue',
+        paidUntil: new Date('2027-01-01T00:00:00Z'),
+        active: false,
+        patreon: false,
+        entitled: true,
+      },
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
@@ -28,7 +34,7 @@ describe('GET /api/v2/me', () => {
     const response = await me({
       kind: 'user',
       user: { ...USER, nickname: null, role: 'user' },
-      entitlement: { paidUntil: null, active: false, patreon: false, entitled: false },
+      entitlement: { service: 'catalogue', paidUntil: null, active: false, patreon: false, entitled: false },
     });
     expect(await response.json()).toMatchObject({ subscription: { paidUntil: null }, entitled: false });
   });

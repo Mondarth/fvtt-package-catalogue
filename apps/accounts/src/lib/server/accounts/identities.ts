@@ -2,7 +2,8 @@
  * Known identities, against abuse: every email address and sign-in account an account was ever known by, kept as a
  * keyed hash (`known_identities`), tied to no user, so that what it records outlives deleting the account.
  *
- * - **An introductory offer** is claimed once a person: an account known by an identity that claimed one claims none.
+ * - **An introductory offer** is claimed once a person, a service: an account known by an identity that claimed one to
+ *   a service claims none to it, nor to one above or below it (`introductory_claims`).
  * - **Purchases refused** after a dispute was lost stay refused for every account known by one of its identities, a
  *   new one made after deleting the old among them, until an admin allows them again.
  *
@@ -15,7 +16,7 @@ import { createHmac } from 'node:crypto';
 
 import { eq, inArray } from 'drizzle-orm';
 
-import { accounts, knownIdentities, users } from './schema.js';
+import { accounts, introductoryClaims, knownIdentities, users } from './schema.js';
 
 import type { Database } from '../db/database.js';
 import type { IdentityKind } from './schema.js';
@@ -31,8 +32,8 @@ export interface Identity {
 
 /** Where a user stands by their identities. */
 export interface IdentityStanding {
-  /** Whether an account known by one of them claimed an introductory offer. */
-  readonly introductoryClaimed: boolean;
+  /** The services an account known by one of them claimed an introductory offer to. */
+  readonly introductoryClaimed: readonly string[];
   /** When purchases by one of them were first refused, if they are. */
   readonly purchasesRefusedAt: Date | null;
 }
@@ -45,8 +46,8 @@ export interface KnownIdentities {
   readonly rememberThese: (identities: readonly Identity[], now?: Date) => Promise<string[]>;
   /** Where a user stands by their identities, remembered first. */
   readonly standing: (userId: string) => Promise<IdentityStanding>;
-  /** Marks a user's identities as having claimed an introductory offer. */
-  readonly claimIntroductory: (userId: string, now?: Date) => Promise<void>;
+  /** Marks a user's identities as having claimed an introductory offer to some services. */
+  readonly claimIntroductory: (userId: string, services: readonly string[], now?: Date) => Promise<void>;
   /** Refuses purchases by a user's identities, after a dispute of theirs was lost. */
   readonly refusePurchases: (userId: string, now?: Date) => Promise<void>;
   /** Allows purchases by a user's identities again, as an admin decides. */
@@ -129,19 +130,30 @@ export function knownIdentitiesOf(db: Database, secret: string): KnownIdentities
 
     async standing(userId) {
       const hashes = await remember(userId);
-      if (hashes.length === 0) return { introductoryClaimed: false, purchasesRefusedAt: null };
-      const found = await db.select().from(knownIdentities).where(inArray(knownIdentities.hash, hashes));
+      if (hashes.length === 0) return { introductoryClaimed: [], purchasesRefusedAt: null };
+      const [found, claims] = await Promise.all([
+        db.select().from(knownIdentities).where(inArray(knownIdentities.hash, hashes)),
+        db
+          .selectDistinct({ service: introductoryClaims.serviceId })
+          .from(introductoryClaims)
+          .where(inArray(introductoryClaims.hash, hashes))
+          .orderBy(introductoryClaims.serviceId),
+      ]);
       const refused = found
         .map(row => row.purchasesRefusedAt)
         .filter((at): at is Date => at !== null)
         .sort((a, b) => a.getTime() - b.getTime());
       return {
-        introductoryClaimed: found.some(row => row.introductoryClaimedAt !== null),
+        introductoryClaimed: claims.map(({ service }) => service),
         purchasesRefusedAt: refused[0] ?? null,
       };
     },
 
-    claimIntroductory: (userId, now = new Date()) => mark(userId, { introductoryClaimedAt: now }, now),
+    async claimIntroductory(userId, services, now = new Date()) {
+      const hashes = await remember(userId, now);
+      const claims = hashes.flatMap(hash => services.map(serviceId => ({ hash, serviceId, claimedAt: now })));
+      if (claims.length > 0) await db.insert(introductoryClaims).values(claims).onConflictDoNothing();
+    },
     refusePurchases: (userId, now = new Date()) => mark(userId, { purchasesRefusedAt: now }, now),
     allowPurchases: userId => mark(userId, { purchasesRefusedAt: null }),
   };

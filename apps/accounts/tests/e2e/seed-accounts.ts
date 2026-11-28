@@ -9,9 +9,15 @@ import { eq, inArray } from 'drizzle-orm';
 
 import { accounts, sessions, users } from '../../src/lib/server/accounts/schema.js';
 import { connect } from '../../src/lib/server/db/connect.js';
-import { MINIMUM_SETTING } from '../../src/lib/server/subscriptions/patreon.js';
-import { catalogueSettings, subscriptionCredits } from '../../src/lib/server/subscriptions/schema.js';
-import { E2E_ADMIN, E2E_PATREON_MINIMUM, E2E_TOKENS } from './environment.js';
+import { CREATOR_TOKEN_SETTING } from '../../src/lib/server/subscriptions/patreon.js';
+import {
+  catalogueSettings,
+  creditServices,
+  patreonTierServices,
+  patreonTiers,
+  subscriptionCredits,
+} from '../../src/lib/server/subscriptions/schema.js';
+import { E2E_ADMIN, E2E_TIERS, E2E_TOKENS } from './environment.js';
 
 /** The accounts' directory, which their migrations are applied from. */
 const ACCOUNTS_DIR = fileURLToPath(new URL('../..', import.meta.url));
@@ -41,11 +47,15 @@ export async function seedAccounts(env: Readonly<Record<string, string>> & { rea
       .values({ id: `${E2E_ADMIN}-test`, providerId: 'test', accountId: E2E_ADMIN, userId: E2E_ADMIN })
       .onConflictDoNothing();
 
-    // The least Patreon pledge that subscribes, £3.00, which the Patreon tests count on and the admin's test sets again.
+    // The Patreon campaign's tiers, the published two giving Apps, which the Patreon tests count on; the admin's test
+    // lists them again, and maps one.
+    const fetchedAt = new Date();
+    await db.delete(patreonTiers);
+    await db.insert(patreonTiers).values(E2E_TIERS.map(tier => ({ ...tier, fetchedAt })));
     await db
-      .insert(catalogueSettings)
-      .values({ key: MINIMUM_SETTING, value: E2E_PATREON_MINIMUM, updatedBy: E2E_ADMIN })
-      .onConflictDoUpdate({ target: catalogueSettings.key, set: { value: E2E_PATREON_MINIMUM } });
+      .insert(patreonTierServices)
+      .values(E2E_TIERS.filter(tier => tier.published).map(tier => ({ tierId: tier.id, serviceId: 'apps' })));
+    await db.delete(catalogueSettings).where(eq(catalogueSettings.key, CREATOR_TOKEN_SETTING));
 
     // For the API's bearer tests: a subscriber and a user whose subscription has ended, and a session of each, and
     // the admin's, by tokens known beforehand. Made afresh each run, as their subscriptions are relative to now.
@@ -73,6 +83,15 @@ export async function seedAccounts(env: Readonly<Record<string, string>> & { rea
         userId: id,
         source: 'grant' as const,
         months: 1,
+        startsAt: new Date(ends - 30 * day),
+        endsAt: new Date(ends),
+      })),
+    );
+    // Each a span of the catalogue's, which the applications ask after.
+    await db.insert(creditServices).values(
+      holders.map(({ id, ends }) => ({
+        creditId: `${id}-credit`,
+        serviceId: 'catalogue',
         startsAt: new Date(ends - 30 * day),
         endsAt: new Date(ends),
       })),

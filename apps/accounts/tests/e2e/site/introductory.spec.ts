@@ -14,7 +14,6 @@ const nameFor = (who: string, info: TestInfo) =>
   `${who}-${info.project.name}-${String(info.workerIndex)}-${String(Date.now())}`;
 
 /** Every introductory offer these tests make gives seven days, so that whichever is on sale, its button is this. */
-const CLAIM = fill(en.subscription_introductory_claim, { period: '7 days' });
 
 async function signInAs(page: Page, name: string) {
   await page.goto(`${FAKE_PROVIDER_URL}/as/${name}`);
@@ -27,9 +26,12 @@ test('a new account claims an introductory offer once, which a profile made agai
   page,
 }, info) => {
   const offerName = nameFor('Week free', info);
+  // Its own, by its name: every browser's test offers one at once.
+  const CLAIM = fill(en.subscription_introductory_claim_named, { name: offerName });
   await signInAs(page, E2E_ADMIN);
   await page.goto('/admin/subscriptions');
   await page.getByRole('textbox', { name: en.admin_offer_name }).fill(offerName);
+  await page.getByRole('group', { name: en.admin_offer_services }).getByRole('checkbox', { name: 'Catalogue' }).check();
   await page.getByRole('spinbutton', { name: en.admin_grant_days }).fill('7');
   await page.getByRole('checkbox', { name: en.admin_offer_introductory }).check();
   await page.getByRole('button', { name: en.admin_offer_create }).click();
@@ -43,7 +45,7 @@ test('a new account claims an introductory offer once, which a profile made agai
   await page.goto('/subscription');
   await page.getByRole('button', { name: CLAIM }).click();
   await expect(page.getByRole('status').filter({ hasText: en.subscription_introductory_claimed })).toBeVisible();
-  await expect(page.getByText(/^Subscribed until /)).toBeVisible();
+  await expect(page.getByRole('list', { name: en.subscription_access_label })).toContainText(/Catalogue: until /);
   await expect(page.getByRole('region', { name: en.subscription_history_heading })).toContainText(
     en.subscription_source_introductory,
   );

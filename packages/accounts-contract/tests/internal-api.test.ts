@@ -14,7 +14,13 @@ const USER: AccountUser = {
   impersonated: false,
   sessionId: 's1',
 };
-const ENTITLEMENT = { paidUntil: new Date('2027-01-01T00:00:00.000Z'), active: true, patreon: false, entitled: true };
+const ENTITLEMENT = {
+  service: 'catalogue',
+  paidUntil: new Date('2027-01-01T00:00:00.000Z'),
+  active: true,
+  patreon: false,
+  entitled: true,
+};
 const USE = {
   kind: 'api',
   path: '/api/v2/lookup',
@@ -65,8 +71,8 @@ describe('the internal API, through its client', () => {
   it('tells what a user is entitled to, the time read back as a date', async () => {
     const { fetching, accounts: behind } = served();
     const accounts = httpAccounts({ url: 'http://accounts:3000', key: 'app-key', fetch: fetching });
-    expect(await accounts.entitlement(USER)).toEqual(ENTITLEMENT);
-    expect(behind.entitlement).toHaveBeenCalledWith(USER);
+    expect(await accounts.entitlement(USER, 'catalogue')).toEqual(ENTITLEMENT);
+    expect(behind.entitlement).toHaveBeenCalledWith(USER, 'catalogue');
   });
 
   it("tells of a user's use of the service, every time", async () => {
@@ -84,11 +90,13 @@ describe('the internal API, through its client', () => {
     const accounts = httpAccounts({ url: 'http://accounts:3000', key: 'app-key', fetch: fetching, clock: () => now });
     await accounts.userOf('t1');
     await accounts.userOf('t1');
-    await accounts.entitlement(USER);
-    await accounts.entitlement(USER);
-    await accounts.entitlement({ ...USER, role: 'admin' });
+    await accounts.entitlement(USER, 'catalogue');
+    await accounts.entitlement(USER, 'catalogue');
+    await accounts.entitlement({ ...USER, role: 'admin' }, 'catalogue');
+    await accounts.entitlement(USER, 'aide');
     expect(behind.userOf).toHaveBeenCalledTimes(1);
-    expect(behind.entitlement).toHaveBeenCalledTimes(2);
+    // Kept apart by role, and by service.
+    expect(behind.entitlement).toHaveBeenCalledTimes(3);
     now += 60_000;
     await accounts.userOf('t1');
     expect(behind.userOf).toHaveBeenCalledTimes(2);
@@ -125,7 +133,7 @@ describe('the internal API, through its client', () => {
       key: 'app-key',
       fetch: () => Promise.resolve(new Response('not json')),
     });
-    await expect(unreadable.entitlement(USER)).rejects.toThrow('could not be read');
+    await expect(unreadable.entitlement(USER, 'catalogue')).rejects.toThrow('could not be read');
     const unexpected = httpAccounts({
       url: 'http://accounts:3000',
       key: 'app-key',
@@ -178,7 +186,7 @@ describe('the internal API, as served', () => {
     for (const key of ['', 'app-ke', 'app-keyy', 'wrong-key']) {
       expect((await handle(call(INTERNAL_PATHS.tokenUser, { token: 't1' }, { key }))).status).toBe(401);
     }
-    expect((await handle(call('/internal/v1/nothing', {}, { key: 'x' }))).status).toBe(401);
+    expect((await handle(call('/internal/v2/nothing', {}, { key: 'x' }))).status).toBe(401);
     const keyless = new Request(`http://accounts${INTERNAL_PATHS.tokenUser}`, {
       method: 'POST',
       body: '{"token":"t1"}',
@@ -190,7 +198,7 @@ describe('the internal API, as served', () => {
 
   it('knows its own endpoints alone, each by POST', async () => {
     const { handle } = served();
-    const missing = await handle(call('/internal/v1/nothing', {}));
+    const missing = await handle(call('/internal/v2/nothing', {}));
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ error: 'not-found' });
     expect((await handle(call(INTERNAL_PATHS.tokenUser, null, { method: 'GET' }))).status).toBe(405);

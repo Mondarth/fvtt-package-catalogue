@@ -94,6 +94,10 @@ export const STORED: readonly StoredItem[] = [
       'subscription_credits.granted_by',
       'subscription_credits.note',
       'subscription_credits.created_at',
+      'credit_services.credit_id',
+      'credit_services.service_id',
+      'credit_services.starts_at',
+      'credit_services.ends_at',
     ],
   },
   {
@@ -142,6 +146,7 @@ export const STORED: readonly StoredItem[] = [
       'patreon_memberships.checked_at',
       'patreon_memberships.asked_at',
       'patreon_memberships.failure',
+      'patreon_memberships.tier_ids',
     ],
   },
   {
@@ -179,8 +184,10 @@ export const STORED: readonly StoredItem[] = [
       'known_identities.hash',
       'known_identities.kind',
       'known_identities.first_seen_at',
-      'known_identities.introductory_claimed_at',
       'known_identities.purchases_refused_at',
+      'introductory_claims.hash',
+      'introductory_claims.service_id',
+      'introductory_claims.claimed_at',
     ],
   },
   {

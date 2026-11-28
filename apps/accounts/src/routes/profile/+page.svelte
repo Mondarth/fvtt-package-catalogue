@@ -120,7 +120,9 @@
               aria-label={m.devices_sign_out_named({
                 device: kindOf(device.kind),
                 date: m.devices_created({ date: date(device.createdAt) }),
-              })}>{m.devices_sign_out()}</Button>
+              })}>
+              {m.devices_sign_out()}
+            </Button>
           </form>
         {/if}
       </li>
@@ -147,7 +149,9 @@
       type="submit"
       variant="danger"
       disabled={data.deletionBlock !== null}
-      aria-describedby={data.deletionBlock === null ? undefined : 'delete-blocked'}>{m.delete_button()}</Button>
+      aria-describedby={data.deletionBlock === null ? undefined : 'delete-blocked'}>
+      {m.delete_button()}
+    </Button>
     {#if data.deletionBlock !== null}
       <!-- Why the button is disabled, beside it, for as long as it is. -->
       <p id="delete-blocked" class="blocked">{DELETION_BLOCKS[data.deletionBlock]()}</p>

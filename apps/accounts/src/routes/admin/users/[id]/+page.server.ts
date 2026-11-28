@@ -6,6 +6,7 @@ import { refusalOf } from '#lib/server/accounts/admin-hooks.js';
 import { dayOf, field, periodOf } from '#lib/server/form.js';
 import { isRole } from '#lib/server/accounts/permissions.js';
 import { isPeriod } from '#lib/server/subscriptions/period.js';
+import { chosenServices } from '#lib/server/subscriptions/services.js';
 import { stripeDashboardUrl } from '#lib/server/subscriptions/stripe.js';
 
 import type { Actions, PageServerLoad } from './$types';
@@ -21,15 +22,23 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const user = await locals.accounts.userDetail(params.id);
   if (user === undefined) error(404);
   const configured = locals.adminUserIds.includes(user.id);
-  const [subscription, credits, patreon, standing] = await Promise.all([
-    locals.subscriptions.status(user.id),
+  const [access, services, credits, patreon, standing] = await Promise.all([
+    locals.subscriptions.access(user.id),
+    locals.subscriptions.services(),
     locals.subscriptions.history(user.id),
     // What was kept of their Patreon, without asking it: only the user's own use of the site asks Patreon.
     locals.patreon?.kept(user.id),
     locals.identities.standing(user.id),
   ]);
   return {
-    subscription,
+    // When their access to each service ends, or ended; and the services, to name them and to grant time on.
+    access,
+    services: services.map(({ id, name, parentId, retiredAt }) => ({
+      id,
+      name,
+      parentId,
+      retired: retiredAt !== null,
+    })),
     credits: credits.map(credit => ({
       ...credit,
       dashboard:
@@ -70,13 +79,37 @@ async function outcome(response: Response, action: string, userId: string) {
 /** The longest an admin's note on a subscription may be. */
 const NOTE_MAX = 200;
 
-/** A change to the user's subscription, recorded with how it was and is, and the page come back to. */
+/** When access to each of some services ends, as the audit log records it. */
+type Ends = Readonly<Record<string, Date | null>>;
+
+/** The same, in ISO 8601. */
+const isoOf = (ends: Ends) =>
+  Object.fromEntries(Object.entries(ends).map(([service, end]) => [service, end?.toISOString() ?? null]));
+
+/**
+ * When the user's access to some services ends.
+ * @returns Each's end, or none for one never had
+ */
+async function endsOf(locals: App.Locals, userId: string, services: readonly string[]): Promise<Ends> {
+  const access = await locals.subscriptions.access(userId);
+  return Object.fromEntries(services.map(service => [service, access[service] ?? null]));
+}
+
+/**
+ * The open service a form names, as its `service` field.
+ * @returns Its id, or none if it names none that is open
+ */
+async function serviceOf(locals: App.Locals, form: FormData): Promise<string | null> {
+  return chosenServices(form, await locals.subscriptions.services())?.[0] ?? null;
+}
+
+/** A change to the user's access, recorded with how it was and is, service by service, and the page come back to. */
 async function subscriptionChanged(
   locals: App.Locals,
   userId: string,
   action: 'subscription.grant' | 'subscription.set-end' | 'subscription.revoke',
-  before: Date | null,
-  after: Date | null,
+  before: Ends,
+  after: Ends,
   note: string | null,
   done: string,
 ): Promise<never> {
@@ -84,49 +117,72 @@ async function subscriptionChanged(
     actorId: actorOf(locals),
     action,
     subjectId: userId,
-    before: { paidUntil: before?.toISOString() ?? null },
-    after: { paidUntil: after?.toISOString() ?? null, ...(note !== null && { note }) },
+    before: { access: isoOf(before) },
+    after: { access: isoOf(after), ...(note !== null && { note }) },
     requestId: locals.requestId,
   });
   redirect(303, `/admin/users/${encodeURIComponent(userId)}?done=${done}`);
 }
 
 export const actions: Actions = {
-  /** Grants the user so many months and days, after what they have: added to their subscription's end, or from now. */
+  /**
+   * Grants the user so many months and days on some services, each after what they have of it: added to where their
+   * access to it ends, or from now.
+   */
   grant: async ({ locals, params, request }) => {
     const form = await request.formData();
     const period = periodOf(form);
     const note = field(form, 'note') || null;
-    if (!isPeriod(period)) return fail(400, { action: 'grant', refusal: null, problem: 'period' as const });
+    const services = chosenServices(form, await locals.subscriptions.services());
+    // What was chosen, kept for the form when it is refused.
+    const chosen = form.getAll('service').filter(value => typeof value === 'string');
+    if (services === null) {
+      return fail(400, { action: 'grant', refusal: null, problem: 'services' as const, services: chosen });
+    }
+    if (!isPeriod(period)) {
+      return fail(400, { action: 'grant', refusal: null, problem: 'period' as const, services: chosen });
+    }
     if (note !== null && note.length > NOTE_MAX) {
-      return fail(400, { action: 'grant', refusal: null, problem: 'note' as const });
+      return fail(400, { action: 'grant', refusal: null, problem: 'note' as const, services: chosen });
     }
     if ((await locals.accounts.userDetail(params.id)) === undefined) error(404);
-    const before = (await locals.subscriptions.status(params.id)).paidUntil;
-    const credited = await locals.subscriptions.credit({
+    const before = await endsOf(locals, params.id, services);
+    await locals.subscriptions.credit({
       userId: params.id,
+      services,
       source: 'grant',
       ...period,
       grantedBy: actorOf(locals),
       note,
     });
-    // A grant has no provider's reference, so is never one credited already.
-    /* v8 ignore next */
-    const after = credited === 'duplicate' ? before : credited.endsAt;
+    const after = await endsOf(locals, params.id, services);
     return subscriptionChanged(locals, params.id, 'subscription.grant', before, after, note, 'grant');
   },
 
-  /** Sets the day the user's subscription ends, at its start in UTC: later adds time, earlier cuts it back. */
+  /**
+   * Sets the day the user's access to a service ends, at its start in UTC: later adds time, earlier cuts their own
+   * time on it back. Time on a service above it is not touched.
+   */
   setEnd: async ({ locals, params, request }) => {
     const form = await request.formData();
     const end = dayOf(field(form, 'end'));
     const note = field(form, 'note') || null;
+    const service = await serviceOf(locals, form);
+    if (service === null) return fail(400, { action: 'setEnd', refusal: null, problem: 'service' as const });
     if (end === null) {
       return fail(400, { action: 'setEnd', refusal: null, problem: 'date' as const });
     }
     if ((await locals.accounts.userDetail(params.id)) === undefined) error(404);
-    const { before, after } = await locals.subscriptions.setEnd(params.id, end, actorOf(locals), note);
-    return subscriptionChanged(locals, params.id, 'subscription.set-end', before, after, note, 'setEnd');
+    const { before, after } = await locals.subscriptions.setEnd(params.id, service, end, actorOf(locals), note);
+    return subscriptionChanged(
+      locals,
+      params.id,
+      'subscription.set-end',
+      { [service]: before },
+      { [service]: after },
+      note,
+      'setEnd',
+    );
   },
 
   /**
@@ -148,11 +204,21 @@ export const actions: Actions = {
     redirect(303, `/admin/users/${encodeURIComponent(params.id)}?done=allowPurchases`);
   },
 
-  /** Ends the user's subscription now. */
-  revoke: async ({ locals, params }) => {
+  /** Ends the user's own time on a service now. */
+  revoke: async ({ locals, params, request }) => {
+    const service = await serviceOf(locals, await request.formData());
+    if (service === null) return fail(400, { action: 'revoke', refusal: null, problem: 'service' as const });
     if ((await locals.accounts.userDetail(params.id)) === undefined) error(404);
-    const { before, after } = await locals.subscriptions.setEnd(params.id, new Date(), actorOf(locals), null);
-    return subscriptionChanged(locals, params.id, 'subscription.revoke', before, after, null, 'revoke');
+    const { before, after } = await locals.subscriptions.setEnd(params.id, service, new Date(), actorOf(locals), null);
+    return subscriptionChanged(
+      locals,
+      params.id,
+      'subscription.revoke',
+      { [service]: before },
+      { [service]: after },
+      null,
+      'revoke',
+    );
   },
 
   /** Gives the user a role. */

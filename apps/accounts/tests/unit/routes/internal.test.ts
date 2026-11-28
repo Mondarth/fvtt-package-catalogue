@@ -8,7 +8,7 @@ const { fallback } = await import('../../../src/routes/internal/[...path]/+serve
 describe('the internal API route', () => {
   it('hands every request to the internal API, whatever its method', async () => {
     for (const method of ['POST', 'GET']) {
-      const request = new Request('http://accounts.test/internal/v1/token-user', { method });
+      const request = new Request('http://accounts.test/internal/v2/token-user', { method });
       const response = await fallback({ request } as never);
       expect(await response.text()).toBe(method);
       expect(internal).toHaveBeenLastCalledWith(request);

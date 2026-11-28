@@ -53,8 +53,7 @@ made-up patron to be:
 | `patron-linus`  | nothing: no member                 |
 
 1. Sign in as an admin (a made-up user whose database id is in `ADMIN_USER_IDS`, as the deployment guide's Admins
-   says), and set the least pledge on the admin pages' **Subscriptions** page, such as `GBP 3.00`: until then, Patreon subscribes no
-   one.
+   says), and, on the admin pages' **Subscriptions** page, **List the tiers from Patreon** (the stand-in's: Supporter £3, Patron £5, and Founder £10, no longer offered) and tick what each gives. Each patron's pledge is of the dearest tier it reaches.
 2. On your **Subscription** page, **Link your Patreon**, and choose a patron.
 3. Change pledges on `/__dev/patreon/`: **Set** a status and an amount in pence, or **Fail** to have Patreon fail for
    that patron (its last answer still counts for three days). Then **Ask Patreon again** on the Subscription page.

@@ -11,7 +11,7 @@ test('every page links the Terms and Conditions at its foot, which are the terms
   await expect(page).toHaveTitle(en.terms_title);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mondarth: Terms and Conditions');
   await expect(page.getByRole('heading', { level: 3, name: 'X. Governing Law and Disputes' })).toBeVisible();
-  await expect(page.getByText('Last updated: 25 November 2026.')).toBeVisible();
+  await expect(page.getByText('Last updated: 28 November 2026.')).toBeVisible();
 });
 
 test.describe('for a visitor whose browser prefers Spanish', () => {

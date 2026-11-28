@@ -29,7 +29,7 @@ describe('the Terms and Conditions', () => {
       'C. General Provisions',
       'D. Contact Us',
     ]);
-    expect(screen.getByText(/^Last updated: /)).toHaveTextContent('Last updated: 25 November 2026.');
+    expect(screen.getByText(/^Last updated: /)).toHaveTextContent('Last updated: 28 November 2026.');
     // No note on the English page.
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });

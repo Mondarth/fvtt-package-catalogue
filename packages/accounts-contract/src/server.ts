@@ -82,7 +82,7 @@ export function internalApi(accounts: Accounts, { keys }: InternalApiOptions): (
       case INTERNAL_PATHS.entitlement: {
         const body = await bodyOf(request, entitlementRequest);
         if (body === undefined) return refuse(400, 'bad-request');
-        return Response.json(entitlementSchema.encode(await accounts.entitlement(body.user)));
+        return Response.json(entitlementSchema.encode(await accounts.entitlement(body.user, body.service)));
       }
       case INTERNAL_PATHS.signOut: {
         const body = await bodyOf(request, signOutRequest);

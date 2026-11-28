@@ -11,15 +11,21 @@ import { fakeEvent, invoke } from '../support/event.js';
 import type { AccountsStore } from '../../../src/lib/server/accounts/store.js';
 import type { AuditStore } from '../../../src/lib/server/accounts/audit.js';
 import type { Auth } from '../../../src/lib/server/accounts/auth.js';
-import type { PatreonChecker, PatreonStatus } from '../../../src/lib/server/subscriptions/patreon.js';
+import type { PatreonChecker, PatreonStatus, PatreonTier } from '../../../src/lib/server/subscriptions/patreon.js';
 import type { SubscriptionStore } from '../../../src/lib/server/subscriptions/store.js';
 
 const USER = { id: 'ada', handle: 'handle-ada' };
 const CHECKED = new Date('2026-11-20T00:00:00Z');
-const MINIMUM = { currency: 'GBP', amount: 300 };
+/** The campaign's tiers: one giving Apps, one giving nothing, and one patrons can no longer choose. */
+const TIERS: PatreonTier[] = [
+  { id: 't3', title: 'Supporter', amount: 300, published: true, fetchedAt: CHECKED, services: ['apps'] },
+  { id: 't4', title: 'Fan', amount: 400, published: true, fetchedAt: CHECKED, services: [] },
+  { id: 't9', title: 'Old', amount: 900, published: false, fetchedAt: CHECKED, services: ['apps'] },
+];
 const SUBSCRIBED: PatreonStatus = {
   linked: true,
   subscribed: true,
+  services: ['apps'],
   membership: {
     userId: 'ada',
     patronStatus: 'active_patron',
@@ -28,6 +34,7 @@ const SUBSCRIBED: PatreonStatus = {
     checkedAt: CHECKED,
     askedAt: CHECKED,
     failure: null,
+    tierIds: ['t3'],
   },
 };
 
@@ -62,8 +69,9 @@ function patreonWith(more: Partial<PatreonChecker> = {}): MockChecker {
   return {
     status: vi.fn<PatreonChecker['status']>(more.status ?? (() => Promise.resolve(SUBSCRIBED))),
     kept: vi.fn<PatreonChecker['kept']>(more.kept ?? (() => Promise.resolve(SUBSCRIBED))),
-    minimum: vi.fn<PatreonChecker['minimum']>(more.minimum ?? (() => Promise.resolve(MINIMUM))),
-    setMinimum: vi.fn<PatreonChecker['setMinimum']>(() => Promise.resolve()),
+    tiers: vi.fn<PatreonChecker['tiers']>(more.tiers ?? (() => Promise.resolve(TIERS))),
+    fetchTiers: vi.fn<PatreonChecker['fetchTiers']>(more.fetchTiers ?? (() => Promise.resolve(TIERS))),
+    mapTier: vi.fn<PatreonChecker['mapTier']>(more.mapTier ?? (() => Promise.resolve(['apps']))),
     accountOf: vi.fn<PatreonChecker['accountOf']>(more.accountOf ?? (() => Promise.resolve('acc-ada'))),
     forget: vi.fn<PatreonChecker['forget']>(() => Promise.resolve()),
   };
@@ -71,6 +79,8 @@ function patreonWith(more: Partial<PatreonChecker> = {}): MockChecker {
 
 const subscriptions = {
   history: () => Promise.resolve([]),
+  access: () => Promise.resolve({}),
+  services: () => Promise.resolve([]),
   activeOffers: () => Promise.resolve([]),
   processingCheckouts: () => Promise.resolve([]),
 } as unknown as SubscriptionStore;
@@ -85,17 +95,17 @@ describe('the subscription page, with Patreon', () => {
           isAdmin: false,
           patreon: patreon ?? undefined,
           subscriptions,
-          entitlement: () => Promise.resolve({ paidUntil: null, active: false, patreon: true, entitled: true }),
         },
       }),
     ) as Promise<Record<string, unknown>>;
 
-  it("gives the user's Patreon, what it last said, and the least pledge", async () => {
+  it("gives the user's Patreon, what it last said, what it gives, and what each tier patrons can choose gives", async () => {
     expect(await page()).toMatchObject({
       patreon: {
         linked: true,
         subscribed: true,
-        minimum: MINIMUM,
+        services: ['apps'],
+        tiers: [{ id: 't3', title: 'Supporter', services: ['apps'] }],
         membership: {
           patronStatus: 'active_patron',
           amount: 500,
@@ -109,14 +119,14 @@ describe('the subscription page, with Patreon', () => {
     });
   });
 
-  it('gives no Patreon where the catalogue does not offer it, and no least pledge unset', async () => {
+  it('gives no Patreon where the catalogue does not offer it, and no tiers where none is listed', async () => {
     expect(await page('http://catalogue.test/subscription', null)).toMatchObject({ patreon: null });
     const unlinked = patreonWith({
-      status: () => Promise.resolve({ linked: false, subscribed: false, membership: null }),
-      minimum: () => Promise.resolve(null),
+      status: () => Promise.resolve({ linked: false, subscribed: false, services: [], membership: null }),
+      tiers: () => Promise.resolve([]),
     });
     expect(await page('http://catalogue.test/subscription', unlinked)).toMatchObject({
-      patreon: { linked: false, membership: null, minimum: null },
+      patreon: { linked: false, membership: null, services: [], tiers: [] },
     });
   });
 
@@ -232,76 +242,123 @@ describe('linking Patreon', () => {
   });
 });
 
-describe("the offers page's least Patreon pledge", () => {
+describe("the offers page's Patreon tiers", () => {
   type OffersEvent = Parameters<typeof offersLoad>[0];
-  type OfferEvent = Parameters<NonNullable<(typeof offerActions)['patreonMinimum']>>[0];
+  type OfferEvent = Parameters<NonNullable<(typeof offerActions)['patreonTiers']>>[0];
   const record = vi.fn<AuditStore['record']>(() => Promise.resolve());
+  const SERVICES = [
+    { id: 'apps', name: 'Apps', parentId: null, retiredAt: null },
+    { id: 'old', name: 'Old', parentId: null, retiredAt: CHECKED },
+  ];
 
-  it('gives the least pledge where the catalogue offers Patreon', async () => {
-    const result = await offersLoad(
-      fakeEvent<OffersEvent>({
-        url: 'http://catalogue.test/admin/subscriptions',
-        locals: {
-          subscriptions: {
-            offers: () => Promise.resolve([]),
-            refundRequests: () => Promise.resolve([]),
-            openDisputes: () => Promise.resolve([]),
-          } as unknown as SubscriptionStore,
-          patreon: patreonWith(),
-        },
-      }),
-    );
-    expect(result).toMatchObject({ patreonMinimum: MINIMUM });
+  it('gives the tiers, each with what it gives, where the catalogue offers Patreon', async () => {
+    const offersPage = (patreon: MockChecker | undefined) =>
+      offersLoad(
+        fakeEvent<OffersEvent>({
+          url: 'http://catalogue.test/admin/subscriptions',
+          locals: {
+            subscriptions: {
+              offers: () => Promise.resolve([]),
+              services: () => Promise.resolve([]),
+              refundRequests: () => Promise.resolve([]),
+              openDisputes: () => Promise.resolve([]),
+            } as unknown as SubscriptionStore,
+            patreon,
+          },
+        }),
+      );
+    expect(await offersPage(patreonWith())).toMatchObject({ patreonTiers: TIERS });
+    expect(await offersPage(undefined)).toMatchObject({ patreonTiers: undefined });
   });
 
-  const set = (minimum: string, patreon: MockChecker | null = patreonWith()) =>
-    offerActions.patreonMinimum?.(
+  const act = (action: 'patreonTiers' | 'patreonTier', form: string[][], patreon: MockChecker | null = patreonWith()) =>
+    offerActions[action]?.(
       fakeEvent<OfferEvent>({
-        url: 'http://catalogue.test/admin/subscriptions?/patreonMinimum',
+        url: `http://catalogue.test/admin/subscriptions?/${action}`,
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ minimum }).toString(),
+        body: new URLSearchParams(form).toString(),
         locals: {
           user: { id: 'admin' } as never,
           session: { id: 's1' } as never,
           patreon: patreon ?? undefined,
+          subscriptions: { services: () => Promise.resolve(SERVICES) } as unknown as SubscriptionStore,
           audit: { record } as unknown as AuditStore,
           requestId: 'r1',
         },
       }),
     );
 
-  it('sets the least pledge from a price, recording before and after', async () => {
+  it('lists the tiers from Patreon, recording what it listed', async () => {
     const patreon = patreonWith();
-    const error = await thrown(() => set('gbp 5.00', patreon));
-    expect(isRedirect(error) && error.location).toBe('/admin/subscriptions?done=patreon');
-    expect(patreon.setMinimum).toHaveBeenCalledWith({ currency: 'GBP', amount: 500 }, 'admin');
+    const error = await thrown(() => act('patreonTiers', [], patreon));
+    expect(isRedirect(error) && error.location).toBe('/admin/subscriptions?done=patreonTiers');
+    expect(patreon.fetchTiers).toHaveBeenCalledOnce();
     expect(record).toHaveBeenLastCalledWith({
       actorId: 'admin',
-      action: 'patreon.minimum',
-      before: { minimum: MINIMUM },
-      after: { minimum: { currency: 'GBP', amount: 500 } },
+      action: 'patreon.tiers',
+      after: {
+        tiers: TIERS.map(({ id, title, amount, published }) => ({ id, title, amount, published })),
+      },
       requestId: 'r1',
     });
   });
 
-  it('clears it when left empty', async () => {
-    const patreon = patreonWith();
-    await thrown(() => set('', patreon));
-    expect(patreon.setMinimum).toHaveBeenCalledWith(null, 'admin');
+  it.each(['unavailable', 'failed'] as const)('says why the tiers were not listed: %s', async why => {
+    const refused = await act('patreonTiers', [], patreonWith({ fetchTiers: () => Promise.resolve(why) }));
+    expect(isActionFailure(refused) && refused.status).toBe(502);
+    expect(isActionFailure(refused) && refused.data).toEqual({ patreon: why });
   });
 
-  it.each(['five pounds', 'GBP 5.00\nUSD 6.00', 'XXX 5'])('refuses %j, keeping what was given', async given => {
+  it('sets what a tier gives, or that it gives nothing, recording before and after', async () => {
     const patreon = patreonWith();
-    const refused = await set(given, patreon);
-    expect(isActionFailure(refused) && refused.data).toEqual({ minimum: given, problem: 'minimum' });
-    expect(patreon.setMinimum).not.toHaveBeenCalled();
+    const error = await thrown(() =>
+      act(
+        'patreonTier',
+        [
+          ['tier', 't4'],
+          ['service', 'apps'],
+        ],
+        patreon,
+      ),
+    );
+    expect(isRedirect(error) && error.location).toBe('/admin/subscriptions?done=patreonTier');
+    expect(patreon.mapTier).toHaveBeenCalledWith('t4', ['apps']);
+    expect(record).toHaveBeenLastCalledWith({
+      actorId: 'admin',
+      action: 'patreon.tier',
+      before: { tier: 't4', services: ['apps'] },
+      after: { tier: 't4', services: ['apps'] },
+      requestId: 'r1',
+    });
+    await thrown(() => act('patreonTier', [['tier', 't3']], patreon));
+    expect(patreon.mapTier).toHaveBeenLastCalledWith('t3', []);
   });
 
-  it('is not found where the catalogue does not offer Patreon', async () => {
-    const error = await thrown(() => set('GBP 5.00', null));
-    expect(isHttpError(error, 404)).toBe(true);
+  it('refuses a service retired or not one, or a tier not listed', async () => {
+    const patreon = patreonWith({ mapTier: () => Promise.resolve(undefined) });
+    for (const service of ['old', 'nowhere']) {
+      const refused = await act(
+        'patreonTier',
+        [
+          ['tier', 't3'],
+          ['service', service],
+        ],
+        patreon,
+      );
+      expect(isActionFailure(refused) && refused.data).toEqual({ patreon: 'services', tier: 't3' });
+    }
+    const unknown = await act('patreonTier', [['tier', 'gone']], patreon);
+    expect(isActionFailure(unknown) && unknown.data).toEqual({ patreon: 'tier', tier: 'gone' });
   });
+
+  it.each(['patreonTiers', 'patreonTier'] as const)(
+    '%s is not found where the catalogue does not offer Patreon',
+    async action => {
+      const error = await thrown(() => act(action, [], null));
+      expect(isHttpError(error, 404)).toBe(true);
+    },
+  );
 });
 
 describe("a user's admin page, with Patreon", () => {
@@ -320,8 +377,9 @@ describe("a user's admin page, with Patreon", () => {
             userDetail: () => Promise.resolve({ ...USER, role: 'user', providers: [{ providerId: 'patreon' }] }),
           } as unknown as AccountsStore,
           subscriptions: {
-            status: () => Promise.resolve({ paidUntil: null, active: false }),
-            history: () => Promise.resolve(credits),
+            access: () => Promise.resolve({}),
+            services: () => Promise.resolve([]),
+            history: () => Promise.resolve((credits as object[]).map(credit => ({ spans: [], ...credit }))),
           } as unknown as SubscriptionStore,
           audit: { recent: () => Promise.resolve([]) } as unknown as AuditStore,
         },

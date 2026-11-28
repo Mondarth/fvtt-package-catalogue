@@ -21,9 +21,13 @@ const nameFor = (who: string, info: TestInfo) =>
  * @param cents - What they pledge, in pence
  * @param status - Their status
  */
-async function pledge(page: Page, name: string, cents: number, status = 'active_patron') {
-  await page.request.get(`${FAKE_PROVIDER_URL}/patreon/${name}?status=${status}&cents=${String(cents)}`);
+async function pledge(page: Page, name: string, cents: number, status = 'active_patron', tiers?: string) {
+  const asked = new URLSearchParams({ status, cents: String(cents), ...(tiers !== undefined && { tiers }) });
+  await page.request.get(`${FAKE_PROVIDER_URL}/patreon/${name}?${asked.toString()}`);
 }
+
+/** What a pledge of a tier the seed maps says it gives. */
+const GIVES_APPS = fill(en.subscription_patreon_subscribed, { services: 'Apps' });
 
 /**
  * Signs in, through the test provider, as a user it knows by name, who is the same name with the Patreon stand-in.
@@ -49,19 +53,26 @@ test('a patron links Patreon, is subscribed by their pledge, sees it change, and
   await signInAs(page, name);
   await page.goto('/subscription');
   const patreon = patreonOf(page);
-  await expect(patreon).toContainText(fill(en.subscription_patreon_intro, { amount: '£3.00' }));
+  await expect(patreon).toContainText(en.subscription_patreon_intro);
+  await expect(patreon).toContainText(fill(en.subscription_patreon_tier, { tier: 'Supporter', services: 'Apps' }));
   await expect(page.getByText(en.subscription_none)).toBeVisible();
 
   await patreon.getByRole('button', { name: en.subscription_patreon_link }).click();
   await expect(patreon.getByRole('status')).toHaveText(en.subscription_patreon_done_linked);
-  await expect(patreon).toContainText(en.subscription_patreon_subscribed);
+  await expect(patreon).toContainText(GIVES_APPS);
   await expect(page.getByText(en.subscription_by_patreon)).toBeVisible();
 
-  // A pledge cut below the least is seen once Patreon is asked again.
+  // A pledge of no tier counts as the lowest it reaches.
+  await pledge(page, name, 350, 'active_patron', '');
+  await patreon.getByRole('button', { name: en.subscription_patreon_check }).click();
+  await expect(patreon.getByRole('status')).toHaveText(en.subscription_patreon_done_checked);
+  await expect(patreon).toContainText(GIVES_APPS);
+
+  // A pledge cut below every tier is seen once Patreon is asked again.
   await pledge(page, name, 200);
   await patreon.getByRole('button', { name: en.subscription_patreon_check }).click();
   await expect(patreon.getByRole('status')).toHaveText(en.subscription_patreon_done_checked);
-  await expect(patreon).toContainText(fill(en.subscription_patreon_below, { amount: '£2.00', minimum: '£3.00' }));
+  await expect(patreon).toContainText(en.subscription_patreon_no_services);
   await expect(page.getByText(en.subscription_none)).toBeVisible();
 
   await patreon.getByRole('button', { name: en.subscription_patreon_unlink }).click();
@@ -92,7 +103,7 @@ test.describe('Patreon refusing', () => {
     await pledge(page, name, 300);
     await signInAs(page, name, 'Patreon');
     await page.goto('/subscription');
-    await expect(patreonOf(page)).toContainText(en.subscription_patreon_subscribed);
+    await expect(patreonOf(page)).toContainText(GIVES_APPS);
     // It is how they sign in alone, so it cannot be unlinked.
     await patreonOf(page).getByRole('button', { name: en.subscription_patreon_unlink }).click();
     await expect(patreonOf(page).getByRole('alert')).toHaveText(en.subscription_patreon_error_only);
@@ -105,37 +116,52 @@ test('what Patreon last said still counts while it cannot be asked', async ({ pa
   await signInAs(page, name, 'Patreon');
   // Patreon answers once, and then cannot be asked.
   await page.goto('/subscription');
-  await expect(patreonOf(page)).toContainText(en.subscription_patreon_subscribed);
+  await expect(patreonOf(page)).toContainText(GIVES_APPS);
   await page.request.get(`${FAKE_PROVIDER_URL}/patreon-down/${name}`);
   await patreonOf(page).getByRole('button', { name: en.subscription_patreon_check }).click();
-  await expect(patreonOf(page)).toContainText(en.subscription_patreon_subscribed);
+  await expect(patreonOf(page)).toContainText(GIVES_APPS);
   await expect(patreonOf(page)).toContainText(en.subscription_patreon_unreachable);
 });
 
-test('an admin sets the least pledge, and sees what Patreon said of a patron', async ({ page }, info) => {
+test('an admin lists the tiers, sets what one gives, and sees what Patreon said of a patron', async ({
+  page,
+}, info) => {
   const name = nameFor('seen', info);
   await pledge(page, name, 500);
   await signInAs(page, name, 'Patreon');
   // Their own use of the site asks Patreon; the admin's page shows what was kept.
   await page.goto('/subscription');
-  await expect(patreonOf(page)).toContainText(en.subscription_patreon_subscribed);
+  await expect(patreonOf(page)).toContainText(GIVES_APPS);
   await page.goto('/profile');
   const handle = (await page.locator('code').first().textContent())?.trim() ?? '';
   await signOut(page);
 
   await signInAs(page, E2E_ADMIN);
   await page.goto('/admin/subscriptions');
-  const minimum = page.getByRole('region', { name: en.admin_patreon_heading });
-  await expect(minimum).toContainText(fill(en.admin_patreon_set, { amount: '£3.00' }));
-  await minimum.getByRole('textbox', { name: en.admin_patreon_label }).fill('GBP 3.00');
-  await minimum.getByRole('button', { name: en.admin_patreon_save }).click();
+  const tiers = page.getByRole('region', { name: en.admin_patreon_heading });
+  // Listed with the creator's token, which Patreon first refreshes.
+  await tiers.getByRole('button', { name: en.admin_patreon_tiers_fetch }).click();
   await expect(page.getByRole('status')).toHaveText(en.admin_done_patreon);
+  await expect(tiers.getByRole('row')).toHaveCount(4);
+  // The tier no patron can choose now, which no other test counts on.
+  const founder = tiers.getByRole('row').filter({ hasText: 'Founder' });
+  await expect(founder).toContainText(en.admin_patreon_tier_unpublished);
+  await founder.getByRole('checkbox', { name: 'AIDE', exact: true }).check();
+  await founder.getByRole('button', { name: fill(en.admin_patreon_tier_save_named, { tier: 'Founder' }) }).click();
+  await expect(page.getByRole('status')).toHaveText(en.admin_done_patreon_tier);
+  await expect(
+    page
+      .getByRole('region', { name: en.admin_patreon_heading })
+      .getByRole('row')
+      .filter({ hasText: 'Founder' })
+      .getByRole('checkbox', { name: 'AIDE', exact: true }),
+  ).toBeChecked();
 
   await page.goto('/admin/users');
   await page.getByRole('searchbox', { name: en.admin_search_label }).fill(handle);
   await page.getByRole('button', { name: en.admin_search_button }).click();
   await page.getByRole('table').getByRole('link', { name: handle, exact: true }).click();
   await expect(page.getByRole('region', { name: en.admin_subscription_heading })).toContainText(
-    en.admin_patreon_subscribes,
+    fill(en.admin_patreon_subscribes, { services: 'Apps' }),
   );
 });

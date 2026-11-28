@@ -12,7 +12,10 @@
  *
  * - `GET /oauth2/authorize` and `POST /api/oauth2/token`, as above, its token `ptoken-<name>`;
  * - `GET /api/oauth2/v2/identity` says who the token is for, `<name>`, and, asked for memberships, their membership
- *   of Mondarth's campaign (`e2e-campaign`), as `GET /patreon/<name>?status=…&cents=…` set it; none until then;
+ *   of Mondarth's campaign (`e2e-campaign`), as `GET /patreon/<name>?status=…&cents=…&tiers=…` set it; none until then.
+ *   Its tiers are those given, comma-separated, or, with none given, the dearest published one the pledge reaches;
+ * - `GET /api/oauth2/v2/campaigns/e2e-campaign` lists the campaign's tiers (`E2E_TIERS`) to its creator, whose
+ *   first token (`e2e-creator-old`) has expired: `POST /api/oauth2/token` refreshes it to `e2e-creator`;
  * - `GET /patreon-down/<name>` has the identity endpoint answer 503 for `<name>`, until their pledge is set again;
  * - `GET /patreon-email/<name>?email=…&verified=…` sets the email address it gives for `<name>`, and whether Patreon
  *   has verified it: `<name>@patreon.test`, verified, until then.
@@ -34,7 +37,20 @@ const patreonEmails = new Map<string, { readonly email: string; readonly verifie
 const CAMPAIGN = 'e2e-campaign';
 
 /** Each Patreon user's membership of the campaign, as a test set it; `down` while Patreon fails for them. */
-const pledges = new Map<string, { status: string; cents: number } | 'down'>();
+const pledges = new Map<string, { status: string; cents: number; tiers: string[] } | 'down'>();
+
+/**
+ * The campaign's tiers, as `environment.ts`'s `E2E_TIERS`, which the seed keeps: the stand-in runs as plain Node, and
+ * imports nothing of the tests'. Keep the two alike.
+ */
+const E2E_TIERS = [
+  { id: 'e2e-tier-supporter', title: 'Supporter', amount: 300, published: true },
+  { id: 'e2e-tier-patron', title: 'Patron', amount: 500, published: true },
+  { id: 'e2e-tier-founder', title: 'Founder', amount: 1000, published: false },
+];
+
+/** The creator's token that lists the campaign's tiers, once refreshed. */
+const CREATOR = 'e2e-creator';
 
 const COOKIE = 'fake_provider_user';
 
@@ -63,9 +79,13 @@ const server = createServer((request, response) => {
 
   if (request.method === 'GET' && url.pathname.startsWith('/patreon/')) {
     const name = decodeURIComponent(url.pathname.slice('/patreon/'.length));
+    const cents = Number(url.searchParams.get('cents') ?? 0);
+    const given = url.searchParams.get('tiers');
+    const reached = E2E_TIERS.filter(tier => tier.published && tier.amount <= cents).at(-1);
     pledges.set(name, {
       status: url.searchParams.get('status') ?? 'active_patron',
-      cents: Number(url.searchParams.get('cents') ?? 0),
+      cents,
+      tiers: given === null ? (reached === undefined ? [] : [reached.id]) : given.split(',').filter(Boolean),
     });
     reply(200, { ok: true });
     return;
@@ -120,7 +140,10 @@ const server = createServer((request, response) => {
                   currently_entitled_amount_cents: pledge.cents,
                   next_charge_date: '2099-01-01T00:00:00.000+00:00',
                 },
-                relationships: { campaign: { data: { id: CAMPAIGN, type: 'campaign' } } },
+                relationships: {
+                  campaign: { data: { id: CAMPAIGN, type: 'campaign' } },
+                  currently_entitled_tiers: { data: pledge.tiers.map(id => ({ id, type: 'tier' })) },
+                },
               },
               { id: CAMPAIGN, type: 'campaign' },
             ]
@@ -153,7 +176,16 @@ const server = createServer((request, response) => {
       body += chunk.toString();
     });
     request.on('end', () => {
-      const code = new URLSearchParams(body).get('code') ?? '';
+      const form = new URLSearchParams(body);
+      if (patreon && form.get('grant_type') === 'refresh_token') {
+        if (form.get('refresh_token') !== 'e2e-creator-refresh') {
+          reply(400, { error: 'invalid_grant' });
+          return;
+        }
+        reply(200, { access_token: CREATOR, refresh_token: 'e2e-creator-refresh', token_type: 'Bearer' });
+        return;
+      }
+      const code = form.get('code') ?? '';
       const user = codes.get(code);
       codes.delete(code);
       if (user === undefined) {
@@ -184,6 +216,22 @@ const server = createServer((request, response) => {
     }
     const user = token.slice('token-'.length);
     reply(200, { id: user, name: `Test ${user}`, email: `${user}@example.test`, email_verified: true });
+    return;
+  }
+
+  if (request.method === 'GET' && url.pathname === `/api/oauth2/v2/campaigns/${CAMPAIGN}`) {
+    if (request.headers.authorization !== `Bearer ${CREATOR}`) {
+      reply(401, { errors: [{ code: 1, status: '401' }] });
+      return;
+    }
+    reply(200, {
+      data: { id: CAMPAIGN, type: 'campaign' },
+      included: E2E_TIERS.map(({ id, title, amount, published }) => ({
+        id,
+        type: 'tier',
+        attributes: { title, amount_cents: amount, published },
+      })),
+    });
     return;
   }
 

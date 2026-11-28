@@ -47,7 +47,30 @@
   };
 
   const { date } = useDates();
-  const { paidUntil, active, patreon: byPatreon } = $derived(data.entitlement);
+  const now = new Date();
+  /** Whether a pledge on Patreon gives them anything now. */
+  const byPatreon = $derived(data.patreon?.subscribed === true);
+
+  /** Each service, by name under its parent, with how deep it is. */
+  const tree = $derived.by(() => {
+    const under = (parentId: string | null, depth: number): ((typeof data.services)[number] & { depth: number })[] =>
+      data.services
+        .filter(service => service.parentId === parentId)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .flatMap(service => [{ ...service, depth }, ...under(service.id, depth + 1)]);
+    return under(null, 0);
+  });
+  /** Each service the user has, or had, access to, in the tree's order, with when it ends or ended. */
+  const accessRows = $derived(
+    tree.flatMap(service => {
+      const end = data.access[service.id];
+      return end === undefined ? [] : [{ service, end }];
+    }),
+  );
+  /** Whether their time gives them access to any service now. */
+  const active = $derived(accessRows.some(({ end }) => end > now));
+  const serviceName = (id: string) => data.services.find(service => service.id === id)?.name ?? id;
+  const namesOf = (ids: readonly string[]) => ids.map(serviceName).join(', ');
 
   /** What a refused Patreon action, or link, came to. */
   const PATREON_PROBLEMS: Readonly<Record<string, () => string>> = {
@@ -112,18 +135,13 @@
    * @returns What it means, in words
    */
   function patreonSays(patreon: NonNullable<PageProps['data']['patreon']>): string {
-    const { membership, minimum } = patreon;
+    const { membership } = patreon;
     if (membership?.failure === 'revoked' || membership?.failure === 'scope') return m.subscription_patreon_relink();
     if (membership?.checkedAt == null) return m.subscription_patreon_never();
-    if (patreon.subscribed) return m.subscription_patreon_subscribed();
+    if (patreon.subscribed) return m.subscription_patreon_subscribed({ services: namesOf(patreon.services) });
     switch (membership.patronStatus) {
       case 'active_patron':
-        return minimum === null || membership.amount === null
-          ? m.subscription_patreon_no_minimum()
-          : m.subscription_patreon_below({
-              amount: formatPrice(minimum.currency, membership.amount, getLocale()),
-              minimum: formatPrice(minimum.currency, minimum.amount, getLocale()),
-            });
+        return m.subscription_patreon_no_services();
       case 'declined_patron':
         return m.subscription_patreon_declined();
       case 'former_patron':
@@ -145,17 +163,22 @@
 
 <h1>{m.subscription_heading()}</h1>
 
-<p class="status">
-  {#if active && paidUntil !== null}
-    {m.subscription_active({ date: date(paidUntil) })}
-  {:else if byPatreon}
-    {m.subscription_by_patreon()}
-  {:else if paidUntil !== null}
-    {m.subscription_ended({ date: date(paidUntil) })}
-  {:else}
-    {m.subscription_none()}
-  {/if}
-</p>
+{#if accessRows.length > 0}
+  <ul class="status access" aria-label={m.subscription_access_label()}>
+    {#each accessRows as { service, end } (service.id)}
+      <li style:--depth={service.depth}>
+        {end > now
+          ? m.subscription_service_active({ name: service.name, date: date(end) })
+          : m.subscription_service_ended({ name: service.name, date: date(end) })}
+      </li>
+    {/each}
+  </ul>
+{/if}
+{#if byPatreon}
+  <p class="status">{m.subscription_by_patreon()}</p>
+{:else if accessRows.length === 0}
+  <p class="status">{m.subscription_none()}</p>
+{/if}
 {#if data.admin}<p class="hint">{m.subscription_admin()}</p>{/if}
 {#if !active && !byPatreon}
   <p>
@@ -167,19 +190,23 @@
 {#if data.patreon !== null}
   <section aria-labelledby="patreon">
     <h2 id="patreon">{m.subscription_patreon_heading()}</h2>
-    <!-- How a pledge subscribes, for anyone it does not subscribe yet. -->
+    <!-- What each tier gives, for anyone a pledge gives nothing yet. -->
     {#if !(data.patreon.linked && data.patreon.subscribed)}
-      <p>
-        {data.patreon.minimum === null
-          ? m.subscription_patreon_intro_unset()
-          : m.subscription_patreon_intro({
-              amount: formatPrice(data.patreon.minimum.currency, data.patreon.minimum.amount, getLocale()),
-            })}
-      </p>
+      {#if data.patreon.tiers.length === 0}
+        <p>{m.subscription_patreon_intro_unset()}</p>
+      {:else}
+        <p>{m.subscription_patreon_intro()}</p>
+        <ul class="tiers">
+          {#each data.patreon.tiers as tier (tier.id)}
+            <li>{m.subscription_patreon_tier({ tier: tier.title, services: namesOf(tier.services) })}</li>
+          {/each}
+        </ul>
+      {/if}
     {/if}
     {#if patreonProblem !== null}
-      <Callout id="patreon-problem"
-        >{PATREON_PROBLEMS[patreonProblem]?.() ?? m.subscription_patreon_error_refused()}</Callout>
+      <Callout id="patreon-problem">
+        {PATREON_PROBLEMS[patreonProblem]?.() ?? m.subscription_patreon_error_refused()}
+      </Callout>
     {:else if patreonDone !== undefined}
       <p role="status">{patreonDone}</p>
       <BackLink to={data.returnTo} />
@@ -225,23 +252,34 @@
     <Notice>{m.subscription_buy_refused()}</Notice>
   {:else}
     {#if claimProblem !== undefined}
-      <Callout id="claim-problem"
-        >{CLAIM_PROBLEMS[claimProblem]?.() ?? m.subscription_introductory_unavailable()}</Callout>
+      <Callout id="claim-problem">
+        {CLAIM_PROBLEMS[claimProblem]?.() ?? m.subscription_introductory_unavailable()}
+      </Callout>
     {:else if data.claimed}
       <p role="status">{m.subscription_introductory_claimed()}</p>
       <BackLink to={data.returnTo} />
     {/if}
-    {#if data.introductory !== null}
-      <!-- Free time, for an account never subscribed, once a person: claimed, not bought. -->
+    {#each data.introductory as introductory (introductory.id)}
+      <!-- Free time, for an account that never had its services, once a person a service: claimed, not bought. -->
       <div class="introductory">
-        <p>{m.subscription_introductory({ name: data.introductory.name, period: periodLabel(data.introductory) })}</p>
+        <p>
+          {m.subscription_introductory({
+            name: introductory.name,
+            services: namesOf(introductory.services),
+            period: periodLabel(introductory),
+          })}
+        </p>
         <form method="POST" action="?/claim">
-          <input type="hidden" name="offer" value={data.introductory.id} />
-          <Button type="submit" variant="primary"
-            >{m.subscription_introductory_claim({ period: periodLabel(data.introductory) })}</Button>
+          <input type="hidden" name="offer" value={introductory.id} />
+          <Button
+            type="submit"
+            variant="primary"
+            aria-label={m.subscription_introductory_claim_named({ name: introductory.name })}>
+            {m.subscription_introductory_claim({ period: periodLabel(introductory) })}
+          </Button>
         </form>
       </div>
-    {/if}
+    {/each}
     {#if buyProblem !== undefined}
       <Callout id="buy-problem">{BUY_PROBLEMS[buyProblem]?.() ?? m.subscription_buy_problem_stripe()}</Callout>
     {:else if checkoutDone !== undefined}
@@ -262,8 +300,9 @@
             bind:checked={consented}
             aria-invalid={buyProblem === 'consent'}
             aria-describedby={buyProblem === undefined ? undefined : 'buy-problem'}>
-            {consentBefore}<a href={resolve('/terms')} target="_blank" rel="noopener">{m.subscription_buy_terms()}</a
-            >{consentAfter}
+            {consentBefore}<a href={resolve('/terms')} target="_blank" rel="noopener">
+              {m.subscription_buy_terms()}
+            </a>{consentAfter}
           </Checkbox>
         </div>
         <span id="buy-needs-consent" class="mdr-visually-hidden">{m.subscription_buy_needs_consent()}</span>
@@ -273,6 +312,7 @@
           <li>
             <strong>{offer.name}</strong>
             <span>{periodLabel(offer)}</span>
+            <span class="hint">{m.subscription_offer_services({ services: namesOf(offer.services) })}</span>
             {#if offer.stripePrice !== null}
               <span class="prices">
                 {m.subscription_price_before_tax({
@@ -289,7 +329,9 @@
                       type="submit"
                       disabled={!consented}
                       aria-label={m.subscription_buy_named({ name: offer.name })}
-                      aria-describedby={consented ? undefined : 'buy-needs-consent'}>{m.subscription_buy()}</Button>
+                      aria-describedby={consented ? undefined : 'buy-needs-consent'}>
+                      {m.subscription_buy()}
+                    </Button>
                   </span>
                 </form>
               {/if}
@@ -319,8 +361,9 @@
 <section aria-labelledby="history">
   <h2 id="history">{m.subscription_history_heading()}</h2>
   {#if refundProblem !== undefined}
-    <Callout id="refund-problem"
-      >{REFUND_PROBLEMS[refundProblem]?.() ?? m.subscription_refund_problem_credit()}</Callout>
+    <Callout id="refund-problem">
+      {REFUND_PROBLEMS[refundProblem]?.() ?? m.subscription_refund_problem_credit()}
+    </Callout>
   {:else if data.refundDone}
     <p role="status">
       {data.refundDone === 'refunded' ? m.subscription_refund_done_at_once() : m.subscription_refund_done()}
@@ -334,8 +377,7 @@
       <thead>
         <tr>
           <th scope="col">{m.subscription_column_purchased()}</th>
-          <th scope="col">{m.subscription_column_from()}</th>
-          <th scope="col">{m.subscription_column_until()}</th>
+          <th scope="col">{m.subscription_column_time()}</th>
           <th scope="col">{m.subscription_column_source()}</th>
           <th scope="col">{m.subscription_column_period()}</th>
           <th scope="col">{m.subscription_column_paid()}</th>
@@ -346,8 +388,19 @@
         {#each data.history as credit (credit.id)}
           <tr>
             <td>{date(credit.purchasedAt)}</td>
-            <td>{date(credit.startsAt)}</td>
-            <td>{date(credit.endsAt)}</td>
+            <td>
+              <ul class="spans">
+                {#each credit.spans as span (span.service)}
+                  <li>
+                    {m.subscription_span({
+                      service: serviceName(span.service),
+                      from: date(span.startsAt),
+                      until: date(span.endsAt),
+                    })}
+                  </li>
+                {/each}
+              </ul>
+            </td>
             <td>{SOURCES[credit.source]?.() ?? credit.source}</td>
             <td>{credit.months + credit.days > 0 ? periodLabel(credit) : '–'}</td>
             <td>{credit.paid === null ? '–' : formatPrice(credit.paid.currency, credit.paid.amount, getLocale())}</td>
@@ -377,6 +430,17 @@
 <style>
   .status {
     font-size: var(--mdr-font-size-large);
+  }
+
+  .access,
+  .spans {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .access li {
+    padding-inline-start: calc(var(--depth) * var(--mdr-space-5));
   }
 
   .hint,

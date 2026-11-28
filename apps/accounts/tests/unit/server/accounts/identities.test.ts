@@ -60,16 +60,17 @@ describe('the known identities', () => {
 
   it('outlive the user, so that one made again by the same address stands where the first did', async () => {
     const identities = knownIdentitiesOf(db, SECRET);
-    await identities.claimIntroductory('u1');
+    await identities.claimIntroductory('u1', ['catalogue', 'aide'], at('2026-11-21T00:00:00Z'));
+    await identities.claimIntroductory('u1', ['catalogue']);
     await identities.refusePurchases('u1', at('2026-11-22T00:00:00Z'));
     await db.delete(users).where(eq(users.id, 'u1'));
     await db.insert(users).values({ id: 'u3', name: 'Again', email: 'one@example.test', handle: 'calm-elk-ash-03' });
     expect(await identities.standing('u3')).toEqual({
-      introductoryClaimed: true,
+      introductoryClaimed: ['aide', 'catalogue'],
       purchasesRefusedAt: at('2026-11-22T00:00:00Z'),
     });
     // Another person stands clear.
-    expect(await identities.standing('u2')).toEqual({ introductoryClaimed: false, purchasesRefusedAt: null });
+    expect(await identities.standing('u2')).toEqual({ introductoryClaimed: [], purchasesRefusedAt: null });
   });
 
   it('know a user by a sign-in account another profile had, whatever its address', async () => {
@@ -94,8 +95,9 @@ describe('the known identities', () => {
 
   it('stand no one clear who is not there, and mark nothing for them', async () => {
     const identities = knownIdentitiesOf(db, SECRET);
-    expect(await identities.standing('nobody')).toEqual({ introductoryClaimed: false, purchasesRefusedAt: null });
-    await identities.claimIntroductory('nobody');
+    expect(await identities.standing('nobody')).toEqual({ introductoryClaimed: [], purchasesRefusedAt: null });
+    await identities.claimIntroductory('nobody', ['catalogue']);
+    await identities.refusePurchases('nobody');
     expect(await db.select().from(knownIdentities)).toEqual([]);
   });
 });

@@ -144,6 +144,11 @@ test.describe('subscriptions', () => {
     const subscription = page.getByRole('region', { name: en.admin_subscription_heading });
     await expect(subscription).toContainText(en.admin_subscription_none);
     const months = subscription.getByRole('spinbutton', { name: en.admin_grant_months });
+    // Time on the catalogue.
+    await subscription
+      .getByRole('group', { name: en.admin_grant_services })
+      .getByRole('checkbox', { name: 'Catalogue' })
+      .check();
 
     // Too long a grant is flagged by the browser, by the field, and not sent.
     await months.fill('10000000000000');
@@ -173,6 +178,7 @@ test.describe('subscriptions', () => {
 
     // An earlier end, still to come, which cuts every credit back to it: the user stays subscribed until then.
     const earlier = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    await subscription.getByRole('combobox', { name: en.admin_set_end_service }).selectOption('catalogue');
     await subscription.getByLabel(en.admin_set_end_date).fill(earlier);
     await subscription.getByRole('button', { name: en.admin_set_end_button }).click();
     await expect(page.getByRole('status').filter({ hasText: en.admin_done_set_end })).toBeVisible();
@@ -183,6 +189,10 @@ test.describe('subscriptions', () => {
       .getByRole('link', { name: en.admin_nav_subscriptions })
       .click();
     await page.getByRole('textbox', { name: en.admin_offer_name }).fill(offerName);
+    await page
+      .getByRole('group', { name: en.admin_offer_services })
+      .getByRole('checkbox', { name: 'Catalogue' })
+      .check();
     await page.getByRole('spinbutton', { name: en.admin_grant_months }).fill('12');
     await page.getByRole('textbox', { name: en.admin_offer_prices }).fill('GBP 30.00\nEUR 35.00');
     await page.getByRole('button', { name: en.admin_offer_create }).click();
@@ -198,9 +208,40 @@ test.describe('subscriptions', () => {
     await signInAs(page, erin);
     await choose(page, en.subscription_link);
     await expect(page.getByRole('heading', { level: 1, name: en.subscription_heading })).toBeVisible();
-    await expect(page.getByText(/^Subscribed until /)).toBeVisible();
+    await expect(page.getByRole('list', { name: en.subscription_access_label })).toContainText(/Catalogue: until /);
     await expect(page.getByRole('table')).toContainText(en.subscription_source_grant);
     await expect(page.getByRole('table')).toContainText('1 month');
     await expect(page.getByRole('table')).not.toContainText('Welcome');
   });
+});
+
+test('an admin adds a service under another, from its menu, and it is selected in the tree', async ({ page }, info) => {
+  // Every browser adds its own, at once, to the same accounts.
+  const name = `AIDE beta ${info.project.name} ${String(Date.now()).slice(-6)}`;
+  await signInAs(page, E2E_ADMIN);
+  await page.goto('/admin/services');
+  const tree = page.getByRole('tree', { name: en.admin_services_tree });
+  // The tree the accounts begin with.
+  for (const begun of ['Mondarth', 'Apps', 'Catalogue', 'AIDE']) {
+    await expect(tree.getByRole('treeitem', { name: new RegExp(`^${begun}`) }).first()).toBeVisible();
+  }
+
+  await tree.getByRole('treeitem', { name: /^AIDE/ }).locator('.row').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: en.admin_service_add }).click();
+  const dialog = page.getByRole('dialog', { name: en.admin_service_add_under.replace('{name}', 'AIDE') });
+  const add = dialog.getByRole('button', { name: en.admin_service_add });
+  await expect(add).toBeDisabled();
+  // The id follows the name; adding waits for the description too.
+  await dialog.getByRole('textbox', { name: en.admin_service_name, exact: true }).fill(name);
+  await expect(dialog.getByRole('textbox', { name: en.admin_service_id, exact: true })).toHaveValue(
+    name.toLowerCase().replaceAll(' ', '-'),
+  );
+  await expect(add).toBeDisabled();
+  await dialog.getByRole('textbox', { name: en.admin_service_description, exact: true }).fill('The beta.');
+  await add.click();
+
+  const added = tree.getByRole('treeitem', { name: new RegExp(`^${name}`) });
+  await expect(added).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  await expect(tree.getByRole('treeitem', { name: /^AIDE/ }).first().getByRole('group')).toContainText(name);
 });

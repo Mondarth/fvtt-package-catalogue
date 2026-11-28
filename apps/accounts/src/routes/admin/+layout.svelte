@@ -13,6 +13,7 @@
   const LINKS = [
     { href: '/admin/users', label: m.admin_nav_users },
     { href: '/admin/subscriptions', label: m.admin_nav_subscriptions },
+    { href: '/admin/services', label: m.admin_nav_services },
     { href: '/admin/audit', label: m.admin_nav_audit },
   ] as const;
 </script>
@@ -21,8 +22,9 @@
   <ul>
     {#each LINKS as link (link.href)}
       <li>
-        <a href={resolve(link.href)} aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}
-          >{link.label()}</a>
+        <a href={resolve(link.href)} aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}>
+          {link.label()}
+        </a>
       </li>
     {/each}
   </ul>

@@ -11,12 +11,27 @@ test('tells an application who a token is for, and what they are entitled to', a
   const { user } = (await asked.json()) as { user: Record<string, unknown> };
   expect(user).toMatchObject({ id: 'e2e-subscriber', handle: 'e2e-subscriber-handle', role: 'user' });
 
-  const entitled = await request.post(INTERNAL_PATHS.entitlement, { headers: KEY, data: { user } });
-  expect(entitlementSchema.parse(await entitled.json())).toMatchObject({ active: true, entitled: true });
+  const entitled = await request.post(INTERNAL_PATHS.entitlement, {
+    headers: KEY,
+    data: { user, service: 'catalogue' },
+  });
+  expect(entitlementSchema.parse(await entitled.json())).toMatchObject({
+    service: 'catalogue',
+    active: true,
+    entitled: true,
+  });
+  // The seed's time is the catalogue's alone: AIDE, beside it, is not given.
+  const aide = await request.post(INTERNAL_PATHS.entitlement, { headers: KEY, data: { user, service: 'aide' } });
+  expect(entitlementSchema.parse(await aide.json())).toMatchObject({ service: 'aide', active: false, entitled: false });
+  // Nor without a service.
+  expect((await request.post(INTERNAL_PATHS.entitlement, { headers: KEY, data: { user } })).status()).toBe(400);
   const lapsed = (await (
     await request.post(INTERNAL_PATHS.tokenUser, { headers: KEY, data: { token: E2E_TOKENS.lapsed } })
   ).json()) as { user: Record<string, unknown> };
-  const ended = await request.post(INTERNAL_PATHS.entitlement, { headers: KEY, data: { user: lapsed.user } });
+  const ended = await request.post(INTERNAL_PATHS.entitlement, {
+    headers: KEY,
+    data: { user: lapsed.user, service: 'catalogue' },
+  });
   expect(entitlementSchema.parse(await ended.json())).toMatchObject({ active: false, entitled: false });
 });
 

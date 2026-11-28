@@ -12,7 +12,7 @@ libraries they share or publish under `packages/`. Each releases from the commit
 `packages/accounts-contract` (`@mondarth/accounts-contract`, private)
 : The contract between the accounts and the applications that use them: who a user's token is for, what their
   subscription entitles them to, their use of a service, and signing out, as an `Accounts` interface with zod schemas for the
-  accounts' internal API (`/internal/v1`). The catalogue's API depends on it alone, never on the accounts' tables: today
+  accounts' internal API (`/internal/v2`). The catalogue's API depends on it alone, never on the accounts' tables: today
   `accounts/local.ts` serves it in the catalogue's own process; once the accounts are an application of their own, a
   client of that internal API takes its place. `/server` serves the internal API from an `Accounts`, as a handler of
   web `Request`s, every endpoint a POST of JSON with the caller's key in `X-Internal-Key`; `/client` is
@@ -234,7 +234,7 @@ The catalogue signs no one in. It asks the accounts' internal API (`@mondarth/ac
 on the deployment's own network with its key, who a user's bearer token is for (the API) and who the website's cookies
 are for (`lib/server/signed-in.ts`, the bar along the top), with what they are entitled to. It signs out through
 it too (`routes/sign-out`, the profile menu's Sign out): the accounts end the session the cookies name
-(`/internal/v1/sign-out`, `Accounts.signOut`) and give the `Set-Cookie` headers that clear the shared cookie, which
+(`/internal/v2/sign-out`, `Accounts.signOut`) and give the `Set-Cookie` headers that clear the shared cookie, which
 the catalogue sends on its own response, as a form posted from the catalogue to the accounts' own sign-out would be a
 cross-site post, which SvelteKit refuses. What moved is sent on
 (`lib/server/http/moved.ts`): pages, and Better Auth's endpoints, are redirected to the accounts, keeping their method
@@ -302,14 +302,13 @@ In the accounts:
 
 `lib/server/subscriptions/` keeps subscriptions, beside the accounts:
 
-- **Credits** (`subscription_credits`): each a span of time a user is subscribed for, with where it came from (`grant`,
-  `patreon` or `payment`), the provider, method and provider's reference of a payment, the offer it was bought by, its
-  period, and the admin who granted it with their note. A user is subscribed until the latest credit ends.
+- **Services** (`subscription_services`, `services.ts`): what a subscription gives access to, as a tree. Access to one gives access to every one under it, so time on `apps` gives `catalogue` and `aide`. The accounts begin with Mondarth › Apps ›
+  {Catalogue, AIDE} (migration `0004`). A service's id is what the applications ask for; it never changes, and a service is retired, never deleted. Admins add them on `/admin/services`, from a node's menu in the tree
+  (`Tree` and `ContextMenu` from `@mondarth/ui`). Offers say which services they add time to (`offer_services`); a Patreon pledge gives those its tiers are mapped to (`patreon_tier_services`). Until the applications ask after their own services (the accounts-contract), an entitlement is access to `catalogue` (`ENTITLING_SERVICE`).
+- **Credits** (`subscription_credits`): each time a user was given, with where it came from (`grant`, `introductory` or `payment`), the provider, method and provider's reference of a payment, the offer it was bought by, its period, and the admin who granted it with their note. It gives each of its services a span of its own (`credit_services`); its own start and end are the earliest and latest of them. A user has access to a service until the latest span of it, or of any service above it, ends (`access`, `services.ts`).
   `(provider, external_ref)` is unique, so a payment its provider reports twice is credited once.
-- **The credit rule** (`store.ts`): time starts at the later of now and the subscription's end, and runs for its period
-  in calendar months and days (`period.ts`: twelve months from 31 January end on 31 January; one month from it, on the
-  last day of February). Each change is made in a transaction that holds the user's profile (`FOR UPDATE`), so that
-  two cannot start from the same end. Setting an earlier end cuts every credit back to it.
+- **The credit rule** (`store.ts`): each service's span starts at the later of now and when access to that service would otherwise end, counting time on the services above it, so that nothing bought is wasted, and runs for its period in calendar months and days (`period.ts`: twelve months from 31 January end on 31 January; one month from it, on the last day of February). Each change is made in a transaction that holds the user's profile (`FOR UPDATE`), so that two cannot start from the same end. Setting an earlier end of a service cuts the user's own spans of it back to it, and a refund takes its days off the end of each of its credit's services; time on a service above is not touched.
+- **Introductory offers**: claimed once a person a service (`introductory_claims`, by each known identity's hash): only by an account that never had any of the offer's services, and known by no identity that claimed one to any of them, or to one above or below them.
 - **Offers** (`subscription_offers`): a period, a price in each currency in its minor unit (`lib/prices.ts`), the dates
   it is on sale between, when it was retired, and the payment providers it is sold through, with what each knows it by
   (`provider_refs`, such as its Stripe Product and Price). Never edited: a change is a new offer.
@@ -334,11 +333,8 @@ In the accounts:
   Subscriptions page lists the rest since the credit was last refunded, with `suggestedRefund` (`refunds.ts`): the share
   of what was paid for the days not yet used, counted from the credit's own start. Refunds are made in Stripe's
   dashboard; audited `payment.refund`, `payment.dispute` and `refund.request`.
-- **Patreon** (`patreon.ts`): a user with Patreon linked is subscribed while they are an active patron of
-  `PATREON_CAMPAIGN_ID` pledging at least the least pledge (`catalogue_settings`, `patreon_minimum`, set on the admin
-  Subscriptions page). The checker asks Patreon's identity endpoint, with memberships, using the user's token, which
-  Better Auth refreshes (`getAccessToken`); it keeps the answer in `patreon_memberships` a day, and whether it subscribes
-  is worked out as it is read, against the least pledge now. While Patreon cannot be asked, the last answer counts for
+- **Patreon** (`patreon.ts`): a user with Patreon linked has access, while they are an active patron of `PATREON_CAMPAIGN_ID`, to the services the admins map their tiers to (`patreon_tiers`, `patreon_tier_services`, on the admin Subscriptions page); a pledge of no tier, of at least the lowest published tier's amount, counts as that tier (`servicesOf`). The tiers are listed with the creator's token (`fetchTiers`, `PATREON_CREATOR_ACCESS_TOKEN`), refreshed once on a 401 (`PATREON_CREATOR_REFRESH_TOKEN`), the newest pair kept in `catalogue_settings` (`patreon_creator_token`), as Patreon rotates the refresh token; the first listing gives the lowest published tier what the least pledge gave (`patreon_services`). The checker asks Patreon's identity endpoint, with memberships and their entitled tiers, using the user's token, which
+  Better Auth refreshes (`getAccessToken`); it keeps the answer in `patreon_memberships` a day, and what it gives is worked out as it is read, against the tiers' services now. While Patreon cannot be asked, the last answer counts for
   72 hours more (`GRACE_MS`), asked again each time; a token Patreon no longer takes (401), or that may not read
   memberships (403, or given before the scope was asked for), stops it at once. Requests at once share one asking.
   Better Auth's account hooks (`auth.ts`) forget the answer as Patreon is linked, signed in with or linked again, and
@@ -366,12 +362,8 @@ In the accounts:
   and changed at once as `applyStripeEvent` opens (`startRecording`, seeded with the last session) or closes
   (`stopRecording`, which deletes them once none is open) one. `/admin/subscriptions/evidence/<credit>` downloads it
   all as text, audited as `dispute.evidence`.
-- **Entitlement** (`entitlement.ts`): `locals.entitlement()` says whether whoever is signed in may use what a
-  subscription gives (an admin always may; anyone else by credits or by Patreon, `subscribedBy`), read once a request
-  and only when asked. A feature that needs it calls
-  `requireEntitled` in its form actions, so that without a subscription its pages load but change nothing.
-- Admins grant, set the end of and revoke subscriptions, make and retire offers, and set the least Patreon pledge, from
-  the admin pages, each recorded in the audit log (`subscription.*`, `offer.*`, `patreon.minimum`).
+- **Entitlement** (`entitlement.ts`): what a user may use of a service, as an application asks the internal API (`Accounts.entitlement(user, service)`, the catalogue asking for `catalogue`): an admin always may; anyone else while they have access to it, by their time on it or a service above it, or by a Patreon tier mapped to it or above it (`subscribedBy`). Each user's of each service is kept a minute (`cachedEntitlements`).
+- Admins grant, set the end of and revoke subscriptions, make and retire offers, and list the Patreon tiers and map each to services, from the admin pages, each recorded in the audit log (`subscription.*`, `offer.*`, `patreon.tiers`, `patreon.tier`).
 
 ### Who may call the API
 
@@ -382,8 +374,7 @@ Auth's `bearer` plugin), never the session cookie: the runtime hands Better Auth
 
 - A key's kind comes from `API_KEYS`: `module:<key>` reaches lookups alone, what the EMMA module calls
   (`MODULE_PATHS`; widened only as the module comes to call more); a key alone, every endpoint but `/me`.
-- A user's token reaches `/me`, and everything else while they are entitled (`subscriptions/entitlement.ts`,
-  `cachedEntitlements`, kept a minute per user); otherwise `subscription-required`, with `paidUntil`. A session an
+- A user's token reaches `/me`, and everything else while they are entitled to the catalogue (`CATALOGUE_SERVICE`, asked of the accounts, which keep it a minute per user and service); otherwise `subscription-required`, with `paidUntil`. A session an
   admin is viewing the site in is `forbidden`.
 - Each key and user has `API_RATE_PER_MINUTE` requests a minute (`rateLimiter`).
 - The endpoint is given `locals.caller`: the key's kind, or the user and their entitlement. `/me` answers from it.
@@ -421,7 +412,8 @@ The accounts':
 | `COOKIE_DOMAIN` | no      | The domain the session cookie is set on, shared by every application's subdomain |
 | `APP_ORIGINS`  | no       | The other applications' origins, which visitors are sent back to once signed in |
 | `AUTH_<PROVIDER>_ID`, `AUTH_<PROVIDER>_SECRET` | no | A provider's app, for `GITHUB`, `GOOGLE`, `DISCORD` and `PATREON`; each is offered only with both |
-| `PATREON_CAMPAIGN_ID` | no | Mondarth's Patreon campaign, whose patrons at the least pledge are subscribed |
+| `PATREON_CAMPAIGN_ID` | no | Mondarth's Patreon campaign, whose patrons have access to what their tiers are mapped to |
+| `PATREON_CREATOR_ACCESS_TOKEN`, `PATREON_CREATOR_REFRESH_TOKEN` | no | The client's creator's tokens, to list the campaign's tiers; the newest are kept once refreshed |
 | `PATREON_URL` | no | Patreon's address, for the end-to-end tests' stand-in alone |
 | `ADMIN_USER_IDS` | no | The user ids of admins whatever their role, separated by commas, such as the first admin |
 | `AUTH_TEST_PROVIDER_URL` | no | A stand-in sign-in provider, for the end-to-end tests alone |

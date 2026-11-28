@@ -206,14 +206,10 @@ role, ban themselves, or view the site as another admin.
 
 ### Subscriptions
 
-A user's subscription is the time they are subscribed for: until the latest of its credits ends. Each user sees theirs
-on their **Subscription** page. An admin, on a user's admin page, can grant them so many months and days (added after
-the subscription's end, or from now if it has ended), set the day it ends (a later day adds time; an earlier one cuts
-it back), or end it now. Each is recorded in the audit log, with how the subscription ended before and after. Admins
+A subscription gives access to **services** (the admin pages' **Services** page): a tree, in which access to one gives access to every one under it, so time on Apps gives the Catalogue and AIDE. A user has access to each service until the latest of their time on it, or on a service above it, ends. Each user sees theirs, service by service, on their **Subscription** page. An admin, on a user's admin page, can grant them so many months and days on the services they choose (added to each after where access to it ends, or from now if it has ended), set the day their access to a service ends (a later day adds time; an earlier one cuts their own time on it back, leaving time on a service above it), or end it now. Each is recorded in the audit log, with when access to each service ended before and after. Admins
 are always entitled to what a subscription gives, subscribed or not.
 
-Subscriptions are bought by **offers**, made on the admin pages' **Subscriptions** page: a name, a period in months and
-days, a price in each currency (one a line, such as `GBP 30.00`), and, if wanted, the days it is on sale between. An
+Subscriptions are bought by **offers**, made on the admin pages' **Subscriptions** page: a name, the services it adds time to, a period in months and days, a price in each currency (one a line, such as `GBP 30.00`), and, if wanted, the days it is on sale between. An
 offer is never changed once made, so that what was bought by it stays as it was: to change a price or a period, make a
 new offer and retire the old one. The shortest offer on sale is the least that can be bought. Payment providers take
 each payment through their own hosted checkout, and the catalogue keeps no payment details, only the provider's
@@ -275,15 +271,14 @@ it says so.
   (`known_identities`); the "What we store" page says so. They are keyed by `AUTH_SECRET`.
 - The Terms and Conditions are published at `/terms`, which every page, and the purchase consent, link to.
 
-**Patreon.** A user who links Patreon, from their **Subscription** page, is subscribed while they are a paid member of
-Mondarth's Patreon, pledging at least the least pledge set on the admin pages' **Subscriptions** page.
+**Patreon.** A user who links Patreon, from their **Subscription** page, has access while they are a paid member of Mondarth's Patreon to the services an admin maps their pledge's tiers to, on the admin pages' **Subscriptions** page. A pledge of no tier, of at least the lowest published tier's amount, counts as that tier.
 It makes no credits: Patreon is asked, with the patron's own token, as they use what a subscription gives.
 
 - Set `PATREON_CAMPAIGN_ID` to the campaign's id: Patreon's API gives it
   (`curl -H "Authorization: Bearer <creator's access token>" https://www.patreon.com/api/oauth2/v2/campaigns`, the
   creator's access token from the client's page in the developer portal), and `docker compose up -d accounts`.
-- Set the least pledge, in the campaign's currency, such as `GBP 3.00`. Until it is set, Patreon subscribes no one. It
-  counts at once, against what Patreon last said of each patron. The audit log records each change.
+- Set `PATREON_CREATOR_ACCESS_TOKEN` and `PATREON_CREATOR_REFRESH_TOKEN` to the client's Creator's Access Token and Creator's Refresh Token, from its page in the developer portal, so that the accounts can list the campaign's tiers. Patreon gives a new refresh token each time the access token is refreshed, so the accounts keep the newest in their database; set both again only to start afresh, such as after resetting them in the portal.
+- On the admin pages' **Subscriptions** page, **List the tiers from Patreon**, then tick the services each tier gives and **Save** it. Until a tier is mapped, it gives nothing. The first listing gives the lowest published tier what the least pledge gave before (Apps). A change counts at once, against what Patreon last said of each patron. The audit log records each listing and each change.
 - Patreon's answer is kept a day, then asked again; a patron can ask again at once from their **Subscription** page.
   While Patreon cannot be asked, the last answer counts for three days more. A patron whose token Patreon no longer
   takes is not subscribed by it until they link Patreon again.

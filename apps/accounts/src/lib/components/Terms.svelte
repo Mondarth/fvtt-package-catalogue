@@ -23,8 +23,9 @@
   </p>
   <p>
     Nothing in these Terms takes away the rights the law gives you as a consumer. Our privacy page (<a
-      href={resolve('/privacy')}><code>/privacy</code></a
-    >) says what we store about you, and why.
+      href={resolve('/privacy')}>
+      <code>/privacy</code>
+    </a>) says what we store about you, and why.
   </p>
 
   <h2 id="a">A. Scope of Services</h2>
@@ -38,14 +39,15 @@
       through:
       <ul>
         <li>
-          the Catalogue website at <a href="https://catalogue.mondarth.com" rel="external"
-            >https://catalogue.mondarth.com</a
-          >;
+          the Catalogue website at <a href="https://catalogue.mondarth.com" rel="external">
+            https://catalogue.mondarth.com
+          </a>;
         </li>
         <li>the EMMA browser extension (the "Extension");</li>
         <li>
-          the EMMA Foundry VTT module, <a href="https://foundryvtt.com/packages/mondarth-emma" rel="external"
-            >https://foundryvtt.com/packages/mondarth-emma</a> (the "Module").
+          the EMMA Foundry VTT module, <a href="https://foundryvtt.com/packages/mondarth-emma" rel="external">
+            https://foundryvtt.com/packages/mondarth-emma
+          </a> (the "Module").
         </li>
       </ul>
     </li>
@@ -281,8 +283,8 @@
       if it was given by mistake or misused.
     </li>
     <li>
-      <strong>Introductory offers,</strong> where we make them, are for new accounts only, and are limited to one per person.
-      Nothing is charged when one ends, unless you buy time.
+      <strong>Introductory offers,</strong> where we make them, are for accounts that have never had the services they give,
+      and are limited to one per service per person. Nothing is charged when one ends, unless you buy time.
     </li>
   </ol>
 
@@ -389,9 +391,9 @@
   <ol>
     <li>
       <strong>What we keep.</strong> We keep no payment details: for each purchase, only Stripe's reference for the
-      payment, which offer it bought, and the time it added. Our "What we store" page (<a href={resolve('/privacy')}
-        ><code>/privacy</code></a
-      >) lists everything we keep about you, and why.
+      payment, which offer it bought, and the time it added. Our "What we store" page (<a href={resolve('/privacy')}>
+        <code>/privacy</code>
+      </a>) lists everything we keep about you, and why.
     </li>
     <li>
       <strong>Onelink and Patreon</strong> keep your payment details, billing address and invoices, under their own
@@ -467,7 +469,7 @@
     </li>
   </ul>
 
-  <p class="updated">Last updated: 25 November 2026.</p>
+  <p class="updated">Last updated: 28 November 2026.</p>
 </article>
 
 <style>

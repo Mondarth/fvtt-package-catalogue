@@ -4,7 +4,6 @@ import type { AuditStore } from '#lib/server/accounts/audit.js';
 import type { BanNotices } from '#lib/server/accounts/ban-notice.js';
 import type { KnownIdentities } from '#lib/server/accounts/identities.js';
 import type { AccountsStore } from '#lib/server/accounts/store.js';
-import type { Entitlement } from '#lib/server/subscriptions/entitlement.js';
 import type { PatreonChecker } from '#lib/server/subscriptions/patreon.js';
 import type { StripeGateway } from '#lib/server/subscriptions/stripe.js';
 import type { SubscriptionStore } from '#lib/server/subscriptions/store.js';
@@ -46,8 +45,6 @@ declare global {
       patreon: PatreonChecker | undefined;
       /** Stripe, if subscription time is sold through it, on the website's and webhooks' requests. */
       stripe: StripeGateway | undefined;
-      /** Whether whoever is signed in may use what a subscription gives, read when first asked. */
-      entitlement: () => Promise<Entitlement>;
     }
   }
 }

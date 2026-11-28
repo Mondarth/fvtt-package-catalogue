@@ -1,16 +1,22 @@
 /**
- * Subscriptions' tables: the offers a subscription is bought by, and the credits that make it, each a span of time a
- * user is subscribed for. A user is subscribed until the latest credit ends (see `store.ts`). No payment details are
- * kept: a credit names its payment provider and the provider's own reference alone, where the invoice is kept.
+ * Subscriptions' tables: the offers a subscription is bought by, and the credits that make it.
  *
- * A user with a Patreon account linked is subscribed too while Patreon says they are a member of Mondarth's Patreon,
- * pledging the least amount the admins set: Patreon's answer is kept a day (`patreon_memberships`, see
- * `patreon.ts`), and makes no credits.
+ * What a subscription gives access to is a **service**, such as the catalogue: services form a tree, and access to one
+ * gives access to every one under it (`subscription_services`, see `services.ts`). An offer adds time to the services
+ * it names (`offer_services`). A credit, made by a payment or an admin's grant, gives each service it names a span of
+ * its own (`credit_services`), starting when access to that service would otherwise end: a user has access to a
+ * service until the latest span of it, or of any service above it, ends (see `store.ts`). No payment details are kept:
+ * a credit names its payment provider and the provider's own reference alone, where the invoice is kept.
  *
- * What `subscription_credits` and `patreon_memberships` hold of a user is on the website's "What we store" page
- * (`/privacy`): change one, change both. Offers and settings hold nothing of anyone.
+ * A user with a Patreon account linked has access too, while Patreon says they are an active patron of Mondarth's
+ * campaign: to the services the admins map their pledge's tiers to (`patreon_tiers`, `patreon_tier_services`). Patreon's
+ * answer is kept a day (`patreon_memberships`, see `patreon.ts`), and makes no credits.
+ *
+ * What `subscription_credits`, `credit_services` and `patreon_memberships` hold of a user is on the website's
+ * "What we store" page (`/privacy`): change one, change both. Services, offers and settings hold nothing of anyone.
  */
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
 import { sql } from 'drizzle-orm';
 
@@ -194,9 +200,38 @@ export const patreonMemberships = pgTable('patreon_memberships', {
   askedAt: timestamp({ withTimezone: true }).notNull(),
   /** Why the last asking failed; none when Patreon answered. */
   failure: text({ enum: PATREON_FAILURES }),
+  /** The campaign's tiers Patreon says they are entitled to now, by id. */
+  tierIds: jsonb().$type<string[]>().notNull().default([]),
 });
 
-/** What admins set for the whole catalogue, by name, such as the least Patreon pledge that subscribes. */
+/** The campaign's tiers, as Patreon last listed them to its creator (see `patreon.ts`). */
+export const patreonTiers = pgTable('patreon_tiers', {
+  /** Patreon's id for it. */
+  id: text().primaryKey(),
+  title: text().notNull(),
+  /** What it costs a month, in the minor unit of the campaign's currency. */
+  amount: integer().notNull(),
+  /** Whether patrons can choose it now. */
+  published: boolean().notNull(),
+  /** When Patreon last listed it. */
+  fetchedAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+/** The services a pledge of each tier gives access to: none mapped, and it gives none. */
+export const patreonTierServices = pgTable(
+  'patreon_tier_services',
+  {
+    tierId: text()
+      .notNull()
+      .references(() => patreonTiers.id, { onDelete: 'cascade' }),
+    serviceId: text()
+      .notNull()
+      .references((): AnyPgColumn => subscriptionServices.id),
+  },
+  table => [primaryKey({ columns: [table.tierId, table.serviceId] })],
+);
+
+/** What is set for the whole of the accounts, by name, such as Patreon's creator token. */
 export const catalogueSettings = pgTable('catalogue_settings', {
   key: text().primaryKey(),
   value: jsonb().notNull(),
@@ -204,3 +239,62 @@ export const catalogueSettings = pgTable('catalogue_settings', {
   updatedBy: text().notNull(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * What a subscription gives access to: a service, such as the catalogue, in a tree. Access to one gives access to every
+ * one under it: time on `apps` gives `catalogue` and `aide` too. Never deleted once made, so that what was bought for
+ * one stays as it was: one no longer offered is retired.
+ */
+export const subscriptionServices = pgTable(
+  'subscription_services',
+  {
+    /** What the applications ask for it by, such as `catalogue`: never changed once made. */
+    id: text().primaryKey(),
+    /** What it is called, such as `Catalogue`. */
+    name: text().notNull(),
+    /** What it gives, as the admins describe it. */
+    description: text(),
+    /** The service it is under; none for one at the top. */
+    parentId: text().references((): AnyPgColumn => subscriptionServices.id),
+    /** The admin who made it, or `migration` for those the accounts began with. */
+    createdBy: text().notNull(),
+    createdAt,
+    /** When an admin retired it: nothing more is offered for it. */
+    retiredAt: timestamp({ withTimezone: true }),
+  },
+  table => [index('subscription_services_parent_id').on(table.parentId)],
+);
+
+/** The services an offer adds time to: one at least. */
+export const offerServices = pgTable(
+  'offer_services',
+  {
+    offerId: text()
+      .notNull()
+      .references(() => subscriptionOffers.id),
+    serviceId: text()
+      .notNull()
+      .references(() => subscriptionServices.id),
+  },
+  table => [primaryKey({ columns: [table.offerId, table.serviceId] })],
+);
+
+/** The services a credit gives its time to, each its own span: those of its offer, or those an admin granted. */
+export const creditServices = pgTable(
+  'credit_services',
+  {
+    creditId: text()
+      .notNull()
+      .references(() => subscriptionCredits.id, { onDelete: 'cascade' }),
+    serviceId: text()
+      .notNull()
+      .references(() => subscriptionServices.id),
+    /** The span the credit gives the service: from when access to it would otherwise have ended, for its period. */
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  table => [
+    primaryKey({ columns: [table.creditId, table.serviceId] }),
+    index('credit_services_service_id').on(table.serviceId),
+  ],
+);

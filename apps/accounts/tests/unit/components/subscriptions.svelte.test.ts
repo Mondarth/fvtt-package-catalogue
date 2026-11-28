@@ -6,6 +6,7 @@ import Offers from '../../../src/routes/admin/subscriptions/+page.svelte';
 import User from '../../../src/routes/admin/users/[id]/+page.svelte';
 import Subscription from '../../../src/routes/subscription/+page.svelte';
 import { messagesOf } from '../support/messages.js';
+import { offersPage, subscriptionPage, userPage } from '../support/subscription-pages.js';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://catalogue.test/admin/subscriptions') } }));
 vi.mock('$app/state', () => state);
@@ -23,6 +24,8 @@ const fill = (message: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((text, [key, value]) => text.replace(`{${key}}`, String(value)), message);
 
 const UNTIL = new Date('2027-12-01T00:00:00Z');
+/** An end already past. */
+const ENDED = new Date('2026-01-01T00:00:00Z');
 
 /** A row of those given, which must be there. */
 function rowOf(rows: HTMLElement[], index: number): HTMLElement {
@@ -49,13 +52,12 @@ const OFFER = {
 describe('the subscription page', () => {
   const show = (data: Record<string, unknown>) =>
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: null, active: false, patreon: false, entitled: false },
         admin: false,
         history: [],
         offers: [],
         canBuy: false,
-        introductory: null,
         purchasesRefused: false,
         claimed: false,
         processing: 0,
@@ -64,7 +66,7 @@ describe('the subscription page', () => {
         patreonDone: null,
         patreonError: null,
         ...data,
-      },
+      }),
       form: data.form ?? null,
       params: {},
     } as never);
@@ -96,7 +98,9 @@ describe('the subscription page', () => {
       ],
       offers: [OFFER],
     });
-    expect(screen.getByText(fill(en.subscription_active, { date: day(UNTIL) }))).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: en.subscription_access_label })).toHaveTextContent(
+      fill(en.subscription_service_active, { name: 'Catalogue', date: day(UNTIL) }),
+    );
     // A subscriber is not told a subscription is needed.
     expect(screen.queryByText(en.subscription_gives)).not.toBeInTheDocument();
     const offers = screen.getByRole('region', { name: en.subscription_offers_heading });
@@ -116,8 +120,10 @@ describe('the subscription page', () => {
   });
 
   it('says when it ended', () => {
-    show({ entitlement: { paidUntil: UNTIL, active: false, entitled: false } });
-    expect(screen.getByText(fill(en.subscription_ended, { date: day(UNTIL) }))).toBeInTheDocument();
+    show({ entitlement: { paidUntil: ENDED, active: false, entitled: false } });
+    expect(
+      screen.getByText(fill(en.subscription_service_ended, { name: 'Catalogue', date: day(ENDED) })),
+    ).toBeInTheDocument();
     expect(screen.getByText(en.subscription_gives, { exact: false })).toBeInTheDocument();
   });
 
@@ -133,7 +139,13 @@ describe('the subscription page', () => {
 describe('the offers page', () => {
   const show = (offers: (typeof OFFER)[], more: { done?: string | null; form?: unknown; stripe?: string } = {}) =>
     render(Offers, {
-      data: { offers, refundRequests: [], disputes: [], done: more.done ?? null, stripeCurrency: more.stripe ?? null },
+      data: offersPage({
+        offers,
+        refundRequests: [],
+        disputes: [],
+        done: more.done ?? null,
+        stripeCurrency: more.stripe ?? null,
+      }),
       form: more.form ?? null,
       params: {},
     } as never);
@@ -186,6 +198,24 @@ describe('the offers page', () => {
     expect(screen.getByRole('textbox', { name: en.admin_offer_name })).toHaveAttribute('aria-invalid', 'false');
   });
 
+  it('names the services each offer adds time to, and a new one chooses them, one at least', () => {
+    show([{ ...OFFER, services: ['aide', 'gone'] } as never], {
+      form: { name: 'Kept', services: ['aide', 7], problem: 'services' },
+    });
+    // A service no longer known is named by its id.
+    expect(rowOf(screen.getAllByRole('row'), 1)).toHaveTextContent('AIDE, gone');
+    expect(screen.getByRole('alert')).toHaveTextContent(en.admin_offer_problem_services);
+    const services = screen.getByRole('group', { name: en.admin_offer_services });
+    expect(services).toHaveAttribute('aria-describedby', 'offer-problem');
+    expect(
+      within(services)
+        .getAllByRole('checkbox')
+        .map(box => (box as HTMLInputElement).value),
+    ).toEqual(['mondarth', 'apps', 'aide', 'catalogue']);
+    expect(within(services).getByRole('checkbox', { name: 'AIDE' })).toBeChecked();
+    expect(within(services).getByRole('checkbox', { name: 'Catalogue' })).not.toBeChecked();
+  });
+
   it('ignores what it was told was done that it does not know', () => {
     show([], { done: 'other' });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -228,7 +258,7 @@ describe("a user's admin page's subscription", () => {
 
   const show = (more: { subscription?: unknown; credits?: unknown[]; form?: unknown; done?: string } = {}) =>
     render(User, {
-      data: {
+      data: userPage({
         user: USER,
         audit: [],
         purchasesRefusedAt: null,
@@ -237,7 +267,7 @@ describe("a user's admin page's subscription", () => {
         subscription: more.subscription ?? { paidUntil: null, active: false },
         credits: more.credits ?? [],
         patreon: null,
-      },
+      }),
       form: more.form ?? null,
       params: { id: 'u1' },
     } as never);
@@ -265,9 +295,19 @@ describe("a user's admin page's subscription", () => {
     expect(section).toHaveTextContent(fill(en.admin_subscription_until, { date: UNTIL.toLocaleString('en') }));
     expect(within(section).getByRole('button', { name: en.admin_grant_button })).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: en.admin_set_end_button })).toBeInTheDocument();
-    expect(within(section).getByRole('button', { name: en.admin_revoke_button })).toBeInTheDocument();
-    const rows = within(section).getAllByRole('row');
+    const revoke = within(section).getByRole('button', { name: fill(en.admin_revoke_named, { name: 'Catalogue' }) });
+    expect(within(revoke.closest('form') as HTMLElement).getByDisplayValue('catalogue')).toHaveAttribute(
+      'name',
+      'service',
+    );
+    const access = within(section).getByRole('table', { name: en.admin_access_heading });
+    expect(within(access).getByRole('rowheader', { name: 'Catalogue' })).toBeInTheDocument();
+    const rows = within(within(section).getByRole('table', { name: en.admin_credits_heading })).getAllByRole('row');
     const [paid, granted, odd] = [rowOf(rows, 1), rowOf(rows, 2), rowOf(rows, 3)];
+    // Each credit says what it gives each service.
+    expect(paid).toHaveTextContent(
+      fill(en.admin_credit_span, { service: 'Catalogue', from: day(CREDIT.startsAt), until: day(UNTIL) }),
+    );
     expect(paid).toHaveTextContent(en.subscription_source_payment);
     expect(paid).toHaveTextContent('btcpay inv-1');
     expect(granted).toHaveTextContent('Goodwill');
@@ -277,11 +317,18 @@ describe("a user's admin page's subscription", () => {
   });
 
   it('says when it ended, or that there never was one, offering no end to what is not running', () => {
-    show({ subscription: { paidUntil: UNTIL, active: false } });
+    show({ subscription: { paidUntil: ENDED, active: false } });
     expect(
-      screen.getByText(fill(en.admin_subscription_ended, { date: UNTIL.toLocaleString('en') })),
+      screen.getByText(fill(en.admin_subscription_ended, { date: ENDED.toLocaleString('en') })),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: en.admin_revoke_button })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /End access/ })).not.toBeInTheDocument();
+  });
+
+  it('ticks again the services a refused grant chose', () => {
+    show({ form: { action: 'grant', refusal: null, problem: 'period', services: ['aide', 7] } });
+    const services = screen.getByRole('group', { name: en.admin_grant_services });
+    expect(within(services).getByRole('checkbox', { name: 'AIDE' })).toBeChecked();
+    expect(within(services).getByRole('checkbox', { name: 'Catalogue' })).not.toBeChecked();
   });
 
   it('says there never was one', () => {
@@ -313,13 +360,12 @@ describe('buying through Stripe, on the subscription page', () => {
   const STRIPE_OFFER = { ...OFFER, stripePrice: { currency: 'GBP', amount: 3000 } };
   const show = (data: Record<string, unknown>) =>
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: null, active: false, patreon: false, entitled: false },
         admin: false,
         history: [],
         offers: [STRIPE_OFFER],
         canBuy: true,
-        introductory: null,
         purchasesRefused: false,
         claimed: false,
         processing: 0,
@@ -328,7 +374,7 @@ describe('buying through Stripe, on the subscription page', () => {
         patreonDone: null,
         patreonError: null,
         ...data,
-      },
+      }),
       form: data.form ?? null,
       params: {},
     } as never);
@@ -422,7 +468,7 @@ describe('buying through Stripe, on the subscription page', () => {
 describe('the offers page, where the catalogue sells through Stripe', () => {
   const show = (offers: (typeof OFFER)[], form: unknown = null) =>
     render(Offers, {
-      data: { offers, refundRequests: [], disputes: [], done: null, stripeCurrency: 'GBP' },
+      data: offersPage({ offers, refundRequests: [], disputes: [], done: null, stripeCurrency: 'GBP' }),
       form,
       params: {},
     } as never);
@@ -442,7 +488,7 @@ describe('the offers page, where the catalogue sells through Stripe', () => {
 describe("a user's admin page's payments", () => {
   it("links each Stripe payment to Stripe's dashboard, saying which were a sandbox's", () => {
     render(User, {
-      data: {
+      data: userPage({
         user: {
           id: 'u1',
           handle: 'amber-fox-oak-01',
@@ -481,7 +527,7 @@ describe("a user's admin page's payments", () => {
           note: null,
         })),
         patreon: null,
-      },
+      }),
       form: null,
       params: { id: 'u1' },
     } as never);
@@ -497,13 +543,12 @@ describe("a user's admin page's payments", () => {
 describe('the subscription page, to someone with no subscription', () => {
   const show = (data: Record<string, unknown>) =>
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: null, active: false, patreon: false, entitled: false },
         admin: false,
         history: [],
         offers: [],
         canBuy: false,
-        introductory: null,
         purchasesRefused: false,
         claimed: false,
         processing: 0,
@@ -512,11 +557,11 @@ describe('the subscription page, to someone with no subscription', () => {
         patreonDone: null,
         patreonError: null,
         ...data,
-      },
+      }),
       form: null,
       params: {},
     } as never);
-  const PATREON = { linked: false, subscribed: false, minimum: null, membership: null };
+  const PATREON = { linked: false, subscribed: false, services: [], tiers: [], membership: null };
 
   it.each([
     [{ patreon: PATREON, canBuy: true }, en.subscription_how_both],
@@ -548,13 +593,12 @@ describe("a purchase's refund, on the subscription page", () => {
   };
   const show = (history: unknown[], more: Record<string, unknown> = {}) =>
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: UNTIL, active: true, patreon: false, entitled: true },
         admin: false,
         history,
         offers: [],
         canBuy: true,
-        introductory: null,
         purchasesRefused: false,
         claimed: false,
         processing: 0,
@@ -564,7 +608,7 @@ describe("a purchase's refund, on the subscription page", () => {
         patreonError: null,
         refundDone: null,
         ...more,
-      },
+      }),
       form: more.form ?? null,
       params: {},
     } as never);
@@ -611,7 +655,7 @@ describe("a purchase's refund, on the subscription page", () => {
 describe("the offers page's refunds asked for", () => {
   const show = (refundRequests: unknown[]) =>
     render(Offers, {
-      data: { offers: [], refundRequests, disputes: [], done: null, stripeCurrency: 'GBP' },
+      data: offersPage({ offers: [], refundRequests, disputes: [], done: null, stripeCurrency: 'GBP' }),
       form: null,
       params: {},
     } as never);
@@ -689,7 +733,7 @@ describe("a user's admin page's refunds and disputes", () => {
       ...more,
     });
     render(User, {
-      data: {
+      data: userPage({
         user: {
           id: 'u1',
           handle: 'amber-fox-oak-01',
@@ -722,7 +766,7 @@ describe("a user's admin page's refunds and disputes", () => {
           credit('f', { disputed: 'odd' }),
         ],
         patreon: null,
-      },
+      }),
       form: null,
       params: { id: 'u1' },
     } as never);
@@ -763,13 +807,12 @@ describe("a purchase's refund dialog, on the subscription page", () => {
   };
   const show = (preview: unknown) =>
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: UNTIL, active: true, patreon: false, entitled: true },
         admin: false,
         history: [{ ...ROW, preview }],
         offers: [],
         canBuy: true,
-        introductory: null,
         purchasesRefused: false,
         claimed: false,
         processing: 0,
@@ -778,7 +821,7 @@ describe("a purchase's refund dialog, on the subscription page", () => {
         patreonDone: null,
         patreonError: null,
         refundDone: null,
-      },
+      }),
       form: null,
       params: {},
     } as never);
@@ -841,13 +884,12 @@ describe("a purchase's refund dialog, on the subscription page", () => {
     ['unconfirmed', en.subscription_refund_problem_unconfirmed],
   ])('says why a refund was refused: %s', (refund, message) => {
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: null, active: false, patreon: false, entitled: false },
         admin: false,
         history: [],
         offers: [],
         canBuy: false,
-        introductory: null,
         purchasesRefused: false,
         claimed: false,
         processing: 0,
@@ -856,7 +898,7 @@ describe("a purchase's refund dialog, on the subscription page", () => {
         patreonDone: null,
         patreonError: null,
         refundDone: null,
-      },
+      }),
       form: { refund },
       params: {},
     } as never);
@@ -882,7 +924,7 @@ describe("the offers page's refund reasons", () => {
       reasonText,
     });
     render(Offers, {
-      data: {
+      data: offersPage({
         offers: [],
         disputes: [],
         refundRequests: [
@@ -892,7 +934,7 @@ describe("the offers page's refund reasons", () => {
         ],
         done: null,
         stripeCurrency: 'GBP',
-      },
+      }),
       form: null,
       params: {},
     } as never);
@@ -917,13 +959,12 @@ describe('a refund made at once, on the subscription page', () => {
   };
   const show = (refundDone: string | null, refund: string) =>
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: UNTIL, active: true, patreon: false, entitled: true },
         admin: false,
         history: [{ ...ROW, refund }],
         offers: [],
         canBuy: true,
-        introductory: null,
         purchasesRefused: false,
         claimed: false,
         processing: 0,
@@ -932,7 +973,7 @@ describe('a refund made at once, on the subscription page', () => {
         patreonDone: null,
         patreonError: null,
         refundDone,
-      },
+      }),
       form: null,
       params: {},
     } as never);
@@ -968,7 +1009,7 @@ describe('a refund made at once, on the subscription page', () => {
 describe("the offers page's outstanding disputes", () => {
   const show = (disputes: unknown[]) =>
     render(Offers, {
-      data: { offers: [], refundRequests: [], disputes, done: null, stripeCurrency: 'GBP' },
+      data: offersPage({ offers: [], refundRequests: [], disputes, done: null, stripeCurrency: 'GBP' }),
       form: null,
       params: {},
     } as never);
@@ -1034,13 +1075,12 @@ describe("the offers page's outstanding disputes", () => {
 describe('the subscription page, while a payment is disputed', () => {
   it('offers no time to buy, saying why instead', () => {
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: UNTIL, active: true, patreon: false, entitled: true },
         admin: false,
         history: [],
         offers: [{ ...OFFER, stripePrice: { currency: 'GBP', amount: 3000 } }],
         canBuy: true,
-        introductory: null,
         purchasesRefused: false,
         claimed: false,
         disputing: true,
@@ -1050,7 +1090,7 @@ describe('the subscription page, while a payment is disputed', () => {
         patreonDone: null,
         patreonError: null,
         refundDone: null,
-      },
+      }),
       form: null,
       params: {},
     } as never);
@@ -1063,16 +1103,15 @@ describe('the subscription page, while a payment is disputed', () => {
 });
 
 describe('an introductory offer, on the subscription page', () => {
-  const FREE = { id: 'free', name: '7 days free', months: 0, days: 7 };
+  const FREE = { id: 'free', name: '7 days free', services: ['catalogue', 'aide'], months: 0, days: 7 };
   const show = (data: Record<string, unknown>, form: unknown = null) =>
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: null, active: false, patreon: false, entitled: false },
         admin: false,
         history: [],
         offers: [],
         canBuy: false,
-        introductory: null,
         purchasesRefused: false,
         claimed: false,
         processing: 0,
@@ -1081,18 +1120,21 @@ describe('an introductory offer, on the subscription page', () => {
         patreonDone: null,
         patreonError: null,
         ...data,
-      },
+      }),
       form,
       params: {},
     } as never);
 
   it('offers it to claim, saying what it gives, and says once it is claimed', () => {
-    const { unmount } = show({ introductory: FREE });
+    const { unmount } = show({ introductory: [FREE] });
     const offers = screen.getByRole('region', { name: en.subscription_offers_heading });
-    expect(offers).toHaveTextContent(fill(en.subscription_introductory, { name: '7 days free', period: '7 days' }));
+    expect(offers).toHaveTextContent(
+      fill(en.subscription_introductory, { name: '7 days free', services: 'Catalogue, AIDE', period: '7 days' }),
+    );
     const button = within(offers).getByRole('button', {
-      name: fill(en.subscription_introductory_claim, { period: '7 days' }),
+      name: fill(en.subscription_introductory_claim_named, { name: '7 days free' }),
     });
+    expect(button).toHaveTextContent(fill(en.subscription_introductory_claim, { period: '7 days' }));
     expect(button.closest('form')).toHaveAttribute('action', '?/claim');
     expect(within(button.closest('form') as HTMLElement).getByDisplayValue('free')).toHaveAttribute('name', 'offer');
     unmount();
@@ -1152,7 +1194,7 @@ describe("purchases refused, on a user's admin page", () => {
 
   it('says since when, and offers to allow them again', () => {
     render(User, {
-      data: {
+      data: userPage({
         user: USER_ROW,
         audit: [],
         purchasesRefusedAt: new Date('2026-11-20T00:00:00Z'),
@@ -1161,7 +1203,7 @@ describe("purchases refused, on a user's admin page", () => {
         subscription: { paidUntil: null, active: false },
         credits: [],
         patreon: null,
-      },
+      }),
       form: null,
       params: { id: 'u1' },
     } as never);
@@ -1177,13 +1219,13 @@ describe("purchases refused, on a user's admin page", () => {
 describe('introductory offers, on the offers page', () => {
   it('marks one introductory, and offers to make one', () => {
     render(Offers, {
-      data: {
+      data: offersPage({
         offers: [{ ...OFFER, prices: {}, introductory: true }],
         refundRequests: [],
         disputes: [],
         done: null,
         stripeCurrency: null,
-      },
+      }),
       form: { introductory: true },
       params: {},
     } as never);

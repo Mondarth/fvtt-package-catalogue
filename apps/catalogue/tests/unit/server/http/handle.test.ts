@@ -1,7 +1,7 @@
 import { httpClient } from '@mondarth/fvtt-resolver/sources';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CORS_HEADERS, createHandle, rateLimiter } from '../../../../src/lib/server/http/handle.js';
+import { CATALOGUE_SERVICE, CORS_HEADERS, createHandle, rateLimiter } from '../../../../src/lib/server/http/handle.js';
 import { fakeEvent } from '../../support/event.js';
 import { memoryLogger } from '../../support/logger.js';
 import { mockStore } from '../../support/store.js';
@@ -193,13 +193,16 @@ describe('who may call what', () => {
       userOfSession: vi.fn<Accounts['userOfSession']>(() => Promise.resolve(undefined)),
       signOut: vi.fn<Accounts['signOut']>(() => Promise.resolve([])),
       used: vi.fn<Accounts['used']>(() => Promise.resolve()),
-      entitlement: (user: ApiUser) =>
+      // The catalogue's alone: it asks after no other service.
+      entitlement: (user: ApiUser, service: string) =>
         Promise.resolve(
-          user.id === 'u2'
-            ? { paidUntil: new Date('2026-11-01T00:00:00Z'), active: false, patreon: false, entitled: false }
-            : user.id === 'u4'
-              ? { paidUntil: null, active: false, patreon: false, entitled: false }
-              : { paidUntil: until, active: user.id === 'u1', patreon: false, entitled: true },
+          service !== CATALOGUE_SERVICE
+            ? { service, paidUntil: null, active: false, patreon: false, entitled: false }
+            : user.id === 'u2'
+              ? { service, paidUntil: new Date('2026-11-01T00:00:00Z'), active: false, patreon: false, entitled: false }
+              : user.id === 'u4'
+                ? { service, paidUntil: null, active: false, patreon: false, entitled: false }
+                : { service, paidUntil: until, active: user.id === 'u1', patreon: false, entitled: true },
         ),
     };
   }

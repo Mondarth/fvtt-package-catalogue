@@ -7,6 +7,7 @@ import User from '../../../src/routes/admin/users/[id]/+page.svelte';
 import Privacy from '../../../src/routes/privacy/+page.svelte';
 import Subscription from '../../../src/routes/subscription/+page.svelte';
 import { messagesOf } from '../support/messages.js';
+import { offersPage, subscriptionPage, userPage } from '../support/subscription-pages.js';
 
 const state = vi.hoisted(() => ({ page: { url: new URL('http://catalogue.test/subscription') } }));
 vi.mock('$app/state', () => state);
@@ -17,12 +18,13 @@ const en = messagesOf('en');
 const fill = (message: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((text, [key, value]) => text.replace(`{${key}}`, String(value)), message);
 const day = (when: Date) => when.toLocaleDateString('en');
-const money = (currency: string, minor: number) =>
-  new Intl.NumberFormat('en', { style: 'currency', currency }).format(minor / 100);
 
 const CHECKED = new Date('2026-11-20T00:00:00Z');
 const NEXT = new Date('2026-12-01T00:00:00Z');
-const MINIMUM = { currency: 'GBP', amount: 300 };
+/** What each tier patrons can choose gives, as the page is given it. */
+const TIERS = [{ id: 't3', title: 'Supporter', services: ['apps', 'aide'] }];
+/** How the page says what the tiers give. */
+const SUPPORTER = fill(en.subscription_patreon_tier, { tier: 'Supporter', services: 'Apps, AIDE' });
 
 /** What Patreon last said, with what differs. */
 const membership = (more: Record<string, unknown> = {}) => ({
@@ -40,20 +42,19 @@ describe("the subscription page's Patreon", () => {
     more: { form?: unknown; patreonDone?: string; patreonError?: string; entitlement?: Record<string, unknown> } = {},
   ) =>
     render(Subscription, {
-      data: {
+      data: subscriptionPage({
         entitlement: { paidUntil: null, active: false, patreon: false, entitled: false, ...more.entitlement },
         admin: false,
         history: [],
         offers: [],
-        introductory: null,
         purchasesRefused: false,
         patreon:
           patreon === null
             ? null
-            : { linked: true, subscribed: false, minimum: MINIMUM, membership: membership(), ...patreon },
+            : { linked: true, subscribed: false, services: [], tiers: TIERS, membership: membership(), ...patreon },
         patreonDone: more.patreonDone ?? null,
         patreonError: more.patreonError ?? null,
-      },
+      }),
       form: more.form ?? null,
       params: {},
     } as never);
@@ -65,24 +66,25 @@ describe("the subscription page's Patreon", () => {
     expect(screen.queryByRole('region', { name: en.subscription_patreon_heading })).not.toBeInTheDocument();
   });
 
-  it('offers to link Patreon, saying the least pledge that subscribes', () => {
+  it('offers to link Patreon, saying what each tier gives', () => {
     show({ linked: false, membership: null });
-    expect(section()).toHaveTextContent(fill(en.subscription_patreon_intro, { amount: money('GBP', 300) }));
+    expect(section()).toHaveTextContent(en.subscription_patreon_intro);
+    expect(within(section()).getByRole('listitem')).toHaveTextContent(SUPPORTER);
     expect(within(section()).getByRole('button', { name: en.subscription_patreon_link })).toBeInTheDocument();
   });
 
-  it('says when no least pledge is set', () => {
-    show({ linked: false, membership: null, minimum: null });
+  it('says when no tier gives anything yet', () => {
+    show({ linked: false, membership: null, tiers: [] });
     expect(section()).toHaveTextContent(en.subscription_patreon_intro_unset);
   });
 
   it('says a patron is subscribed by their pledge, when Patreon said so and next charges, offering to ask again or unlink', () => {
-    show({ subscribed: true }, { entitlement: { patreon: true, entitled: true } });
+    show({ subscribed: true, services: ['apps'] }, { entitlement: { patreon: true, entitled: true } });
     expect(screen.getByText(en.subscription_by_patreon)).toBeInTheDocument();
     expect(screen.queryByText(en.subscription_gives)).not.toBeInTheDocument();
-    expect(section()).toHaveTextContent(en.subscription_patreon_subscribed);
-    // A patron it subscribes is not told how a pledge subscribes.
-    expect(section()).not.toHaveTextContent(fill(en.subscription_patreon_intro, { amount: money('GBP', 300) }));
+    expect(section()).toHaveTextContent(fill(en.subscription_patreon_subscribed, { services: 'Apps' }));
+    // A patron it subscribes is not told what each tier gives.
+    expect(section()).not.toHaveTextContent(en.subscription_patreon_intro);
     expect(section()).toHaveTextContent(fill(en.subscription_patreon_checked, { date: day(CHECKED) }));
     expect(section()).toHaveTextContent(fill(en.subscription_patreon_next, { date: day(NEXT) }));
     expect(within(section()).getByRole('button', { name: en.subscription_patreon_check })).toBeInTheDocument();
@@ -90,7 +92,7 @@ describe("the subscription page's Patreon", () => {
   });
 
   it.each([
-    [{ amount: 200 }, fill(en.subscription_patreon_below, { amount: money('GBP', 200), minimum: money('GBP', 300) })],
+    [{ amount: 200 }, en.subscription_patreon_no_services],
     [{ patronStatus: 'declined_patron' }, en.subscription_patreon_declined],
     [{ patronStatus: 'former_patron' }, en.subscription_patreon_former],
     [{ patronStatus: null, amount: null }, en.subscription_patreon_not_member],
@@ -98,13 +100,8 @@ describe("the subscription page's Patreon", () => {
   ])('says why a pledge does not subscribe: %j', (said, text) => {
     show({ membership: membership(said) });
     expect(section()).toHaveTextContent(text);
-    // Linked, but not subscribed by it: still told how a pledge subscribes.
-    expect(section()).toHaveTextContent(fill(en.subscription_patreon_intro, { amount: money('GBP', 300) }));
-  });
-
-  it('says a patron is one, with no least pledge set', () => {
-    show({ minimum: null });
-    expect(section()).toHaveTextContent(en.subscription_patreon_no_minimum);
+    // Linked, but not subscribed by it: still told what each tier gives.
+    expect(section()).toHaveTextContent(SUPPORTER);
   });
 
   it('says Patreon has not answered when it never was asked', () => {
@@ -151,38 +148,77 @@ describe("the subscription page's Patreon", () => {
   });
 });
 
-describe("the offers page's least Patreon pledge", () => {
-  const show = (patreonMinimum: unknown, form: unknown = null, done: string | null = null) =>
+describe("the offers page's Patreon tiers", () => {
+  const TIER = { title: 'Supporter', amount: 300, published: true, fetchedAt: CHECKED };
+  const show = (patreonTiers: unknown, form: unknown = null, done: string | null = null) =>
     render(Offers, {
-      data: { offers: [], refundRequests: [], disputes: [], patreonMinimum, done },
+      data: offersPage({ offers: [], refundRequests: [], disputes: [], patreonTiers, done }),
       form,
       params: {},
     } as never);
+  const region = () => screen.getByRole('region', { name: en.admin_patreon_heading });
 
   it('is not shown where the catalogue does not offer Patreon', () => {
     show(undefined);
     expect(screen.queryByRole('region', { name: en.admin_patreon_heading })).not.toBeInTheDocument();
   });
 
-  it('says the least pledge, or that none is set, and offers to set it', () => {
-    show(MINIMUM, null, 'patreon');
-    const section = screen.getByRole('region', { name: en.admin_patreon_heading });
-    expect(section).toHaveTextContent(fill(en.admin_patreon_set, { amount: money('GBP', 300) }));
-    expect(within(section).getByRole('textbox', { name: en.admin_patreon_label })).toHaveAccessibleDescription(
-      en.admin_patreon_hint,
+  it('lists each tier, its amount and what it gives, each with services to choose and save, and offers to list them', () => {
+    show(
+      [
+        { ...TIER, id: 't3', services: ['apps'] },
+        { ...TIER, id: 't9', title: 'Old', amount: 1050, published: false, services: [] },
+      ],
+      null,
+      'patreonTier',
     );
-    expect(screen.getByRole('status')).toHaveTextContent(en.admin_done_patreon);
-    document.body.innerHTML = '';
-    show(null);
-    expect(screen.getByRole('region', { name: en.admin_patreon_heading })).toHaveTextContent(en.admin_patreon_unset);
+    expect(screen.getByRole('status')).toHaveTextContent(en.admin_done_patreon_tier);
+    expect(within(region()).getByRole('button', { name: en.admin_patreon_tiers_fetch })).toBeInTheDocument();
+    const [, supporter, old] = within(region()).getAllByRole('row');
+    if (supporter === undefined) throw new Error('No row for the tier');
+    expect(supporter).toHaveTextContent('3.00');
+    const services = within(supporter).getByRole('group', {
+      name: fill(en.admin_patreon_tier_legend, { tier: 'Supporter' }),
+    });
+    expect(within(services).getByRole('checkbox', { name: 'Apps' })).toBeChecked();
+    // A tier may give nothing: its choice is not marked required.
+    expect(services.querySelector('.required')).toBeNull();
+    const save = within(supporter).getByRole('button', {
+      name: fill(en.admin_patreon_tier_save_named, { tier: 'Supporter' }),
+    });
+    expect(within(save.closest('form') as HTMLElement).getByDisplayValue('t3')).toHaveAttribute('name', 'tier');
+    expect(old).toHaveTextContent(en.admin_patreon_tier_unpublished);
+    expect(old).toHaveTextContent('10.50');
   });
 
-  it('says what is wrong with what was given, beside it, keeping it', () => {
-    show(null, { minimum: 'five pounds', problem: 'minimum' });
-    const field = screen.getByRole('textbox', { name: en.admin_patreon_label });
-    expect(field).toHaveValue('five pounds');
-    expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect(field).toHaveAccessibleDescription(en.admin_patreon_problem);
+  it('says when none is listed, and that they were', () => {
+    show([], null, 'patreonTiers');
+    expect(region()).toHaveTextContent(en.admin_patreon_tiers_none);
+    expect(screen.getByRole('status')).toHaveTextContent(en.admin_done_patreon);
+  });
+
+  it.each([
+    ['unavailable', en.admin_patreon_tiers_unavailable],
+    ['failed', en.admin_patreon_tiers_failed],
+    ['tier', en.admin_patreon_tiers_failed],
+  ])('says why it could not: %s', (patreon, said) => {
+    show([], { patreon });
+    expect(within(region()).getByRole('alert')).toHaveTextContent(said);
+  });
+
+  it("says what is wrong with a tier's services, by its own", () => {
+    show(
+      [
+        { ...TIER, id: 't3', services: [] },
+        { ...TIER, id: 't5', title: 'Patron', services: [] },
+      ],
+      { patreon: 'services', tier: 't5' },
+    );
+    expect(within(region()).getByRole('alert')).toHaveTextContent(en.admin_patreon_tier_problem);
+    const group = (tier: string) =>
+      within(region()).getByRole('group', { name: fill(en.admin_patreon_tier_legend, { tier }) });
+    expect(group('Patron')).toHaveAttribute('aria-describedby', 'patreon-problem');
+    expect(group('Supporter')).not.toHaveAttribute('aria-describedby');
   });
 });
 
@@ -206,7 +242,7 @@ describe("a user's admin page's Patreon", () => {
   };
   const show = (patreon: unknown) =>
     render(User, {
-      data: {
+      data: userPage({
         user: USER,
         audit: [],
         purchasesRefusedAt: null,
@@ -215,15 +251,15 @@ describe("a user's admin page's Patreon", () => {
         subscription: { paidUntil: null, active: false },
         credits: [],
         patreon,
-      },
+      }),
       form: null,
       params: { id: 'u1' },
     } as never);
 
   it('says whether their pledge subscribes them, and what Patreon last said', () => {
-    show({ linked: true, subscribed: true, membership: membership() });
+    show({ linked: true, subscribed: true, services: ['apps', 'gone'], membership: membership() });
     const section = screen.getByRole('region', { name: en.admin_subscription_heading });
-    expect(section).toHaveTextContent(en.admin_patreon_subscribes);
+    expect(section).toHaveTextContent(fill(en.admin_patreon_subscribes, { services: 'Apps, gone' }));
     expect(section).toHaveTextContent(
       fill(en.admin_patreon_said, { status: 'active_patron', amount: '500', checked: CHECKED.toLocaleString('en') }),
     );

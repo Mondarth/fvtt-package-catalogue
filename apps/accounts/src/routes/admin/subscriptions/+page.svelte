@@ -1,11 +1,12 @@
 <!--
-  The offers subscriptions are bought by: each with its period, prices and whether it is on sale, a button to retire
-  one on sale, and the form for a new one.
+  The offers subscriptions are bought by: each with the services it adds time to, its period, prices and whether it is
+  on sale, a button to retire one on sale, and the form for a new one.
 -->
 <script lang="ts">
   import { Badge, Button, Callout, Checkbox, Table } from '@mondarth/ui';
   import { resolve } from '$app/paths';
 
+  import ServicePicker from '#lib/components/ServicePicker.svelte';
   import { useDates } from '#lib/dates.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
@@ -21,20 +22,32 @@
   const DONE: Readonly<Record<string, () => string>> = {
     create: m.admin_done_create,
     retire: m.admin_done_retire,
-    patreon: m.admin_done_patreon,
+    patreonTiers: m.admin_done_patreon,
+    patreonTier: m.admin_done_patreon_tier,
   };
 
   const { date } = useDates();
   const problem = $derived(form !== null && 'problem' in form ? form.problem : undefined);
-  const minimum = $derived(
-    data.patreonMinimum === undefined || data.patreonMinimum === null
-      ? null
-      : formatPrice(data.patreonMinimum.currency, data.patreonMinimum.amount, getLocale()),
-  );
+  /** What a Patreon action was refused for, if it was: the tiers not listed, or a tier's services not saved. */
+  const patreonProblem = $derived(form !== null && 'patreon' in form ? form.patreon : undefined);
+  const PATREON_PROBLEMS = {
+    unavailable: m.admin_patreon_tiers_unavailable,
+    failed: m.admin_patreon_tiers_failed,
+    services: m.admin_patreon_tier_problem,
+    tier: m.admin_patreon_tiers_failed,
+  } as const;
+  /** A tier's amount, in its currency's major unit: the campaign's currency, which Patreon does not name. */
+  const major = (minor: number) => (minor / 100).toLocaleString(getLocale(), { minimumFractionDigits: 2 });
   const given = (name: 'name' | 'months' | 'days' | 'prices') => {
     const value = form === null ? undefined : (form as Record<string, unknown>)[name];
     return typeof value === 'string' ? value : '';
   };
+  /** The services the offer the form was sent with was to add time to. */
+  const givenServices = $derived.by(() => {
+    const value = form === null ? undefined : (form as Record<string, unknown>).services;
+    return Array.isArray(value) ? value.filter(service => typeof service === 'string') : [];
+  });
+  const serviceName = (id: string) => data.services.find(service => service.id === id)?.name ?? id;
   /** Whether the offer the form was sent with was to be introductory. */
   const givenIntroductory = $derived(form !== null && (form as Record<string, unknown>).introductory === true);
 </script>
@@ -57,6 +70,7 @@
     <thead>
       <tr>
         <th scope="col">{m.admin_offer_column_name()}</th>
+        <th scope="col">{m.admin_offer_column_services()}</th>
         <th scope="col">{m.admin_offer_column_period()}</th>
         <th scope="col">{m.admin_offer_column_prices()}</th>
         <th scope="col">{m.admin_offer_column_status()}</th>
@@ -67,6 +81,7 @@
       {#each data.offers as offer (offer.id)}
         <tr>
           <th scope="row">{offer.name}</th>
+          <td>{offer.services.map(serviceName).join(', ')}</td>
           <td>{periodLabel(offer)}</td>
           <td>
             {Object.entries(offer.prices)
@@ -80,20 +95,21 @@
               {m.admin_offer_on_sale()}
               {#if offer.introductory}<Badge tone="accent">{m.admin_offer_introductory_badge()}</Badge>{/if}
               {#if offer.providers.includes('stripe')}<Badge tone="info">{m.admin_offer_stripe()}</Badge>{/if}
-              {#if offer.availableFrom !== null}<span class="hint"
-                  >{m.admin_offer_from({ date: date(offer.availableFrom) })}</span
-                >{/if}
-              {#if offer.availableUntil !== null}<span class="hint"
-                  >{m.admin_offer_until({ date: date(offer.availableUntil) })}</span
-                >{/if}
+              {#if offer.availableFrom !== null}<span class="hint">
+                  {m.admin_offer_from({ date: date(offer.availableFrom) })}
+                </span>{/if}
+              {#if offer.availableUntil !== null}<span class="hint">
+                  {m.admin_offer_until({ date: date(offer.availableUntil) })}
+                </span>{/if}
             {/if}
           </td>
           <td>
             {#if offer.retiredAt === null}
               <form method="POST" action="?/retire">
                 <input type="hidden" name="offer" value={offer.id} />
-                <Button type="submit" aria-label={`${m.admin_offer_retire()}: ${offer.name}`}
-                  >{m.admin_offer_retire()}</Button>
+                <Button type="submit" aria-label={`${m.admin_offer_retire()}: ${offer.name}`}>
+                  {m.admin_offer_retire()}
+                </Button>
               </form>
             {/if}
           </td>
@@ -154,9 +170,9 @@
               {/if}
             </td>
             <td>
-              {#if asked.dashboard !== null}<a href={asked.dashboard} rel="external noopener"
-                  >{m.admin_refunds_make()}</a
-                >{/if}
+              {#if asked.dashboard !== null}<a href={asked.dashboard} rel="external noopener">
+                  {m.admin_refunds_make()}
+                </a>{/if}
             </td>
           </tr>
         {/each}
@@ -200,13 +216,14 @@
               <a
                 href={resolve('/admin/subscriptions/evidence/[credit]', { credit: disputed.creditId })}
                 download
-                aria-label={m.admin_disputes_evidence_named({ handle: disputed.handle })}
-                >{m.admin_disputes_evidence()}</a>
+                aria-label={m.admin_disputes_evidence_named({ handle: disputed.handle })}>
+                {m.admin_disputes_evidence()}
+              </a>
             </td>
             <td>
-              {#if disputed.dashboard}<a href={disputed.dashboard} rel="external noopener"
-                  >{m.admin_disputes_answer()}</a
-                >{/if}
+              {#if disputed.dashboard}<a href={disputed.dashboard} rel="external noopener">
+                  {m.admin_disputes_answer()}
+                </a>{/if}
             </td>
           </tr>
         {/each}
@@ -215,25 +232,57 @@
   {/if}
 </section>
 
-{#if data.patreonMinimum !== undefined}
-  <section aria-labelledby="patreon-minimum">
-    <h2 id="patreon-minimum">{m.admin_patreon_heading()}</h2>
-    <p>{minimum === null ? m.admin_patreon_unset() : m.admin_patreon_set({ amount: minimum })}</p>
-    <form method="POST" action="?/patreonMinimum" class="minimum">
-      {#if problem === 'minimum'}
-        <Callout id="minimum-problem">{m.admin_patreon_problem()}</Callout>
-      {/if}
-      <label for="minimum">{m.admin_patreon_label()}</label>
-      <input
-        id="minimum"
-        name="minimum"
-        placeholder="GBP 5.00"
-        value={problem === 'minimum' && form !== null && 'minimum' in form ? form.minimum : ''}
-        aria-invalid={problem === 'minimum'}
-        aria-describedby={problem === 'minimum' ? 'minimum-problem' : 'minimum-hint'} />
-      <p id="minimum-hint" class="hint">{m.admin_patreon_hint()}</p>
-      <Button type="submit">{m.admin_patreon_save()}</Button>
+{#if data.patreonTiers !== undefined}
+  <section aria-labelledby="patreon-tiers">
+    <h2 id="patreon-tiers">{m.admin_patreon_heading()}</h2>
+    <p class="hint">{m.admin_patreon_tiers_lede()}</p>
+    {#if patreonProblem !== undefined}
+      <Callout id="patreon-problem">{PATREON_PROBLEMS[patreonProblem]()}</Callout>
+    {/if}
+    <form method="POST" action="?/patreonTiers">
+      <Button type="submit">{m.admin_patreon_tiers_fetch()}</Button>
     </form>
+    {#if data.patreonTiers.length === 0}
+      <p>{m.admin_patreon_tiers_none()}</p>
+    {:else}
+      <Table caption={m.admin_patreon_heading()} hideCaption>
+        <thead>
+          <tr>
+            <th scope="col">{m.admin_patreon_tier_column()}</th>
+            <th scope="col">{m.admin_patreon_tier_amount()}</th>
+            <th scope="col">{m.admin_patreon_tier_services()}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each data.patreonTiers as tier (tier.id)}
+            <tr>
+              <th scope="row">
+                {tier.title}
+                {#if !tier.published}<Badge>{m.admin_patreon_tier_unpublished()}</Badge>{/if}
+              </th>
+              <td>{major(tier.amount)}</td>
+              <td>
+                <form method="POST" action="?/patreonTier" class="tier">
+                  <input type="hidden" name="tier" value={tier.id} />
+                  <ServicePicker
+                    id="tier-{tier.id}"
+                    services={data.services}
+                    legend={m.admin_patreon_tier_legend({ tier: tier.title })}
+                    chosen={tier.services}
+                    required={false}
+                    problemId={patreonProblem === 'services' && form !== null && 'tier' in form && form.tier === tier.id
+                      ? 'patreon-problem'
+                      : undefined} />
+                  <Button type="submit" aria-label={m.admin_patreon_tier_save_named({ tier: tier.title })}>
+                    {m.admin_patreon_tier_save()}
+                  </Button>
+                </form>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </Table>
+    {/if}
   </section>
 {/if}
 
@@ -245,6 +294,8 @@
       <Callout id="offer-problem">
         {#if problem === 'name'}
           {m.admin_offer_problem_name()}
+        {:else if problem === 'services'}
+          {m.admin_offer_problem_services()}
         {:else if problem === 'period'}
           {m.admin_problem_period()}
         {:else if problem === 'prices'}
@@ -267,6 +318,13 @@
       required
       aria-invalid={problem === 'name'}
       aria-describedby={problem === 'name' ? 'offer-problem' : undefined} />
+    <ServicePicker
+      id="offer-service"
+      services={data.services}
+      legend={m.admin_offer_services()}
+      required
+      chosen={givenServices}
+      problemId={problem === 'services' ? 'offer-problem' : undefined} />
     <div class="period">
       <label>
         {m.admin_grant_months()}
@@ -293,8 +351,13 @@
           aria-describedby={problem === 'period' ? 'offer-problem' : undefined} />
       </label>
     </div>
-    <Checkbox id="introductory" name="introductory" checked={givenIntroductory} hint={m.admin_offer_introductory_hint()}
-      >{m.admin_offer_introductory()}</Checkbox>
+    <Checkbox
+      id="introductory"
+      name="introductory"
+      checked={givenIntroductory}
+      hint={m.admin_offer_introductory_hint()}>
+      {m.admin_offer_introductory()}
+    </Checkbox>
     <label for="prices">{m.admin_offer_prices()}</label>
     <textarea
       id="prices"
@@ -352,7 +415,7 @@
   }
 
   .new,
-  .minimum {
+  .tier {
     display: grid;
     gap: var(--mdr-space-2);
     justify-items: start;

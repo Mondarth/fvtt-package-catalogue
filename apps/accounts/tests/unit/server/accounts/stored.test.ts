@@ -14,12 +14,14 @@ const TABLES = [
   'verifications',
   'audit_log',
   'subscription_credits',
+  'credit_services',
   'subscription_checkouts',
   'device_codes',
   'patreon_memberships',
   'last_sessions',
   'access_records',
   'known_identities',
+  'introductory_claims',
 ];
 
 describe('what the "What we store" page lists', () => {
