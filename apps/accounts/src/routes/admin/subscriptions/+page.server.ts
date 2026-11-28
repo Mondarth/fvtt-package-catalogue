@@ -17,7 +17,7 @@ const NAME_MAX = 80;
 
 /**
  * The offers subscriptions are bought by, retired ones too, the newest first; the currency sold in through Stripe,
- * where the catalogue sells through it; and, where it offers Patreon, the least pledge that subscribes.
+ * where the catalogue sells through it; and, where it offers Patreon, the campaign's tiers and what each gives.
  */
 export const load: PageServerLoad = async ({ locals, url }) => ({
   offers: await locals.subscriptions.offers(),
@@ -69,7 +69,8 @@ export const load: PageServerLoad = async ({ locals, url }) => ({
         : null,
   })),
   stripeCurrency: locals.stripe?.currency ?? null,
-  patreonMinimum: locals.patreon === undefined ? undefined : await locals.patreon.minimum(),
+  // The Patreon campaign's tiers, each with what it gives, where the accounts offer Patreon.
+  patreonTiers: locals.patreon === undefined ? undefined : await locals.patreon.tiers(),
   done: url.searchParams.get('done'),
 });
 
@@ -173,30 +174,42 @@ export const actions: Actions = {
   },
 
   /**
-   * Sets the least Patreon pledge that subscribes, entered as a price in the campaign's currency, such as `GBP 5.00`;
-   * or clears it, and so Patreon subscribes no one. It counts at once, against what Patreon last said of each patron.
+   * Lists the Patreon campaign's tiers again, with its creator's token: a tier gone is forgotten, with what it gave.
+   * The first listing gives the lowest tier the services the least pledge gave.
    */
-  patreonMinimum: async ({ locals, request }) => {
+  patreonTiers: async ({ locals }) => {
     const { patreon } = locals;
     if (patreon === undefined) error(404);
-    const text = field(await request.formData(), 'minimum');
-    let minimum: { currency: string; amount: number } | null = null;
-    if (text !== '') {
-      const read = parsePrices(text);
-      const [entry, ...more] = read.ok ? Object.entries(read.prices) : [];
-      if (entry === undefined || more.length > 0) return fail(400, { minimum: text, problem: 'minimum' as const });
-      minimum = { currency: entry[0], amount: entry[1] };
-    }
-    const admin = actorOf(locals);
-    const before = await patreon.minimum();
-    await patreon.setMinimum(minimum, admin);
+    const listed = await patreon.fetchTiers();
+    if (typeof listed === 'string') return fail(502, { patreon: listed });
     await locals.audit.record({
-      actorId: admin,
-      action: 'patreon.minimum',
-      before: { minimum: before },
-      after: { minimum },
+      actorId: actorOf(locals),
+      action: 'patreon.tiers',
+      after: { tiers: listed.map(({ id, title, amount, published }) => ({ id, title, amount, published })) },
       requestId: locals.requestId,
     });
-    redirect(303, '/admin/subscriptions?done=patreon');
+    redirect(303, '/admin/subscriptions?done=patreonTiers');
+  },
+
+  /** Sets the services a Patreon tier gives its patrons access to: none, and it gives none. */
+  patreonTier: async ({ locals, request }) => {
+    const { patreon } = locals;
+    if (patreon === undefined) error(404);
+    const form = await request.formData();
+    const tier = field(form, 'tier');
+    const given = form.getAll('service');
+    // None is a choice here: a tier may give nothing.
+    const services = given.length === 0 ? [] : chosenServices(form, await locals.subscriptions.services());
+    if (services === null) return fail(400, { patreon: 'services' as const, tier });
+    const before = await patreon.mapTier(tier, services);
+    if (before === undefined) return fail(400, { patreon: 'tier' as const, tier });
+    await locals.audit.record({
+      actorId: actorOf(locals),
+      action: 'patreon.tier',
+      before: { tier, services: before },
+      after: { tier, services },
+      requestId: locals.requestId,
+    });
+    redirect(303, '/admin/subscriptions?done=patreonTier');
   },
 };

@@ -114,24 +114,41 @@ describe('cachedEntitlements', () => {
 
 describe('subscribedBy', () => {
   const now = new Date('2026-11-20T00:00:00Z');
-  const credits = { status: vi.fn(() => Promise.resolve({ paidUntil: until, active: true })) } as unknown as Pick<
-    SubscriptionStore,
-    'status'
-  >;
+  // The services' tree, as the accounts begin: Mondarth, over Apps, over the Catalogue and AIDE.
+  const SERVICES = [
+    { id: 'mondarth', parentId: null },
+    { id: 'apps', parentId: 'mondarth' },
+    { id: 'catalogue', parentId: 'apps' },
+    { id: 'aide', parentId: 'apps' },
+  ];
+  const credits = {
+    status: vi.fn(() => Promise.resolve({ paidUntil: until, active: true })),
+    services: () => Promise.resolve(SERVICES),
+  } as unknown as Pick<SubscriptionStore, 'status' | 'services'>;
 
   it('is by credits alone where the catalogue does not offer Patreon', async () => {
     expect(await subscribedBy(credits)('u1', now)).toEqual({ paidUntil: until, active: true, patreon: false });
   });
 
-  it('asks Patreon too, as of the same time', async () => {
-    const status = vi.fn<PatreonChecker['status']>(() =>
-      Promise.resolve({ linked: true, subscribed: true, membership: null } satisfies PatreonStatus),
-    );
-    expect(await subscribedBy(credits, { status })('u1', now)).toEqual({
-      paidUntil: until,
-      active: true,
-      patreon: true,
-    });
-    expect(status).toHaveBeenCalledWith('u1', { now });
+  it('asks Patreon too, as of the same time, which gives the catalogue by a tier mapped to it or above it', async () => {
+    const pledging = (services: string[]) =>
+      vi.fn<PatreonChecker['status']>(() =>
+        Promise.resolve({
+          linked: true,
+          subscribed: services.length > 0,
+          services,
+          membership: null,
+        } satisfies PatreonStatus),
+      );
+    for (const [services, patreon] of [
+      [['catalogue'], true],
+      [['apps'], true],
+      [['aide'], false],
+      [[], false],
+    ] as const) {
+      const status = pledging([...services]);
+      expect(await subscribedBy(credits, { status })('u1', now)).toEqual({ paidUntil: until, active: true, patreon });
+      expect(status).toHaveBeenCalledWith('u1', { now });
+    }
   });
 });

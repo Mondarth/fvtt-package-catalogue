@@ -147,24 +147,24 @@ function introductoryFor(
 /**
  * The user's subscription: until when, the time that made it (dates, where it came from and its period, but not an
  * admin's notes), the offers on sale, each to be bought through Stripe where it is sold there, any purchase still
- * being paid for, and their Patreon, where the catalogue offers it: linked or not, what Patreon last said, and the
- * least pledge that subscribes. The sign-in page for anyone else.
+ * being paid for, and their Patreon, where the catalogue offers it: linked or not, what Patreon last said, the services
+ * it gives them, and what each of the campaign's tiers gives. The sign-in page for anyone else.
  */
 export const load: PageServerLoad = async ({ locals, url }) => {
   const { user, patreon, stripe } = locals;
   if (user === null) redirect(303, '/');
-  const [entitlement, history, onSale, processing, patreonStatus, minimum, standing, access, services] =
-    await Promise.all([
-      locals.entitlement(),
-      locals.subscriptions.history(user.id),
-      locals.subscriptions.activeOffers(),
-      locals.subscriptions.processingCheckouts(user.id),
-      patreon?.status(user.id),
-      patreon?.minimum(),
-      locals.identities.standing(user.id),
-      locals.subscriptions.access(user.id),
-      locals.subscriptions.services(),
-    ]);
+  const [entitlement, history, onSale, processing, patreonNow, standing, access, services] = await Promise.all([
+    locals.entitlement(),
+    locals.subscriptions.history(user.id),
+    locals.subscriptions.activeOffers(),
+    locals.subscriptions.processingCheckouts(user.id),
+    // The user's Patreon, and the campaign's tiers, where the accounts offer it.
+    patreon === undefined ? undefined : Promise.all([patreon.status(user.id), patreon.tiers()]),
+    locals.identities.standing(user.id),
+    locals.subscriptions.access(user.id),
+    locals.subscriptions.services(),
+  ]);
+  const [patreonStatus, tiers] = patreonNow ?? [];
   const offers = onSale.filter(offer => !offer.introductory);
   const introductory = introductoryFor(onSale, access, standing, services);
   const linkError = url.searchParams.get('error');
@@ -221,12 +221,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     processing: processing.length,
     checkout: url.searchParams.get('checkout'),
     patreon:
-      patreonStatus === undefined
+      patreonStatus === undefined || tiers === undefined
         ? null
         : {
             linked: patreonStatus.linked,
             subscribed: patreonStatus.subscribed,
-            minimum: minimum ?? null,
+            services: patreonStatus.services,
+            // What each tier patrons can choose gives, of those that give anything.
+            tiers: tiers
+              .filter(tier => tier.published && tier.services.length > 0)
+              .map(({ id, title, services: given }) => ({ id, title, services: given })),
             membership:
               patreonStatus.membership === null
                 ? null

@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = [
   'offer.retire',
   'service.add',
   'patreon.minimum',
+  'patreon.tiers',
+  'patreon.tier',
   'payment.credit',
   'payment.refund',
   'payment.dispute',

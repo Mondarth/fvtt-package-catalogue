@@ -279,7 +279,9 @@
   {/if}
   {#if data.patreon?.linked}
     <p class="patreon">
-      {data.patreon.subscribed ? m.admin_patreon_subscribes() : m.admin_patreon_does_not()}
+      {data.patreon.subscribed
+        ? m.admin_patreon_subscribes({ services: data.patreon.services.map(serviceName).join(', ') })
+        : m.admin_patreon_does_not()}
       {#if data.patreon.membership !== null}
         <span class="hint">
           {m.admin_patreon_said({
@@ -303,6 +305,7 @@
       id="grant-service"
       services={data.services}
       legend={m.admin_grant_services()}
+      required
       chosen={grantServices}
       problemId={invalid('grant', 'services') ? 'grant-problem' : undefined} />
     <div class="row">

@@ -146,6 +146,7 @@ export const STORED: readonly StoredItem[] = [
       'patreon_memberships.checked_at',
       'patreon_memberships.asked_at',
       'patreon_memberships.failure',
+      'patreon_memberships.tier_ids',
     ],
   },
   {

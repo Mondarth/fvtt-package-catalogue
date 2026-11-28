@@ -1,7 +1,8 @@
 /**
- * Patreon, as a way to be subscribed: a user with a Patreon account linked is subscribed while Patreon says they are an
- * active patron of Mondarth's campaign on Patreon, pledging at least the amount the admins set. It makes no credits: it is
- * asked, with the user's own token, as they use what a subscription gives.
+ * Patreon, as a way to be subscribed: a user with a Patreon account linked has access, while Patreon says they are an
+ * active patron of Mondarth's campaign, to the services the admins map their pledge's tiers to; a pledge of no tier, of
+ * at least the lowest published tier's amount, counts as that tier. It makes no credits: it is asked, with the user's
+ * own token, as they use what a subscription gives.
  *
  * - **Kept a day.** Patreon's answer is kept in `patreon_memberships` for {@link CHECK_EVERY_MS}, then asked again.
  * - **When Patreon cannot be asked,** the last answer still counts for {@link GRACE_MS} past that day, Patreon asked
@@ -9,13 +10,18 @@
  * - **When Patreon no longer takes the token,** or the token may not read memberships, the user is not subscribed by
  *   Patreon at once, and is asked to link it again, which forgets what was kept.
  *
- * Patreon's API, version 2: `GET /api/oauth2/v2/identity`, with the user's memberships and their campaigns, for which the
- * token needs the `identity.memberships` scope.
+ * The campaign's tiers are listed with its creator's token (`fetchTiers`), which Patreon gives the client's creator,
+ * and kept (`patreon_tiers`), each with the services it gives (`patreon_tier_services`). Patreon gives a new refresh
+ * token with each refresh, so the creator's tokens, once used, are kept in the database, the environment's seeding them.
+ *
+ * Patreon's API, version 2: `GET /api/oauth2/v2/identity`, with the user's memberships, their campaigns and the tiers
+ * they are entitled to, for which the token needs the `identity.memberships` scope; `GET /api/oauth2/v2/campaigns/{id}`,
+ * with its tiers, for the creator; and `POST /api/oauth2/token`, to refresh the creator's token.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, notInArray } from 'drizzle-orm';
 
 import { accounts } from '../accounts/schema.js';
-import { catalogueSettings, patreonMemberships } from './schema.js';
+import { catalogueSettings, patreonMemberships, patreonTierServices, patreonTiers } from './schema.js';
 
 import type { Database } from '../db/database.js';
 import type { PatreonFailure } from './schema.js';
@@ -46,14 +52,36 @@ export function patreonUrl(base: string, path: string): URL {
 /** The scopes a Patreon sign-in or link asks for: who the user is, their email, and their memberships. */
 export const PATREON_SCOPES = ['identity', 'identity[email]', 'identity.memberships'] as const;
 
-/** The setting the least pledge is kept under. */
-export const MINIMUM_SETTING = 'patreon_minimum';
+/** The setting the creator's tokens are kept under, once used. */
+export const CREATOR_TOKEN_SETTING = 'patreon_creator_token';
 
-/** The least pledge that subscribes: an amount in a currency's minor unit, the campaign's currency. */
-export interface PatreonMinimum {
-  readonly currency: string;
-  readonly amount: number;
+/**
+ * The setting the services the least pledge gave were kept under: the lowest tier takes them as the tiers are first
+ * listed, if none is mapped yet.
+ */
+export const LEGACY_SERVICES_SETTING = 'patreon_services';
+
+/** The campaign creator's tokens, and the client's credentials to refresh them. */
+export interface PatreonCreator {
+  readonly accessToken: string;
+  readonly refreshToken: string;
+  readonly clientId: string;
+  readonly clientSecret: string;
 }
+
+/** A tier of the campaign, as Patreon listed it, with the services it gives. */
+export interface PatreonTier {
+  readonly id: string;
+  readonly title: string;
+  /** What it costs a month, in the minor unit of the campaign's currency. */
+  readonly amount: number;
+  readonly published: boolean;
+  readonly fetchedAt: Date;
+  readonly services: readonly string[];
+}
+
+/** A tier, as the campaign's listing gives it. */
+export type ListedTier = Pick<PatreonTier, 'id' | 'title' | 'amount' | 'published'>;
 
 /** A membership, as Patreon last said and when. */
 export type PatreonMembership = typeof patreonMemberships.$inferSelect;
@@ -63,20 +91,24 @@ export interface PatreonAnswer {
   readonly patronStatus: string | null;
   readonly amount: number | null;
   readonly nextChargeAt: Date | null;
+  /** The campaign's tiers they are entitled to, by id. */
+  readonly tierIds: string[];
 }
 
 /** A user's Patreon, as the website shows it. */
 export interface PatreonStatus {
   /** Whether they have a Patreon account linked. */
   readonly linked: boolean;
-  /** Whether it subscribes them now. */
+  /** Whether it subscribes them now: to one service at least. */
   readonly subscribed: boolean;
+  /** The services it gives them access to now, as their tiers are mapped. */
+  readonly services: readonly string[];
   /** What Patreon last said, if it has been asked. */
   readonly membership: PatreonMembership | null;
 }
 
 /** Not linked, so not subscribed by Patreon. */
-const UNLINKED: PatreonStatus = { linked: false, subscribed: false, membership: null };
+const UNLINKED: PatreonStatus = { linked: false, subscribed: false, services: [], membership: null };
 
 /**
  * The user's membership of the campaign, from Patreon's identity endpoint's answer: none if they are not a member.
@@ -95,8 +127,9 @@ export function readMembership(answer: unknown, campaignId: string): PatreonAnsw
       relationships?: { campaign?: { data?: { id?: unknown } } };
     };
     return type === 'member' && relationships?.campaign?.data?.id === campaignId;
-  }) as { attributes?: Record<string, unknown> } | undefined;
-  if (member === undefined) return { patronStatus: null, amount: null, nextChargeAt: null };
+  }) as { attributes?: Record<string, unknown>; relationships?: Record<string, unknown> } | undefined;
+  if (member === undefined) return { patronStatus: null, amount: null, nextChargeAt: null, tierIds: [] };
+  const entitled = (member.relationships?.currently_entitled_tiers as { data?: unknown } | undefined)?.data;
   const {
     patron_status: status,
     currently_entitled_amount_cents: cents,
@@ -106,24 +139,67 @@ export function readMembership(answer: unknown, campaignId: string): PatreonAnsw
     patronStatus: typeof status === 'string' ? status : null,
     amount: typeof cents === 'number' && Number.isInteger(cents) ? cents : null,
     nextChargeAt: typeof next === 'string' && !Number.isNaN(Date.parse(next)) ? new Date(next) : null,
+    tierIds: Array.isArray(entitled)
+      ? entitled.flatMap((tier: unknown) => {
+          const { id } = tier as { id?: unknown };
+          return typeof id === 'string' ? [id] : [];
+        })
+      : [],
   };
 }
 
 /**
- * Whether a membership subscribes its user now: an active patron at the least pledge or more, as Patreon last said,
- * that answer no older than a day, or, while Patreon cannot be asked, than a day and the grace.
+ * The campaign's tiers, from Patreon's campaign endpoint's answer.
+ *
+ * @param answer - The endpoint's JSON
+ * @returns The tiers, or `undefined` for an answer that is not the endpoint's
+ */
+export function readTiers(answer: unknown): ListedTier[] | undefined {
+  if (typeof answer !== 'object' || answer === null || !('data' in answer)) return undefined;
+  const included: unknown = (answer as { included?: unknown }).included ?? [];
+  if (!Array.isArray(included)) return undefined;
+  return included.flatMap((item: unknown) => {
+    const { type, id, attributes } = item as { type?: unknown; id?: unknown; attributes?: Record<string, unknown> };
+    const { title, amount_cents: cents, published } = attributes ?? {};
+    if (type !== 'tier' || typeof id !== 'string' || typeof cents !== 'number' || !Number.isInteger(cents)) return [];
+    return [{ id, title: typeof title === 'string' ? title : id, amount: cents, published: published === true }];
+  });
+}
+
+/**
+ * Whether a membership counts now: an active patron, as Patreon last said, that answer no older than a day, or, while
+ * Patreon cannot be asked, than a day and the grace.
  *
  * @param membership - What Patreon last said, if anything
- * @param minimum - The least pledge; none set, and Patreon subscribes no one
  * @param now - The time now
- * @returns Whether it subscribes them
+ * @returns Whether it counts
  */
-export function subscribes(membership: PatreonMembership | null, minimum: PatreonMinimum | null, now: Date): boolean {
-  if (membership === null || minimum === null || membership.checkedAt === null) return false;
+export function subscribes(membership: PatreonMembership | null, now: Date): boolean {
+  if (membership?.checkedAt == null) return false;
   if (membership.failure === 'revoked' || membership.failure === 'scope') return false;
   const age = now.getTime() - membership.checkedAt.getTime();
-  if (age > CHECK_EVERY_MS + GRACE_MS) return false;
-  return membership.patronStatus === 'active_patron' && (membership.amount ?? 0) >= minimum.amount;
+  return age <= CHECK_EVERY_MS + GRACE_MS && membership.patronStatus === 'active_patron';
+}
+
+/**
+ * The services a membership gives access to now: those its tiers are mapped to; a pledge of no tier, of at least the
+ * lowest published tier's amount, counts as that tier.
+ *
+ * @param membership - What Patreon last said, if anything
+ * @param tiers - The campaign's tiers, with their services
+ * @param now - The time now
+ * @returns The services, each once; none for a membership that does not count
+ */
+export function servicesOf(membership: PatreonMembership | null, tiers: readonly PatreonTier[], now: Date): string[] {
+  if (membership === null || !subscribes(membership, now)) return [];
+  const [lowest] = tiers.filter(tier => tier.published).sort((a, b) => a.amount - b.amount);
+  const ids =
+    membership.tierIds.length > 0
+      ? membership.tierIds
+      : lowest !== undefined && (membership.amount ?? 0) >= lowest.amount
+        ? [lowest.id]
+        : [];
+  return [...new Set(tiers.filter(tier => ids.includes(tier.id)).flatMap(tier => tier.services))].sort();
 }
 
 /** What the checker is given. */
@@ -135,6 +211,8 @@ export interface PatreonOptions {
   readonly baseUrl?: string;
   /** The user's Patreon token, refreshed if it has expired; throws if it cannot be had. */
   readonly accessToken: (userId: string, accountId: string) => Promise<string>;
+  /** The campaign creator's tokens, to list its tiers; none, and they cannot be listed. */
+  readonly creator?: PatreonCreator | undefined;
   readonly fetch?: typeof fetch;
 }
 
@@ -147,10 +225,21 @@ export interface PatreonChecker {
    * @param options - The time now, and whether to ask again whatever was kept
    */
   status(userId: string, options?: { readonly now?: Date; readonly force?: boolean }): Promise<PatreonStatus>;
-  /** The least pledge that subscribes, if set. */
-  minimum(): Promise<PatreonMinimum | null>;
-  /** Sets the least pledge, or clears it, and so Patreon subscribes no one. */
-  setMinimum(minimum: PatreonMinimum | null, by: string): Promise<void>;
+  /** The campaign's tiers, as last listed, the cheapest first, each with the services it gives. */
+  tiers(): Promise<PatreonTier[]>;
+  /**
+   * Lists the campaign's tiers again, with its creator's token, and keeps them: a tier gone is forgotten, with what it
+   * was mapped to. Where none is mapped yet, the lowest published takes the services the least pledge gave.
+   *
+   * @returns The tiers; `unavailable` with no campaign or creator's token, or `failed` if Patreon would not list them
+   */
+  fetchTiers(now?: Date): Promise<PatreonTier[] | 'unavailable' | 'failed'>;
+  /**
+   * Sets the services a tier gives.
+   *
+   * @returns What it gave before; `undefined` for no such tier
+   */
+  mapTier(tierId: string, services: readonly string[]): Promise<string[] | undefined>;
   /** Forgets what Patreon said of a user, as when they link it again or unlink it. */
   forget(userId: string): Promise<void>;
   /** The id of the user's Patreon account, as Better Auth keeps it, if they have one linked. */
@@ -183,20 +272,92 @@ export async function forgetPatreonOf(
  * @returns The checker
  */
 export function patreonChecker(options: PatreonOptions): PatreonChecker {
-  const { db, campaignId, baseUrl = PATREON_URL, accessToken } = options;
+  const { db, campaignId, baseUrl = PATREON_URL, accessToken, creator } = options;
   const send = options.fetch ?? globalThis.fetch.bind(globalThis);
   /** The askings under way, so that requests at once share one. */
   const asking = new Map<string, Promise<PatreonMembership>>();
 
-  async function minimum(): Promise<PatreonMinimum | null> {
+  /** A setting's value, if it is set. */
+  async function setting(key: string): Promise<unknown> {
     const [found] = await db
       .select({ value: catalogueSettings.value })
       .from(catalogueSettings)
-      .where(eq(catalogueSettings.key, MINIMUM_SETTING));
-    const value = found?.value as Partial<PatreonMinimum> | undefined;
-    return typeof value?.currency === 'string' && typeof value.amount === 'number'
-      ? { currency: value.currency, amount: value.amount }
-      : null;
+      .where(eq(catalogueSettings.key, key));
+    return found?.value;
+  }
+
+  async function tiers(): Promise<PatreonTier[]> {
+    const [rows, links] = await Promise.all([
+      db.select().from(patreonTiers).orderBy(asc(patreonTiers.amount), asc(patreonTiers.title)),
+      db.select().from(patreonTierServices).orderBy(asc(patreonTierServices.serviceId)),
+    ]);
+    return rows.map(row => ({
+      ...row,
+      services: links.filter(({ tierId }) => tierId === row.id).map(({ serviceId }) => serviceId),
+    }));
+  }
+
+  /** The creator's tokens now: those kept, if the environment's are those they were refreshed from, else its own. */
+  async function creatorTokens(given: PatreonCreator): Promise<{ access: string; refresh: string }> {
+    const kept = (await setting(CREATOR_TOKEN_SETTING)) as
+      { seed?: unknown; access?: unknown; refresh?: unknown } | undefined;
+    return kept?.seed === given.accessToken && typeof kept.access === 'string' && typeof kept.refresh === 'string'
+      ? { access: kept.access, refresh: kept.refresh }
+      : { access: given.accessToken, refresh: given.refreshToken };
+  }
+
+  /**
+   * Refreshes the creator's token, keeping the new tokens.
+   * @returns The new access token; none if Patreon would not refresh it
+   */
+  async function refreshCreator(given: PatreonCreator, refresh: string): Promise<string | undefined> {
+    const body = new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refresh,
+      client_id: given.clientId,
+      client_secret: given.clientSecret,
+    });
+    const response = await send(patreonUrl(baseUrl, '/api/oauth2/token'), { method: 'POST', body }).catch(
+      () => undefined,
+    );
+    if (response?.ok !== true) return undefined;
+    const tokens = (await response.json().catch(() => undefined)) as
+      { access_token?: unknown; refresh_token?: unknown } | undefined;
+    if (typeof tokens?.access_token !== 'string' || typeof tokens.refresh_token !== 'string') return undefined;
+    const value = { seed: given.accessToken, access: tokens.access_token, refresh: tokens.refresh_token };
+    await db
+      .insert(catalogueSettings)
+      .values({ key: CREATOR_TOKEN_SETTING, value, updatedBy: PATREON })
+      .onConflictDoUpdate({ target: catalogueSettings.key, set: { value, updatedBy: PATREON, updatedAt: new Date() } });
+    return tokens.access_token;
+  }
+
+  /** Keeps the campaign's tiers as listed, forgetting those gone; the lowest takes the least pledge's services. */
+  async function keepTiers(listed: readonly ListedTier[], now: Date): Promise<void> {
+    await db.transaction(async tx => {
+      const ids = listed.map(({ id }) => id);
+      await (ids.length === 0
+        ? tx.delete(patreonTiers)
+        : tx.delete(patreonTiers).where(notInArray(patreonTiers.id, ids)));
+      for (const tier of listed) {
+        const row = { ...tier, fetchedAt: now };
+        await tx.insert(patreonTiers).values(row).onConflictDoUpdate({ target: patreonTiers.id, set: row });
+      }
+      const legacy = (await tx
+        .select({ value: catalogueSettings.value })
+        .from(catalogueSettings)
+        .where(eq(catalogueSettings.key, LEGACY_SERVICES_SETTING))) as { value: unknown }[];
+      const [lowest] = listed.filter(tier => tier.published).sort((a, b) => a.amount - b.amount);
+      const [{ value } = { value: undefined }] = legacy;
+      if (lowest === undefined || !Array.isArray(value)) return;
+      if ((await tx.select().from(patreonTierServices).limit(1)).length === 0) {
+        const services = value.filter((service: unknown) => typeof service === 'string');
+        if (services.length > 0) {
+          await tx.insert(patreonTierServices).values(services.map(serviceId => ({ tierId: lowest.id, serviceId })));
+        }
+      }
+      await tx.delete(catalogueSettings).where(eq(catalogueSettings.key, LEGACY_SERVICES_SETTING));
+    });
   }
 
   async function kept(userId: string): Promise<PatreonMembership | null> {
@@ -230,6 +391,7 @@ export function patreonChecker(options: PatreonOptions): PatreonChecker {
         checkedAt: before?.checkedAt ?? null,
         askedAt: now,
         failure,
+        tierIds: before?.tierIds ?? [],
       });
     // A token given before the catalogue asked for memberships may not read them: the user links Patreon again.
     if (!(scope ?? '').split(/[\s,]+/).includes('identity.memberships')) return failed('scope');
@@ -241,7 +403,7 @@ export function patreonChecker(options: PatreonOptions): PatreonChecker {
       return failed('unreachable');
     }
     const url = patreonUrl(baseUrl, '/api/oauth2/v2/identity');
-    url.searchParams.set('include', 'memberships.campaign');
+    url.searchParams.set('include', 'memberships.campaign,memberships.currently_entitled_tiers');
     url.searchParams.set('fields[member]', 'patron_status,currently_entitled_amount_cents,next_charge_date');
     let response: Response;
     try {
@@ -255,6 +417,12 @@ export function patreonChecker(options: PatreonOptions): PatreonChecker {
     const answer = readMembership(await response.json().catch(() => undefined), campaign);
     if (answer === undefined) return failed('unreachable');
     return keep({ userId, ...answer, checkedAt: now, askedAt: now, failure: null });
+  }
+
+  /** A linked user's Patreon, from what it said: the services it gives them, as their tiers are mapped. */
+  async function statusOf(membership: PatreonMembership | null, now: Date): Promise<PatreonStatus> {
+    const services = campaignId === undefined ? [] : servicesOf(membership, await tiers(), now);
+    return { linked: true, subscribed: services.length > 0, services, membership };
   }
 
   /** The user's Patreon account, with the scopes it was given. */
@@ -286,25 +454,44 @@ export function patreonChecker(options: PatreonOptions): PatreonChecker {
         }
         membership = await pending;
       }
-      return {
-        linked: true,
-        subscribed: campaignId !== undefined && subscribes(membership, await minimum(), now),
-        membership,
-      };
+      return statusOf(membership, now);
     },
 
-    minimum,
+    tiers,
 
-    async setMinimum(given, by) {
-      if (given === null) {
-        await db.delete(catalogueSettings).where(eq(catalogueSettings.key, MINIMUM_SETTING));
-        return;
+    async fetchTiers(now = new Date()) {
+      if (creator === undefined || campaignId === undefined) return 'unavailable';
+      const url = patreonUrl(baseUrl, `/api/oauth2/v2/campaigns/${encodeURIComponent(campaignId)}`);
+      url.searchParams.set('include', 'tiers');
+      url.searchParams.set('fields[tier]', 'title,amount_cents,published');
+      const list = (token: string) =>
+        send(url, { headers: { authorization: `Bearer ${token}` } }).catch(() => undefined);
+      const tokens = await creatorTokens(creator);
+      let response = await list(tokens.access);
+      // An expired token is refreshed, once.
+      if (response?.status === 401) {
+        const refreshed = await refreshCreator(creator, tokens.refresh);
+        if (refreshed === undefined) return 'failed';
+        response = await list(refreshed);
       }
-      const value = { currency: given.currency, amount: given.amount };
-      await db
-        .insert(catalogueSettings)
-        .values({ key: MINIMUM_SETTING, value, updatedBy: by })
-        .onConflictDoUpdate({ target: catalogueSettings.key, set: { value, updatedBy: by, updatedAt: new Date() } });
+      if (response?.ok !== true) return 'failed';
+      const listed = readTiers(await response.json().catch(() => undefined));
+      if (listed === undefined) return 'failed';
+      await keepTiers(listed, now);
+      return tiers();
+    },
+
+    async mapTier(tierId, services) {
+      const [tier] = (await tiers()).filter(({ id }) => id === tierId);
+      if (tier === undefined) return undefined;
+      await db.transaction(async tx => {
+        await tx.delete(patreonTierServices).where(eq(patreonTierServices.tierId, tierId));
+        const chosen = [...new Set(services)];
+        if (chosen.length > 0) {
+          await tx.insert(patreonTierServices).values(chosen.map(serviceId => ({ tierId, serviceId })));
+        }
+      });
+      return [...tier.services];
     },
 
     forget: userId => forgetPatreonOf(db, { providerId: PATREON, userId }),
@@ -313,12 +500,7 @@ export function patreonChecker(options: PatreonOptions): PatreonChecker {
 
     async kept(userId, now = new Date()) {
       if ((await account(userId)) === undefined) return UNLINKED;
-      const membership = await kept(userId);
-      return {
-        linked: true,
-        subscribed: campaignId !== undefined && subscribes(membership, await minimum(), now),
-        membership,
-      };
+      return statusOf(await kept(userId), now);
     },
   };
 }

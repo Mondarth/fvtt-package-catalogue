@@ -304,7 +304,7 @@ In the accounts:
 
 - **Services** (`subscription_services`, `services.ts`): what a subscription gives access to, as a tree. Access to one gives access to every one under it, so time on `apps` gives `catalogue` and `aide`. The accounts begin with Mondarth › Apps ›
   {Catalogue, AIDE} (migration `0004`). A service's id is what the applications ask for; it never changes, and a service is retired, never deleted. Admins add them on `/admin/services`, from a node's menu in the tree
-  (`Tree` and `ContextMenu` from `@mondarth/ui`). Offers say which services they add time to (`offer_services`); Patreon's pledge gives those in the `patreon_services` setting. Until the applications ask after their own services (the accounts-contract), an entitlement is access to `catalogue` (`ENTITLING_SERVICE`).
+  (`Tree` and `ContextMenu` from `@mondarth/ui`). Offers say which services they add time to (`offer_services`); a Patreon pledge gives those its tiers are mapped to (`patreon_tier_services`). Until the applications ask after their own services (the accounts-contract), an entitlement is access to `catalogue` (`ENTITLING_SERVICE`).
 - **Credits** (`subscription_credits`): each time a user was given, with where it came from (`grant`, `introductory` or `payment`), the provider, method and provider's reference of a payment, the offer it was bought by, its period, and the admin who granted it with their note. It gives each of its services a span of its own (`credit_services`); its own start and end are the earliest and latest of them. A user has access to a service until the latest span of it, or of any service above it, ends (`access`, `services.ts`).
   `(provider, external_ref)` is unique, so a payment its provider reports twice is credited once.
 - **The credit rule** (`store.ts`): each service's span starts at the later of now and when access to that service would otherwise end, counting time on the services above it, so that nothing bought is wasted, and runs for its period in calendar months and days (`period.ts`: twelve months from 31 January end on 31 January; one month from it, on the last day of February). Each change is made in a transaction that holds the user's profile (`FOR UPDATE`), so that two cannot start from the same end. Setting an earlier end of a service cuts the user's own spans of it back to it, and a refund takes its days off the end of each of its credit's services; time on a service above is not touched.
@@ -333,11 +333,8 @@ In the accounts:
   Subscriptions page lists the rest since the credit was last refunded, with `suggestedRefund` (`refunds.ts`): the share
   of what was paid for the days not yet used, counted from the credit's own start. Refunds are made in Stripe's
   dashboard; audited `payment.refund`, `payment.dispute` and `refund.request`.
-- **Patreon** (`patreon.ts`): a user with Patreon linked is subscribed while they are an active patron of
-  `PATREON_CAMPAIGN_ID` pledging at least the least pledge (`catalogue_settings`, `patreon_minimum`, set on the admin
-  Subscriptions page). The checker asks Patreon's identity endpoint, with memberships, using the user's token, which
-  Better Auth refreshes (`getAccessToken`); it keeps the answer in `patreon_memberships` a day, and whether it subscribes
-  is worked out as it is read, against the least pledge now. While Patreon cannot be asked, the last answer counts for
+- **Patreon** (`patreon.ts`): a user with Patreon linked has access, while they are an active patron of `PATREON_CAMPAIGN_ID`, to the services the admins map their tiers to (`patreon_tiers`, `patreon_tier_services`, on the admin Subscriptions page); a pledge of no tier, of at least the lowest published tier's amount, counts as that tier (`servicesOf`). The tiers are listed with the creator's token (`fetchTiers`, `PATREON_CREATOR_ACCESS_TOKEN`), refreshed once on a 401 (`PATREON_CREATOR_REFRESH_TOKEN`), the newest pair kept in `catalogue_settings` (`patreon_creator_token`), as Patreon rotates the refresh token; the first listing gives the lowest published tier what the least pledge gave (`patreon_services`). The checker asks Patreon's identity endpoint, with memberships and their entitled tiers, using the user's token, which
+  Better Auth refreshes (`getAccessToken`); it keeps the answer in `patreon_memberships` a day, and what it gives is worked out as it is read, against the tiers' services now. While Patreon cannot be asked, the last answer counts for
   72 hours more (`GRACE_MS`), asked again each time; a token Patreon no longer takes (401), or that may not read
   memberships (403, or given before the scope was asked for), stops it at once. Requests at once share one asking.
   Better Auth's account hooks (`auth.ts`) forget the answer as Patreon is linked, signed in with or linked again, and
@@ -369,8 +366,7 @@ In the accounts:
   subscription gives (an admin always may; anyone else by credits or by Patreon, `subscribedBy`), read once a request
   and only when asked. A feature that needs it calls
   `requireEntitled` in its form actions, so that without a subscription its pages load but change nothing.
-- Admins grant, set the end of and revoke subscriptions, make and retire offers, and set the least Patreon pledge, from
-  the admin pages, each recorded in the audit log (`subscription.*`, `offer.*`, `patreon.minimum`).
+- Admins grant, set the end of and revoke subscriptions, make and retire offers, and list the Patreon tiers and map each to services, from the admin pages, each recorded in the audit log (`subscription.*`, `offer.*`, `patreon.tiers`, `patreon.tier`).
 
 ### Who may call the API
 
@@ -420,7 +416,8 @@ The accounts':
 | `COOKIE_DOMAIN` | no      | The domain the session cookie is set on, shared by every application's subdomain |
 | `APP_ORIGINS`  | no       | The other applications' origins, which visitors are sent back to once signed in |
 | `AUTH_<PROVIDER>_ID`, `AUTH_<PROVIDER>_SECRET` | no | A provider's app, for `GITHUB`, `GOOGLE`, `DISCORD` and `PATREON`; each is offered only with both |
-| `PATREON_CAMPAIGN_ID` | no | Mondarth's Patreon campaign, whose patrons at the least pledge are subscribed |
+| `PATREON_CAMPAIGN_ID` | no | Mondarth's Patreon campaign, whose patrons have access to what their tiers are mapped to |
+| `PATREON_CREATOR_ACCESS_TOKEN`, `PATREON_CREATOR_REFRESH_TOKEN` | no | The client's creator's tokens, to list the campaign's tiers; the newest are kept once refreshed |
 | `PATREON_URL` | no | Patreon's address, for the end-to-end tests' stand-in alone |
 | `ADMIN_USER_IDS` | no | The user ids of admins whatever their role, separated by commas, such as the first admin |
 | `AUTH_TEST_PROVIDER_URL` | no | A stand-in sign-in provider, for the end-to-end tests alone |

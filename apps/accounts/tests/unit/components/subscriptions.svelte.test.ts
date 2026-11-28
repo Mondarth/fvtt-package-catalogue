@@ -561,7 +561,7 @@ describe('the subscription page, to someone with no subscription', () => {
       form: null,
       params: {},
     } as never);
-  const PATREON = { linked: false, subscribed: false, minimum: null, membership: null };
+  const PATREON = { linked: false, subscribed: false, services: [], tiers: [], membership: null };
 
   it.each([
     [{ patreon: PATREON, canBuy: true }, en.subscription_how_both],

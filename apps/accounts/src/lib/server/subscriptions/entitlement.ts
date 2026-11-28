@@ -6,6 +6,8 @@
  */
 import { error } from '@sveltejs/kit';
 
+import { givenBy } from './services.js';
+
 import type { PatreonChecker } from './patreon.js';
 import type { SubscriptionStatus, SubscriptionStore } from './store.js';
 
@@ -14,7 +16,7 @@ export const ENTITLING_SERVICE = 'catalogue';
 
 /** Whether a user is subscribed: by their credits, until when, and by Patreon. */
 export interface Subscribed extends SubscriptionStatus {
-  /** Whether Patreon subscribes them now. */
+  /** Whether Patreon gives them access to the service now, by a tier mapped to it or to one above it. */
   readonly patreon: boolean;
 }
 
@@ -35,15 +37,17 @@ export interface Entitlement extends Subscribed {
  * @returns How to know it
  */
 export function subscribedBy(
-  store: Pick<SubscriptionStore, 'status'>,
+  store: Pick<SubscriptionStore, 'status' | 'services'>,
   patreon?: Pick<PatreonChecker, 'status'>,
 ): SubscribedOf {
   return async (userId, now) => {
-    const [status, viaPatreon] = await Promise.all([
+    const [status, viaPatreon, services] = await Promise.all([
       store.status(userId, ENTITLING_SERVICE, now),
       patreon === undefined ? undefined : patreon.status(userId, { now }),
+      store.services(),
     ]);
-    return { ...status, patreon: viaPatreon?.subscribed ?? false };
+    const giving = givenBy(services, ENTITLING_SERVICE);
+    return { ...status, patreon: (viaPatreon?.services ?? []).some(service => giving.includes(service)) };
   };
 }
 

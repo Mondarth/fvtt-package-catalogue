@@ -4,14 +4,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   DEV_CAMPAIGN,
+  DEV_CREATOR,
   DEV_PATREON_PATH,
   DEV_PATRONS,
+  DEV_TIERS,
   devPatreon,
   devPatreonProvider,
+  devTierOf,
   patronChooserPage,
   patronsPage,
 } from '../../../../src/lib/server/accounts/dev-patreon.js';
-import { readMembership } from '../../../../src/lib/server/subscriptions/patreon.js';
+import { readMembership, readTiers } from '../../../../src/lib/server/subscriptions/patreon.js';
 
 import type { Pledge } from '../../../../src/lib/server/accounts/dev-patreon.js';
 import type { Server } from 'node:http';
@@ -97,20 +100,26 @@ const post = (form: Record<string, string>, path = '/pledge') =>
   });
 
 describe('devPatreon', () => {
-  const none = { app: undefined, url: undefined, campaignId: undefined };
+  const none = { app: undefined, url: undefined, campaignId: undefined, creator: undefined };
 
   it('stands in for Patreon on the development server without a Patreon app', () => {
     expect(devPatreon(none, 'http://localhost:5173', true)).toEqual({
       app: { clientId: 'dev-patreon', clientSecret: 'dev-patreon' },
       url: `http://localhost:5173${DEV_PATREON_PATH}`,
       campaignId: DEV_CAMPAIGN,
+      creator: DEV_CREATOR,
     });
     expect(devPatreon({ ...none, campaignId: 'mine' }, 'http://localhost:5173', true).campaignId).toBe('mine');
   });
 
   it('is Patreon as set anywhere else, or with an app set', () => {
     expect(devPatreon(none, 'http://localhost:5173', false)).toEqual(none);
-    const set = { app: { clientId: 'id', clientSecret: 'secret' }, url: undefined, campaignId: 'c' };
+    const set = {
+      app: { clientId: 'id', clientSecret: 'secret' },
+      url: undefined,
+      campaignId: 'c',
+      creator: undefined,
+    };
     expect(devPatreon(set, 'http://localhost:5173', true)).toBe(set);
   });
 });
@@ -135,7 +144,33 @@ describe('the stand-in', () => {
     const { status, body } = await identity(await tokenOf('patron-ada'));
     expect(status).toBe(200);
     expect(body).toMatchObject({ data: { id: 'patron-ada', attributes: { email: 'patron-ada@dev.test' } } });
-    expect(readMembership(body, DEV_CAMPAIGN)).toMatchObject({ patronStatus: 'active_patron', amount: 500 });
+    expect(readMembership(body, DEV_CAMPAIGN)).toMatchObject({
+      patronStatus: 'active_patron',
+      amount: 500,
+      tierIds: ['dev-tier-patron'],
+    });
+  });
+
+  it("lists the campaign's tiers to its creator, whose token it refreshes", async () => {
+    const tiers = (token: string) =>
+      fetch(at(`/api/oauth2/v2/campaigns/${DEV_CAMPAIGN}`), { headers: { authorization: `Bearer ${token}` } });
+    expect((await tiers('someone')).status).toBe(401);
+    const listed = await tiers(DEV_CREATOR.accessToken);
+    expect(readTiers(await listed.json())).toEqual(DEV_TIERS);
+    const refreshed = await fetch(`${base}${DEV_PATREON_PATH}/api/oauth2/token`, {
+      method: 'POST',
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: DEV_CREATOR.refreshToken }),
+    });
+    expect(await refreshed.json()).toEqual({
+      access_token: DEV_CREATOR.accessToken,
+      refresh_token: DEV_CREATOR.refreshToken,
+    });
+  });
+
+  it('gives a pledge the dearest tier patrons can choose that it reaches, and none below the cheapest', () => {
+    expect(devTierOf(1500)).toBe('dev-tier-patron');
+    expect(devTierOf(300)).toBe('dev-tier-supporter');
+    expect(devTierOf(299)).toBeUndefined();
   });
 
   it('gives no membership to someone who is no member, nor without asking for memberships', async () => {
@@ -143,6 +178,7 @@ describe('the stand-in', () => {
       patronStatus: null,
       amount: null,
       nextChargeAt: null,
+      tierIds: [],
     });
     const plain = await fetch(at('/api/oauth2/v2/identity'), {
       headers: { authorization: `Bearer ${await tokenOf('patron-ada')}` },
@@ -153,7 +189,15 @@ describe('the stand-in', () => {
   it('changes a pledge, or fails for a patron, as its page asks, and the tokens outlive it', async () => {
     const token = await tokenOf('patron-grace');
     expect((await post({ patron: 'patron-grace', status: 'active_patron', cents: '800' })).status).toBe(303);
-    expect(readMembership((await identity(token)).body, DEV_CAMPAIGN)).toMatchObject({ amount: 800 });
+    expect(readMembership((await identity(token)).body, DEV_CAMPAIGN)).toMatchObject({
+      amount: 800,
+      tierIds: ['dev-tier-patron'],
+    });
+    // Below the cheapest tier, or not active, no tier.
+    await post({ patron: 'patron-grace', status: 'active_patron', cents: '100' });
+    expect(readMembership((await identity(token)).body, DEV_CAMPAIGN)?.tierIds).toEqual([]);
+    await post({ patron: 'patron-grace', status: 'declined_patron', cents: '800' });
+    expect(readMembership((await identity(token)).body, DEV_CAMPAIGN)?.tierIds).toEqual([]);
     await post({ patron: 'patron-grace', status: '', cents: 'lots' });
     expect(readMembership((await identity(token)).body, DEV_CAMPAIGN)?.patronStatus).toBeNull();
     await post({ patron: 'patron-grace' }, '/down');

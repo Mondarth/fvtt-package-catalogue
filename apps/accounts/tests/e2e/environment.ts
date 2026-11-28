@@ -37,8 +37,15 @@ export const E2E_STRIPE_WEBHOOK_SECRET = 'whsec_e2e_secret';
 /** The admin, made so by `ADMIN_USER_IDS`, whom signing in as `e2e-admin` through the stand-in finds. */
 export const E2E_ADMIN = 'e2e-admin';
 
-/** The least Patreon pledge that subscribes, as seeded. */
-export const E2E_PATREON_MINIMUM = { currency: 'GBP', amount: 300 } as const;
+/**
+ * The Patreon campaign's tiers, as the stand-in lists them: two published, seeded as giving Apps (`seed-accounts.ts`),
+ * and one patrons can no longer choose.
+ */
+export const E2E_TIERS = [
+  { id: 'e2e-tier-supporter', title: 'Supporter', amount: 300, published: true },
+  { id: 'e2e-tier-patron', title: 'Patron', amount: 500, published: true },
+  { id: 'e2e-tier-founder', title: 'Founder', amount: 1000, published: false },
+] as const;
 
 /** The accounts' database in the tests. */
 export const E2E_DATABASE_URL =
@@ -69,6 +76,9 @@ export function accountsEnv(port: number, databaseUrl: string, more: Record<stri
     AUTH_PATREON_SECRET: 'e2e-patreon-secret',
     PATREON_CAMPAIGN_ID: 'e2e-campaign',
     PATREON_URL: FAKE_PROVIDER_URL,
+    // Expired, so that listing the tiers refreshes it first.
+    PATREON_CREATOR_ACCESS_TOKEN: 'e2e-creator-old',
+    PATREON_CREATOR_REFRESH_TOKEN: 'e2e-creator-refresh',
     ADMIN_USER_IDS: E2E_ADMIN,
     // Stripe, stood in for by fake-stripe.ts, as a sandbox: its key a test one.
     STRIPE_SECRET_KEY: 'sk_test_e2e',

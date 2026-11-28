@@ -1,7 +1,7 @@
 <!--
   The services a form chooses, such as those an offer adds time to: a checkbox for each service not retired, under its
-  parent in the tree, each posting its id as `service`. One at least is to be chosen: the legend is marked so, as a
-  required field is.
+  parent in the tree, each posting its id as `service`. Where one at least is to be chosen, the legend is marked so, as
+  a required field is.
 -->
 <script lang="ts">
   import { Checkbox } from '@mondarth/ui';
@@ -25,9 +25,11 @@
     chosen: readonly string[];
     /** The id of what says what is wrong with the choice, if anything is. */
     problemId?: string | undefined;
+    /** Whether one at least is to be chosen. */
+    required: boolean;
   }
 
-  let { id, services, legend, chosen, problemId }: Props = $props();
+  let { id, services, legend, chosen, problemId, required }: Props = $props();
 
   /**
    * The services under one, by name, each with how deep it is, and those under it after it; retired ones and those
@@ -47,7 +49,8 @@
 </script>
 
 <fieldset class="services" aria-describedby={problemId}>
-  <legend>{legend}<span class="required" aria-hidden="true">*</span></legend>
+  <legend
+    >{legend}{#if required}<span class="required" aria-hidden="true">*</span>{/if}</legend>
   {#each rows as { service, depth } (service.id)}
     <div style:--depth={depth}>
       <Checkbox id="{id}-{service.id}" name="service" value={service.id} checked={chosen.includes(service.id)}
