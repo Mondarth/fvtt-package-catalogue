@@ -68,7 +68,7 @@ describe('createAccountsHandle', () => {
 
   it('passes the internal API and the health check through, not signed in to', async () => {
     const { auth, resolve, run } = setUp(null);
-    for (const path of ['/internal/v1/token-user', '/healthz']) {
+    for (const path of ['/internal/v2/token-user', '/healthz']) {
       const { event, response } = run(path);
       await response;
       expect(event.locals.user).toBeNull();

@@ -7,7 +7,6 @@ import { givenBy, reachedFrom } from '#lib/server/subscriptions/services.js';
 import { REFUND_REASONS, REFUND_REASON_MAX } from '#lib/refund-reasons.js';
 
 import type { IdentityStanding } from '#lib/server/accounts/identities.js';
-import type { Entitlement } from '#lib/server/subscriptions/entitlement.js';
 import type { Service } from '#lib/server/subscriptions/services.js';
 import type { Access, Credit, CreditSpans, GivenReason, Offer } from '#lib/server/subscriptions/store.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -86,13 +85,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * would end their access to any of its services, leaving no time on it and no Patreon pledge that subscribes them.
  *
  * @param credit - The purchase's credit, with its spans
- * @param entitlement - Whether Patreon subscribes the buyer
+ * @param byPatreon - Whether Patreon gives the buyer access to a service now
  * @param access - When their access to each service ends
  * @param admin - Whether they are an admin, who loses nothing
  * @param stripe - Whether Stripe refunds at once
  * @returns What it would do, or none for a purchase whose refund cannot be asked for
  */
-function previewOf(credit: CreditSpans, entitlement: Entitlement, access: Access, admin: boolean, stripe: boolean) {
+function previewOf(
+  credit: CreditSpans,
+  byPatreon: (service: string) => boolean,
+  access: Access,
+  admin: boolean,
+  stripe: boolean,
+) {
   const refund = refundOf(credit);
   const owed = suggestedRefund(credit);
   if ((refund !== 'refundable' && refund !== 'partly') || owed === undefined || credit.currencyPaid === null)
@@ -101,15 +106,17 @@ function previewOf(credit: CreditSpans, entitlement: Entitlement, access: Access
   // What would remain beyond the time of this purchase not yet used: none but what of it is used, if nothing else is.
   const from = Math.max(now, credit.startsAt.getTime());
   const unused = Math.max(0, credit.startsAt.getTime() + owed.of * DAY_MS - from);
-  // Each of its services keeps what remains of access to it, less those days: none left ends it.
-  const ends = credit.spans.some(({ service }) => (access[service]?.getTime() ?? now) - unused <= now);
+  // Each of its services keeps what remains of access to it, less those days: none left, nor Patreon's, ends it.
+  const ends = credit.spans.some(
+    ({ service }) => !byPatreon(service) && (access[service]?.getTime() ?? now) - unused <= now,
+  );
   return {
     ...owed,
     paid: credit.amountPaid,
     currency: credit.currencyPaid,
     countedFrom: new Date(from),
     atOnce: stripe && credit.provider === 'stripe' && withinCancellation(credit),
-    endsSubscription: !admin && !entitlement.patreon && ends,
+    endsSubscription: !admin && ends,
   };
 }
 
@@ -153,8 +160,7 @@ function introductoryFor(
 export const load: PageServerLoad = async ({ locals, url }) => {
   const { user, patreon, stripe } = locals;
   if (user === null) redirect(303, '/');
-  const [entitlement, history, onSale, processing, patreonNow, standing, access, services] = await Promise.all([
-    locals.entitlement(),
+  const [history, onSale, processing, patreonNow, standing, access, services] = await Promise.all([
     locals.subscriptions.history(user.id),
     locals.subscriptions.activeOffers(),
     locals.subscriptions.processingCheckouts(user.id),
@@ -165,11 +171,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     locals.subscriptions.services(),
   ]);
   const [patreonStatus, tiers] = patreonNow ?? [];
+  /** Whether Patreon gives the user access to a service now, by a tier mapped to it or to one above it. */
+  const byPatreon = (service: string) =>
+    givenBy(services, service).some(given => patreonStatus?.services.includes(given) === true);
   const offers = onSale.filter(offer => !offer.introductory);
   const introductory = introductoryFor(onSale, access, standing, services);
   const linkError = url.searchParams.get('error');
   return {
-    entitlement,
     // When access to each service ends, or ended, and each service's name and place in the tree.
     access,
     services: services.map(({ id, name, parentId }) => ({ id, name, parentId })),
@@ -190,7 +198,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
           : { amount: credit.amountPaid, currency: credit.currencyPaid },
       refund: refundOf(credit),
       // What cancelling it would refund, and what it would end, for the buyer to confirm first.
-      preview: previewOf(credit, entitlement, access, locals.isAdmin, stripe !== undefined),
+      preview: previewOf(credit, byPatreon, access, locals.isAdmin, stripe !== undefined),
     })),
     offers: offers.map(({ id, name, services: given, months, days, prices, providerRefs }) => {
       // Its price before tax, where it is sold through Stripe.

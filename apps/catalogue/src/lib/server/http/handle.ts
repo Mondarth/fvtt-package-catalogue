@@ -25,6 +25,9 @@ import type { Logger } from '../log.js';
 import type { SafeFetched } from '../safe-fetch.js';
 import type { CatalogueStore } from '../store/types.js';
 
+/** The service the catalogue's API is: a user may use it while the accounts give them access to it. */
+export const CATALOGUE_SERVICE = 'catalogue';
+
 /** The user a token is for, as the API sees them: as the accounts tell it. */
 export type ApiUser = AccountUser;
 
@@ -153,7 +156,7 @@ export function createHandle({
       if (user === undefined || accounts === undefined)
         return apiError('unauthorised', 'A valid bearer token is needed', id);
       if (user.impersonated) return apiError('forbidden', 'Not with a session an admin is viewing the site in', id);
-      const entitlement = await accounts.entitlement(user);
+      const entitlement = await accounts.entitlement(user, CATALOGUE_SERVICE);
       if (!entitlement.entitled && pathname !== ME_PATH) {
         return apiError('subscription-required', 'A subscription is needed', id, { paidUntil: entitlement.paidUntil });
       }

@@ -1,11 +1,8 @@
-import { isHttpError } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   cachedEntitlements,
   ENTITLEMENT_CACHE_MS,
-  entitlementOf,
-  requireEntitled,
   subscribedBy,
 } from '../../../../src/lib/server/subscriptions/entitlement.js';
 
@@ -14,65 +11,16 @@ import type { PatreonChecker, PatreonStatus } from '../../../../src/lib/server/s
 import type { SubscriptionStore } from '../../../../src/lib/server/subscriptions/store.js';
 
 const until = new Date('2027-01-01T00:00:00Z');
-/** Whether a user is subscribed, by credits or by Patreon, as a test says. */
+/** Whether a user has access to a service, by credits or by Patreon, as a test says. */
 const storeWith = (active: boolean, patreon = false) => {
-  const status = vi.fn<SubscribedOf>(() => Promise.resolve({ paidUntil: active ? until : null, active, patreon }));
+  const status = vi.fn<SubscribedOf>((_user, service) =>
+    Promise.resolve({ service, paidUntil: active ? until : null, active, patreon }),
+  );
   return { status, store: status };
 };
 
-describe('entitlementOf', () => {
-  it('is a subscriber’s, and read once however often it is asked for', async () => {
-    const { status, store } = storeWith(true);
-    const entitlement = entitlementOf(store, 'u1', false);
-    expect(await entitlement()).toEqual({ paidUntil: until, active: true, patreon: false, entitled: true });
-    await entitlement();
-    expect(status).toHaveBeenCalledOnce();
-    expect(status).toHaveBeenCalledWith('u1', expect.any(Date));
-  });
-
-  it('is an admin’s, subscribed or not', async () => {
-    expect(await entitlementOf(storeWith(false).store, 'u1', true)()).toMatchObject({ active: false, entitled: true });
-  });
-
-  it('is none without a subscription, or without anyone signed in', async () => {
-    expect(await entitlementOf(storeWith(false).store, 'u1', false)()).toMatchObject({ entitled: false });
-    const { status, store } = storeWith(true);
-    expect(await entitlementOf(store, undefined, false)()).toEqual({
-      paidUntil: null,
-      active: false,
-      patreon: false,
-      entitled: false,
-    });
-    expect(status).not.toHaveBeenCalled();
-  });
-
-  it('is a patron’s, whom Patreon subscribes, without credits', async () => {
-    expect(await entitlementOf(storeWith(false, true).store, 'u1', false)()).toMatchObject({
-      active: false,
-      patreon: true,
-      entitled: true,
-    });
-  });
-
-  it('is not read unless asked for', () => {
-    const { status, store } = storeWith(true);
-    entitlementOf(store, 'u1', false);
-    expect(status).not.toHaveBeenCalled();
-  });
-});
-
-describe('requireEntitled', () => {
-  it('lets a change through for someone entitled, and refuses it for anyone else', async () => {
-    await expect(requireEntitled(entitlementOf(storeWith(true).store, 'u1', false))).resolves.toBeUndefined();
-    const refused = await requireEntitled(entitlementOf(storeWith(false).store, 'u1', false)).catch(
-      (error: unknown) => error,
-    );
-    expect(isHttpError(refused, 403)).toBe(true);
-  });
-});
-
 describe('cachedEntitlements', () => {
-  it('keeps each user’s for a minute, then reads it again', async () => {
+  it("keeps each user's of each service for a minute, then reads it again", async () => {
     const { status, store } = storeWith(true);
     let time = 1_000;
     const entitlement = cachedEntitlements(
@@ -80,34 +28,47 @@ describe('cachedEntitlements', () => {
       () => false,
       () => time,
     );
-    expect(await entitlement({ id: 'u1' })).toEqual({ paidUntil: until, active: true, patreon: false, entitled: true });
-    await entitlement({ id: 'u1' });
+    expect(await entitlement({ id: 'u1' }, 'catalogue')).toEqual({
+      service: 'catalogue',
+      paidUntil: until,
+      active: true,
+      patreon: false,
+      entitled: true,
+    });
+    await entitlement({ id: 'u1' }, 'catalogue');
     expect(status).toHaveBeenCalledOnce();
+    expect(status).toHaveBeenCalledWith('u1', 'catalogue', new Date(1_000));
     time += ENTITLEMENT_CACHE_MS;
-    await entitlement({ id: 'u1' });
+    await entitlement({ id: 'u1' }, 'catalogue');
     expect(status).toHaveBeenCalledTimes(2);
-    await entitlement({ id: 'u2' });
-    expect(status).toHaveBeenCalledTimes(3);
+    await entitlement({ id: 'u2' }, 'catalogue');
+    await entitlement({ id: 'u1' }, 'aide');
+    expect(status).toHaveBeenCalledTimes(4);
   });
 
-  it('entitles an admin, subscribed or not, and reads the time now by default', async () => {
+  it('entitles an admin, subscribed or not, a patron, and reads the time now by default', async () => {
     const entitlement = cachedEntitlements(storeWith(false).store, user => user.role === 'admin');
-    expect(await entitlement({ id: 'u1', role: 'admin' })).toMatchObject({ active: false, entitled: true });
-    expect(await entitlement({ id: 'u2', role: 'user' })).toMatchObject({ entitled: false });
+    expect(await entitlement({ id: 'u1', role: 'admin' }, 'catalogue')).toMatchObject({
+      active: false,
+      entitled: true,
+    });
+    expect(await entitlement({ id: 'u2', role: 'user' }, 'catalogue')).toMatchObject({ entitled: false });
+    const patron = cachedEntitlements(storeWith(false, true).store, () => false);
+    expect(await patron({ id: 'u3' }, 'catalogue')).toMatchObject({ active: false, patreon: true, entitled: true });
   });
 
-  it('keeps at most ten thousand users, forgetting the oldest first', async () => {
+  it('keeps at most ten thousand, forgetting the oldest first', async () => {
     const { status, store } = storeWith(true);
     const entitlement = cachedEntitlements(
       store,
       () => false,
       () => 0,
     );
-    for (let user = 0; user <= 10_000; user++) await entitlement({ id: `u${String(user)}` });
+    for (let user = 0; user <= 10_000; user++) await entitlement({ id: `u${String(user)}` }, 'catalogue');
     status.mockClear();
-    await entitlement({ id: 'u10000' });
+    await entitlement({ id: 'u10000' }, 'catalogue');
     expect(status).not.toHaveBeenCalled();
-    await entitlement({ id: 'u0' });
+    await entitlement({ id: 'u0' }, 'catalogue');
     expect(status).toHaveBeenCalledOnce();
   });
 });
@@ -127,7 +88,13 @@ describe('subscribedBy', () => {
   } as unknown as Pick<SubscriptionStore, 'status' | 'services'>;
 
   it('is by credits alone where the catalogue does not offer Patreon', async () => {
-    expect(await subscribedBy(credits)('u1', now)).toEqual({ paidUntil: until, active: true, patreon: false });
+    expect(await subscribedBy(credits)('u1', 'catalogue', now)).toEqual({
+      service: 'catalogue',
+      paidUntil: until,
+      active: true,
+      patreon: false,
+    });
+    expect(credits.status).toHaveBeenCalledWith('u1', 'catalogue', now);
   });
 
   it('asks Patreon too, as of the same time, which gives the catalogue by a tier mapped to it or above it', async () => {
@@ -147,7 +114,12 @@ describe('subscribedBy', () => {
       [[], false],
     ] as const) {
       const status = pledging([...services]);
-      expect(await subscribedBy(credits, { status })('u1', now)).toEqual({ paidUntil: until, active: true, patreon });
+      expect(await subscribedBy(credits, { status })('u1', 'catalogue', now)).toEqual({
+        service: 'catalogue',
+        paidUntil: until,
+        active: true,
+        patreon,
+      });
       expect(status).toHaveBeenCalledWith('u1', { now });
     }
   });

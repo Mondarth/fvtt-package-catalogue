@@ -23,7 +23,7 @@ const USER = {
 
 describe('the internal API', () => {
   it('is versioned in its paths', () => {
-    expect(INTERNAL_API_ROOT).toBe('/internal/v1');
+    expect(INTERNAL_API_ROOT).toBe('/internal/v2');
     expect(Object.values(INTERNAL_PATHS).every(path => path.startsWith(`${INTERNAL_API_ROOT}/`))).toBe(true);
   });
 
@@ -48,6 +48,7 @@ describe('the internal API', () => {
 
   it('sends an entitlement as JSON, its time read back as a date', () => {
     const entitlement = {
+      service: 'catalogue',
       paidUntil: new Date('2027-01-01T00:00:00.000Z'),
       active: true,
       patreon: false,
@@ -56,7 +57,14 @@ describe('the internal API', () => {
     expect(entitlementSchema.parse(JSON.parse(JSON.stringify(entitlement)))).toEqual(entitlement);
     expect(entitlementSchema.parse({ ...entitlement, paidUntil: null })).toMatchObject({ paidUntil: null });
     expect(entitlementSchema.safeParse({ ...entitlement, paidUntil: 'soon' }).success).toBe(false);
-    expect(entitlementRequest.parse({ user: USER })).toEqual({ user: USER });
+    expect(entitlementRequest.parse({ user: USER, service: 'catalogue' })).toEqual({
+      user: USER,
+      service: 'catalogue',
+    });
+    // Of a service named by its id alone.
+    expect(entitlementRequest.safeParse({ user: USER }).success).toBe(false);
+    expect(entitlementRequest.safeParse({ user: USER, service: 'The Catalogue' }).success).toBe(false);
+    expect(entitlementSchema.safeParse({ ...entitlement, service: '' }).success).toBe(false);
   });
 
   it("tells of a user's use of a service", () => {

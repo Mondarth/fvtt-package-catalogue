@@ -47,8 +47,9 @@
   };
 
   const { date } = useDates();
-  const { active, patreon: byPatreon } = $derived(data.entitlement);
   const now = new Date();
+  /** Whether a pledge on Patreon gives them anything now. */
+  const byPatreon = $derived(data.patreon?.subscribed === true);
 
   /** Each service, by name under its parent, with how deep it is. */
   const tree = $derived.by(() => {
@@ -66,6 +67,8 @@
       return end === undefined ? [] : [{ service, end }];
     }),
   );
+  /** Whether their time gives them access to any service now. */
+  const active = $derived(accessRows.some(({ end }) => end > now));
   const serviceName = (id: string) => data.services.find(service => service.id === id)?.name ?? id;
   const namesOf = (ids: readonly string[]) => ids.map(serviceName).join(', ');
 

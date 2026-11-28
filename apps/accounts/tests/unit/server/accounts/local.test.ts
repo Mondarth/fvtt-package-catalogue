@@ -4,7 +4,7 @@ import { localAccounts } from '../../../../src/lib/server/accounts/local.js';
 
 import type { FoundSession } from '../../../../src/lib/server/accounts/local.js';
 
-const ENTITLED = { paidUntil: null, active: false, patreon: false, entitled: true };
+const ENTITLED = { service: 'catalogue', paidUntil: null, active: false, patreon: false, entitled: true };
 const USE = { kind: 'api', path: '/api/v2/lookup', client: 'api', ipAddress: '203.0.113.7', userAgent: null } as const;
 
 function setUp(found: Record<string, FoundSession> = {}) {
@@ -59,8 +59,8 @@ describe('the accounts, served in the catalogue', () => {
   it('tell what a subscription entitles its user to', async () => {
     const { accounts, entitlement } = setUp();
     const user = { id: 'u1', handle: 'h', nickname: null, role: 'user', impersonated: false } as const;
-    expect(await accounts.entitlement(user)).toBe(ENTITLED);
-    expect(entitlement).toHaveBeenCalledWith(user);
+    expect(await accounts.entitlement(user, 'catalogue')).toBe(ENTITLED);
+    expect(entitlement).toHaveBeenCalledWith(user, 'catalogue');
   });
 
   it("keep a user's last session from their use, record it while they dispute a payment, and ignore an admin's viewing", async () => {

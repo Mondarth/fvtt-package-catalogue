@@ -103,9 +103,9 @@ export function httpAccounts({ url, key, fetch: fetching = fetch, clock = Date.n
   return {
     userOf: token => users(`token:${token}`, () => userAt(INTERNAL_PATHS.tokenUser, { token })),
     userOfSession: cookie => users(`cookie:${cookie}`, () => userAt(INTERNAL_PATHS.sessionUser, { cookie })),
-    entitlement: user =>
-      entitlements(`${user.id}:${user.role}`, () =>
-        ask(INTERNAL_PATHS.entitlement, { user: accountUserSchema.encode(user) }, entitlementSchema),
+    entitlement: (user, service) =>
+      entitlements(`${user.id}:${user.role}:${service}`, () =>
+        ask(INTERNAL_PATHS.entitlement, { user: accountUserSchema.encode(user), service }, entitlementSchema),
       ),
     async used(user, use) {
       await post(INTERNAL_PATHS.use, { user: accountUserSchema.encode(user), use: serviceUseSchema.encode(use) });

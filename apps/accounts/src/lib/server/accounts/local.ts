@@ -29,7 +29,7 @@ export interface LocalAccountsOptions {
   /** Whether a user is an admin: by their role, or as `ADMIN_USER_IDS` names them. */
   readonly isAdmin: (user: FoundSession['user']) => boolean;
   /** What a user's subscription entitles them to, an admin always. */
-  readonly entitlement: (user: AccountUser) => Promise<Entitlement>;
+  readonly entitlement: (user: AccountUser, service: string) => Promise<Entitlement>;
   /** Users' last sessions, and their access while a payment of theirs is disputed. */
   readonly access: Pick<AccessRecorder, 'seen' | 'record'>;
   /** Ends the session the cookies are for, giving the `Set-Cookie` headers that clear them: Better Auth's sign-out. */

@@ -12,7 +12,7 @@ libraries they share or publish under `packages/`. Each releases from the commit
 `packages/accounts-contract` (`@mondarth/accounts-contract`, private)
 : The contract between the accounts and the applications that use them: who a user's token is for, what their
   subscription entitles them to, their use of a service, and signing out, as an `Accounts` interface with zod schemas for the
-  accounts' internal API (`/internal/v1`). The catalogue's API depends on it alone, never on the accounts' tables: today
+  accounts' internal API (`/internal/v2`). The catalogue's API depends on it alone, never on the accounts' tables: today
   `accounts/local.ts` serves it in the catalogue's own process; once the accounts are an application of their own, a
   client of that internal API takes its place. `/server` serves the internal API from an `Accounts`, as a handler of
   web `Request`s, every endpoint a POST of JSON with the caller's key in `X-Internal-Key`; `/client` is
@@ -234,7 +234,7 @@ The catalogue signs no one in. It asks the accounts' internal API (`@mondarth/ac
 on the deployment's own network with its key, who a user's bearer token is for (the API) and who the website's cookies
 are for (`lib/server/signed-in.ts`, the bar along the top), with what they are entitled to. It signs out through
 it too (`routes/sign-out`, the profile menu's Sign out): the accounts end the session the cookies name
-(`/internal/v1/sign-out`, `Accounts.signOut`) and give the `Set-Cookie` headers that clear the shared cookie, which
+(`/internal/v2/sign-out`, `Accounts.signOut`) and give the `Set-Cookie` headers that clear the shared cookie, which
 the catalogue sends on its own response, as a form posted from the catalogue to the accounts' own sign-out would be a
 cross-site post, which SvelteKit refuses. What moved is sent on
 (`lib/server/http/moved.ts`): pages, and Better Auth's endpoints, are redirected to the accounts, keeping their method
@@ -362,10 +362,7 @@ In the accounts:
   and changed at once as `applyStripeEvent` opens (`startRecording`, seeded with the last session) or closes
   (`stopRecording`, which deletes them once none is open) one. `/admin/subscriptions/evidence/<credit>` downloads it
   all as text, audited as `dispute.evidence`.
-- **Entitlement** (`entitlement.ts`): `locals.entitlement()` says whether whoever is signed in may use what a
-  subscription gives (an admin always may; anyone else by credits or by Patreon, `subscribedBy`), read once a request
-  and only when asked. A feature that needs it calls
-  `requireEntitled` in its form actions, so that without a subscription its pages load but change nothing.
+- **Entitlement** (`entitlement.ts`): what a user may use of a service, as an application asks the internal API (`Accounts.entitlement(user, service)`, the catalogue asking for `catalogue`): an admin always may; anyone else while they have access to it, by their time on it or a service above it, or by a Patreon tier mapped to it or above it (`subscribedBy`). Each user's of each service is kept a minute (`cachedEntitlements`).
 - Admins grant, set the end of and revoke subscriptions, make and retire offers, and list the Patreon tiers and map each to services, from the admin pages, each recorded in the audit log (`subscription.*`, `offer.*`, `patreon.tiers`, `patreon.tier`).
 
 ### Who may call the API
@@ -377,8 +374,7 @@ Auth's `bearer` plugin), never the session cookie: the runtime hands Better Auth
 
 - A key's kind comes from `API_KEYS`: `module:<key>` reaches lookups alone, what the EMMA module calls
   (`MODULE_PATHS`; widened only as the module comes to call more); a key alone, every endpoint but `/me`.
-- A user's token reaches `/me`, and everything else while they are entitled (`subscriptions/entitlement.ts`,
-  `cachedEntitlements`, kept a minute per user); otherwise `subscription-required`, with `paidUntil`. A session an
+- A user's token reaches `/me`, and everything else while they are entitled to the catalogue (`CATALOGUE_SERVICE`, asked of the accounts, which keep it a minute per user and service); otherwise `subscription-required`, with `paidUntil`. A session an
   admin is viewing the site in is `forbidden`.
 - Each key and user has `API_RATE_PER_MINUTE` requests a minute (`rateLimiter`).
 - The endpoint is given `locals.caller`: the key's kind, or the user and their entitlement. `/me` answers from it.

@@ -95,7 +95,6 @@ describe('the subscription page, with Patreon', () => {
           isAdmin: false,
           patreon: patreon ?? undefined,
           subscriptions,
-          entitlement: () => Promise.resolve({ paidUntil: null, active: false, patreon: true, entitled: true }),
         },
       }),
     ) as Promise<Record<string, unknown>>;

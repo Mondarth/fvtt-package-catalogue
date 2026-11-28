@@ -94,7 +94,6 @@ describe('the subscription page', () => {
         locals: {
           user: USER as never,
           isAdmin: false,
-          entitlement: () => Promise.resolve({ paidUntil: AFTER, active: true, patreon: false, entitled: true }),
           subscriptions: {
             history: () =>
               Promise.resolve(
@@ -111,7 +110,6 @@ describe('the subscription page', () => {
       }),
     );
     expect(result).toEqual({
-      entitlement: { paidUntil: AFTER, active: true, patreon: false, entitled: true },
       access: { catalogue: AFTER },
       services: SERVICES.map(({ id, name, parentId }) => ({ id, name, parentId })),
       admin: false,
