@@ -53,8 +53,9 @@
 </script>
 
 <div class="field" class:invalid={problem !== undefined} class:wide>
-  <label for={id}
-    >{label}{#if required}<span class="required" aria-hidden="true">*</span>{/if}</label>
+  <label for={id}>
+    {label}{#if required}<span class="required" aria-hidden="true">*</span>{/if}
+  </label>
   {@render children(field)}
   {#if hint !== undefined}<p class="hint" id={hintId}>{hint}</p>{/if}
   {#if problem !== undefined}<p class="problem" id={problemId} role="alert">{problem}</p>{/if}

@@ -118,7 +118,7 @@ describe('the services page', () => {
     const dialog = screen.getByRole('dialog', { name: fill(en.admin_service_add_under, { name: 'Apps' }) });
     const control = within(dialog).getByRole('textbox', { name: label });
     expect(control).toHaveAttribute('aria-invalid', 'true');
-    expect(control).toHaveAccessibleDescription(expect.stringContaining(says));
+    expect(control).toHaveAccessibleDescription(expect.stringContaining(says) as string);
     expect(within(dialog).getByRole('textbox', { name: en.admin_service_name })).toHaveValue('Catalogue');
     expect(within(dialog).getByRole('textbox', { name: en.admin_service_description })).toHaveValue('More.');
   });

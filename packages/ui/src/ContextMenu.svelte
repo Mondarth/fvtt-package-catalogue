@@ -103,7 +103,9 @@
         disabled={item.disabled}
         onclick={() => {
           choose(item);
-        }}>{item.label}</button>
+        }}>
+        {item.label}
+      </button>
     </li>
   {/each}
 </ul>

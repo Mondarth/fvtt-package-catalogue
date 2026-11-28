@@ -51,10 +51,10 @@ export const PackageOverride = z
     gone: z.literal(true).optional(),
   })
   .refine(entry => entry.manifest !== undefined || entry.ignoreVersions !== undefined || entry.gone === true, {
-    message: 'needs a manifest, ignoreVersions or gone',
+    error: 'needs a manifest, ignoreVersions or gone',
   })
   .refine(entry => entry.gone !== true || (entry.manifest === undefined && entry.ignoreVersions === undefined), {
-    message: 'a package gone has no releases to load or ignore',
+    error: 'a package gone has no releases to load or ignore',
   });
 export type PackageOverride = z.infer<typeof PackageOverride>;
 

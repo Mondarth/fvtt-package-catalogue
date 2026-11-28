@@ -45,7 +45,9 @@
       stroke-linecap="round"
       stroke-linejoin="round"
       aria-hidden="true"
-      data-icon={type ?? 'note'}><path d={ICONS[type ?? 'note']} /></svg>
+      data-icon={type ?? 'note'}>
+      <path d={ICONS[type ?? 'note']} />
+    </svg>
   {/if}
   <div class="notice-body">{@render children()}</div>
 </div>

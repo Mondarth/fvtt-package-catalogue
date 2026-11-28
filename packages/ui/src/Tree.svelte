@@ -169,7 +169,9 @@
             onclick={event => {
               event.stopPropagation();
               toggle(node.id, !open.has(node.id));
-            }}>{open.has(node.id) ? '▾' : '▸'}</span>
+            }}>
+            {open.has(node.id) ? '▾' : '▸'}
+          </span>
         {:else}
           <span class="caret" aria-hidden="true"></span>
         {/if}
@@ -189,7 +191,9 @@
               const options = menuOf(node);
               const item = event.currentTarget.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
               openContextMenu(options, options.anchor ?? event.currentTarget, item);
-            }}>⋯</button>
+            }}>
+            ⋯
+          </button>
         {/if}
       </div>
       {#if children && open.has(node.id)}

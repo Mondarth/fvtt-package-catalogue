@@ -95,20 +95,21 @@
               {m.admin_offer_on_sale()}
               {#if offer.introductory}<Badge tone="accent">{m.admin_offer_introductory_badge()}</Badge>{/if}
               {#if offer.providers.includes('stripe')}<Badge tone="info">{m.admin_offer_stripe()}</Badge>{/if}
-              {#if offer.availableFrom !== null}<span class="hint"
-                  >{m.admin_offer_from({ date: date(offer.availableFrom) })}</span
-                >{/if}
-              {#if offer.availableUntil !== null}<span class="hint"
-                  >{m.admin_offer_until({ date: date(offer.availableUntil) })}</span
-                >{/if}
+              {#if offer.availableFrom !== null}<span class="hint">
+                  {m.admin_offer_from({ date: date(offer.availableFrom) })}
+                </span>{/if}
+              {#if offer.availableUntil !== null}<span class="hint">
+                  {m.admin_offer_until({ date: date(offer.availableUntil) })}
+                </span>{/if}
             {/if}
           </td>
           <td>
             {#if offer.retiredAt === null}
               <form method="POST" action="?/retire">
                 <input type="hidden" name="offer" value={offer.id} />
-                <Button type="submit" aria-label={`${m.admin_offer_retire()}: ${offer.name}`}
-                  >{m.admin_offer_retire()}</Button>
+                <Button type="submit" aria-label={`${m.admin_offer_retire()}: ${offer.name}`}>
+                  {m.admin_offer_retire()}
+                </Button>
               </form>
             {/if}
           </td>
@@ -169,9 +170,9 @@
               {/if}
             </td>
             <td>
-              {#if asked.dashboard !== null}<a href={asked.dashboard} rel="external noopener"
-                  >{m.admin_refunds_make()}</a
-                >{/if}
+              {#if asked.dashboard !== null}<a href={asked.dashboard} rel="external noopener">
+                  {m.admin_refunds_make()}
+                </a>{/if}
             </td>
           </tr>
         {/each}
@@ -215,13 +216,14 @@
               <a
                 href={resolve('/admin/subscriptions/evidence/[credit]', { credit: disputed.creditId })}
                 download
-                aria-label={m.admin_disputes_evidence_named({ handle: disputed.handle })}
-                >{m.admin_disputes_evidence()}</a>
+                aria-label={m.admin_disputes_evidence_named({ handle: disputed.handle })}>
+                {m.admin_disputes_evidence()}
+              </a>
             </td>
             <td>
-              {#if disputed.dashboard}<a href={disputed.dashboard} rel="external noopener"
-                  >{m.admin_disputes_answer()}</a
-                >{/if}
+              {#if disputed.dashboard}<a href={disputed.dashboard} rel="external noopener">
+                  {m.admin_disputes_answer()}
+                </a>{/if}
             </td>
           </tr>
         {/each}
@@ -271,8 +273,9 @@
                     problemId={patreonProblem === 'services' && form !== null && 'tier' in form && form.tier === tier.id
                       ? 'patreon-problem'
                       : undefined} />
-                  <Button type="submit" aria-label={m.admin_patreon_tier_save_named({ tier: tier.title })}
-                    >{m.admin_patreon_tier_save()}</Button>
+                  <Button type="submit" aria-label={m.admin_patreon_tier_save_named({ tier: tier.title })}>
+                    {m.admin_patreon_tier_save()}
+                  </Button>
                 </form>
               </td>
             </tr>
@@ -348,8 +351,13 @@
           aria-describedby={problem === 'period' ? 'offer-problem' : undefined} />
       </label>
     </div>
-    <Checkbox id="introductory" name="introductory" checked={givenIntroductory} hint={m.admin_offer_introductory_hint()}
-      >{m.admin_offer_introductory()}</Checkbox>
+    <Checkbox
+      id="introductory"
+      name="introductory"
+      checked={givenIntroductory}
+      hint={m.admin_offer_introductory_hint()}>
+      {m.admin_offer_introductory()}
+    </Checkbox>
     <label for="prices">{m.admin_offer_prices()}</label>
     <textarea
       id="prices"

@@ -204,8 +204,9 @@
       {/if}
     {/if}
     {#if patreonProblem !== null}
-      <Callout id="patreon-problem"
-        >{PATREON_PROBLEMS[patreonProblem]?.() ?? m.subscription_patreon_error_refused()}</Callout>
+      <Callout id="patreon-problem">
+        {PATREON_PROBLEMS[patreonProblem]?.() ?? m.subscription_patreon_error_refused()}
+      </Callout>
     {:else if patreonDone !== undefined}
       <p role="status">{patreonDone}</p>
       <BackLink to={data.returnTo} />
@@ -251,8 +252,9 @@
     <Notice>{m.subscription_buy_refused()}</Notice>
   {:else}
     {#if claimProblem !== undefined}
-      <Callout id="claim-problem"
-        >{CLAIM_PROBLEMS[claimProblem]?.() ?? m.subscription_introductory_unavailable()}</Callout>
+      <Callout id="claim-problem">
+        {CLAIM_PROBLEMS[claimProblem]?.() ?? m.subscription_introductory_unavailable()}
+      </Callout>
     {:else if data.claimed}
       <p role="status">{m.subscription_introductory_claimed()}</p>
       <BackLink to={data.returnTo} />
@@ -272,8 +274,9 @@
           <Button
             type="submit"
             variant="primary"
-            aria-label={m.subscription_introductory_claim_named({ name: introductory.name })}
-            >{m.subscription_introductory_claim({ period: periodLabel(introductory) })}</Button>
+            aria-label={m.subscription_introductory_claim_named({ name: introductory.name })}>
+            {m.subscription_introductory_claim({ period: periodLabel(introductory) })}
+          </Button>
         </form>
       </div>
     {/each}
@@ -297,8 +300,9 @@
             bind:checked={consented}
             aria-invalid={buyProblem === 'consent'}
             aria-describedby={buyProblem === undefined ? undefined : 'buy-problem'}>
-            {consentBefore}<a href={resolve('/terms')} target="_blank" rel="noopener">{m.subscription_buy_terms()}</a
-            >{consentAfter}
+            {consentBefore}<a href={resolve('/terms')} target="_blank" rel="noopener">
+              {m.subscription_buy_terms()}
+            </a>{consentAfter}
           </Checkbox>
         </div>
         <span id="buy-needs-consent" class="mdr-visually-hidden">{m.subscription_buy_needs_consent()}</span>
@@ -325,7 +329,9 @@
                       type="submit"
                       disabled={!consented}
                       aria-label={m.subscription_buy_named({ name: offer.name })}
-                      aria-describedby={consented ? undefined : 'buy-needs-consent'}>{m.subscription_buy()}</Button>
+                      aria-describedby={consented ? undefined : 'buy-needs-consent'}>
+                      {m.subscription_buy()}
+                    </Button>
                   </span>
                 </form>
               {/if}
@@ -355,8 +361,9 @@
 <section aria-labelledby="history">
   <h2 id="history">{m.subscription_history_heading()}</h2>
   {#if refundProblem !== undefined}
-    <Callout id="refund-problem"
-      >{REFUND_PROBLEMS[refundProblem]?.() ?? m.subscription_refund_problem_credit()}</Callout>
+    <Callout id="refund-problem">
+      {REFUND_PROBLEMS[refundProblem]?.() ?? m.subscription_refund_problem_credit()}
+    </Callout>
   {:else if data.refundDone}
     <p role="status">
       {data.refundDone === 'refunded' ? m.subscription_refund_done_at_once() : m.subscription_refund_done()}
