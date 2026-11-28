@@ -1,3 +1,16 @@
+## [@mondarth/ui-v0.5.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.4.0...@mondarth/ui-v0.5.0) (2026-11-28)
+
+### Features
+
+* **ui:** add a tree, with a menu of what each node can do ([1324219](https://github.com/Mondarth/fvtt-package-catalogue/commit/1324219478a29849e435efbc7128047b8599e72e))
+* **ui:** give any element a context menu, not the tree alone ([5e07673](https://github.com/Mondarth/fvtt-package-catalogue/commit/5e0767337cf28f2dcf8b3113308136ef5f2ac098))
+* **ui:** mark a field required, and let its control fill it ([296d59d](https://github.com/Mondarth/fvtt-package-catalogue/commit/296d59d7739872b3746ef5741cdaae8aa16393c1))
+
+### Build System
+
+* **deps-dev:** Bump the svelte group across 1 directory with 6 updates ([eea26ee](https://github.com/Mondarth/fvtt-package-catalogue/commit/eea26eed460fe4c9d2c83ed6310923c88ff96836))
+* **deps-dev:** Bump the vite group across 1 directory with 4 updates ([f46c87b](https://github.com/Mondarth/fvtt-package-catalogue/commit/f46c87b3b9f7db7aeb242fc854dead887f234215))
+
 ## [@mondarth/ui-v0.4.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.3.0...@mondarth/ui-v0.4.0) (2026-11-27)
 
 ### Features
