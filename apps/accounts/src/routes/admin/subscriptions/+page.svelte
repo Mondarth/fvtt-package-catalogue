@@ -1,11 +1,12 @@
 <!--
-  The offers subscriptions are bought by: each with its period, prices and whether it is on sale, a button to retire
-  one on sale, and the form for a new one.
+  The offers subscriptions are bought by: each with the services it adds time to, its period, prices and whether it is
+  on sale, a button to retire one on sale, and the form for a new one.
 -->
 <script lang="ts">
   import { Badge, Button, Callout, Checkbox, Table } from '@mondarth/ui';
   import { resolve } from '$app/paths';
 
+  import ServicePicker from '#lib/components/ServicePicker.svelte';
   import { useDates } from '#lib/dates.js';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
@@ -35,6 +36,12 @@
     const value = form === null ? undefined : (form as Record<string, unknown>)[name];
     return typeof value === 'string' ? value : '';
   };
+  /** The services the offer the form was sent with was to add time to. */
+  const givenServices = $derived.by(() => {
+    const value = form === null ? undefined : (form as Record<string, unknown>).services;
+    return Array.isArray(value) ? value.filter(service => typeof service === 'string') : [];
+  });
+  const serviceName = (id: string) => data.services.find(service => service.id === id)?.name ?? id;
   /** Whether the offer the form was sent with was to be introductory. */
   const givenIntroductory = $derived(form !== null && (form as Record<string, unknown>).introductory === true);
 </script>
@@ -57,6 +64,7 @@
     <thead>
       <tr>
         <th scope="col">{m.admin_offer_column_name()}</th>
+        <th scope="col">{m.admin_offer_column_services()}</th>
         <th scope="col">{m.admin_offer_column_period()}</th>
         <th scope="col">{m.admin_offer_column_prices()}</th>
         <th scope="col">{m.admin_offer_column_status()}</th>
@@ -67,6 +75,7 @@
       {#each data.offers as offer (offer.id)}
         <tr>
           <th scope="row">{offer.name}</th>
+          <td>{offer.services.map(serviceName).join(', ')}</td>
           <td>{periodLabel(offer)}</td>
           <td>
             {Object.entries(offer.prices)
@@ -245,6 +254,8 @@
       <Callout id="offer-problem">
         {#if problem === 'name'}
           {m.admin_offer_problem_name()}
+        {:else if problem === 'services'}
+          {m.admin_offer_problem_services()}
         {:else if problem === 'period'}
           {m.admin_problem_period()}
         {:else if problem === 'prices'}
@@ -267,6 +278,12 @@
       required
       aria-invalid={problem === 'name'}
       aria-describedby={problem === 'name' ? 'offer-problem' : undefined} />
+    <ServicePicker
+      id="offer-service"
+      services={data.services}
+      legend={m.admin_offer_services()}
+      chosen={givenServices}
+      problemId={problem === 'services' ? 'offer-problem' : undefined} />
     <div class="period">
       <label>
         {m.admin_grant_months()}

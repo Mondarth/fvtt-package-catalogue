@@ -6,7 +6,18 @@
  *
  * What these tables hold is what the website's "What we store" page (`/privacy`) lays out: change one, change both.
  */
-import { bigserial, boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import {
+  bigserial,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 
 import { sql } from 'drizzle-orm';
 
@@ -242,8 +253,23 @@ export const knownIdentities = pgTable('known_identities', {
   hash: text().primaryKey(),
   kind: text({ enum: IDENTITY_KINDS }).notNull(),
   firstSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  /** When an account known by it claimed an introductory offer. */
-  introductoryClaimedAt: timestamp({ withTimezone: true }),
   /** When purchases by it were refused, after a dispute was lost; none while it may buy. */
   purchasesRefusedAt: timestamp({ withTimezone: true }),
 });
+
+/**
+ * The services an account known by an identity claimed an introductory offer to: once a person, a service, so that an
+ * introductory offer to one overlapping them is not claimed again (see `subscriptions/services.ts`). The service is
+ * named by its id alone, as the subscriptions' tables are their own.
+ */
+export const introductoryClaims = pgTable(
+  'introductory_claims',
+  {
+    hash: text()
+      .notNull()
+      .references(() => knownIdentities.hash),
+    serviceId: text().notNull(),
+    claimedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  table => [primaryKey({ columns: [table.hash, table.serviceId] })],
+);

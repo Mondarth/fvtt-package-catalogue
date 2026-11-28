@@ -33,6 +33,9 @@ const CREDIT = {
   startsAt: new Date('2026-11-01T00:00:00Z'),
   endsAt: new Date('2027-11-01T00:00:00Z'),
   createdAt: new Date('2026-11-01T00:00:00Z'),
+  spans: [
+    { service: 'catalogue', startsAt: new Date('2026-11-01T00:00:00Z'), endsAt: new Date('2027-11-01T00:00:00Z') },
+  ],
 };
 
 /**
@@ -57,7 +60,7 @@ async function download(more: Partial<App.Locals> = {}, credit: unknown = CREDIT
           creditById: () => Promise.resolve(found),
           checkoutOfCredit: () => Promise.resolve(undefined),
           offer,
-          status: () => Promise.resolve({ paidUntil: null, active: false }),
+          access: () => Promise.resolve({}),
         } as unknown as SubscriptionStore,
         accounts: {
           userDetail: () =>

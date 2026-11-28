@@ -206,14 +206,10 @@ role, ban themselves, or view the site as another admin.
 
 ### Subscriptions
 
-A user's subscription is the time they are subscribed for: until the latest of its credits ends. Each user sees theirs
-on their **Subscription** page. An admin, on a user's admin page, can grant them so many months and days (added after
-the subscription's end, or from now if it has ended), set the day it ends (a later day adds time; an earlier one cuts
-it back), or end it now. Each is recorded in the audit log, with how the subscription ended before and after. Admins
+A subscription gives access to **services** (the admin pages' **Services** page): a tree, in which access to one gives access to every one under it, so time on Apps gives the Catalogue and AIDE. A user has access to each service until the latest of their time on it, or on a service above it, ends. Each user sees theirs, service by service, on their **Subscription** page. An admin, on a user's admin page, can grant them so many months and days on the services they choose (added to each after where access to it ends, or from now if it has ended), set the day their access to a service ends (a later day adds time; an earlier one cuts their own time on it back, leaving time on a service above it), or end it now. Each is recorded in the audit log, with when access to each service ended before and after. Admins
 are always entitled to what a subscription gives, subscribed or not.
 
-Subscriptions are bought by **offers**, made on the admin pages' **Subscriptions** page: a name, a period in months and
-days, a price in each currency (one a line, such as `GBP 30.00`), and, if wanted, the days it is on sale between. An
+Subscriptions are bought by **offers**, made on the admin pages' **Subscriptions** page: a name, the services it adds time to, a period in months and days, a price in each currency (one a line, such as `GBP 30.00`), and, if wanted, the days it is on sale between. An
 offer is never changed once made, so that what was bought by it stays as it was: to change a price or a period, make a
 new offer and retire the old one. The shortest offer on sale is the least that can be bought. Payment providers take
 each payment through their own hosted checkout, and the catalogue keeps no payment details, only the provider's

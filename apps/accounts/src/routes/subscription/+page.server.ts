@@ -2,12 +2,14 @@ import { error, fail, redirect } from '@sveltejs/kit';
 
 import { field } from '#lib/server/form.js';
 import { suggestedRefund, withinCancellation } from '#lib/server/subscriptions/refunds.js';
+import { givenBy, reachedFrom } from '#lib/server/subscriptions/services.js';
 
 import { REFUND_REASONS, REFUND_REASON_MAX } from '#lib/refund-reasons.js';
 
 import type { IdentityStanding } from '#lib/server/accounts/identities.js';
 import type { Entitlement } from '#lib/server/subscriptions/entitlement.js';
-import type { Credit, GivenReason, Offer } from '#lib/server/subscriptions/store.js';
+import type { Service } from '#lib/server/subscriptions/services.js';
+import type { Access, Credit, CreditSpans, GivenReason, Offer } from '#lib/server/subscriptions/store.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What a Patreon link that failed came back saying, as Better Auth names it, or the link route did. */
@@ -81,15 +83,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * What cancelling a purchase would do, for its buyer to see before confirming: the refund, pro rata, and how its days
  * are counted; whether it is made at once, within 14 days of buying it through Stripe, or by an admin; and whether it
- * would end their subscription, leaving no time on their account and no Patreon pledge that subscribes them.
+ * would end their access to any of its services, leaving no time on it and no Patreon pledge that subscribes them.
  *
- * @param credit - The purchase's credit
- * @param entitlement - Whether, and until when, the buyer is subscribed
+ * @param credit - The purchase's credit, with its spans
+ * @param entitlement - Whether Patreon subscribes the buyer
+ * @param access - When their access to each service ends
  * @param admin - Whether they are an admin, who loses nothing
  * @param stripe - Whether Stripe refunds at once
  * @returns What it would do, or none for a purchase whose refund cannot be asked for
  */
-function previewOf(credit: Credit, entitlement: Entitlement, admin: boolean, stripe: boolean) {
+function previewOf(credit: CreditSpans, entitlement: Entitlement, access: Access, admin: boolean, stripe: boolean) {
   const refund = refundOf(credit);
   const owed = suggestedRefund(credit);
   if ((refund !== 'refundable' && refund !== 'partly') || owed === undefined || credit.currencyPaid === null)
@@ -98,14 +101,15 @@ function previewOf(credit: Credit, entitlement: Entitlement, admin: boolean, str
   // What would remain beyond the time of this purchase not yet used: none but what of it is used, if nothing else is.
   const from = Math.max(now, credit.startsAt.getTime());
   const unused = Math.max(0, credit.startsAt.getTime() + owed.of * DAY_MS - from);
-  const left = entitlement.paidUntil === null ? now : entitlement.paidUntil.getTime() - unused;
+  // Each of its services keeps what remains of access to it, less those days: none left ends it.
+  const ends = credit.spans.some(({ service }) => (access[service]?.getTime() ?? now) - unused <= now);
   return {
     ...owed,
     paid: credit.amountPaid,
     currency: credit.currencyPaid,
     countedFrom: new Date(from),
     atOnce: stripe && credit.provider === 'stripe' && withinCancellation(credit),
-    endsSubscription: !admin && !entitlement.patreon && left <= now,
+    endsSubscription: !admin && !entitlement.patreon && ends,
   };
 }
 
@@ -116,21 +120,28 @@ const REFUND_DONE = ['requested', 'refunded'] as const;
 const impersonating = (locals: App.Locals) => typeof locals.session?.impersonatedBy === 'string';
 
 /**
- * The introductory offer an account may claim, if any: one on sale, for an account never subscribed, by credits of
- * any kind, and known by no identity that claimed one (Terms, Sec. B.V.3).
+ * The introductory offers an account may claim: those on sale none of whose services it has ever had access to, by
+ * credits of any kind, and none of whose services, nor one above or below it, an identity it is known by claimed one
+ * to: once a person, a service.
  *
  * @param onSale - The offers on sale
- * @param history - The account's credits
+ * @param access - When the account's access to each service ends, or ended
  * @param standing - Where the account stands by its identities
- * @returns The offer, or undefined
+ * @param services - Every service
+ * @returns The offers
  */
 function introductoryFor(
   onSale: readonly Offer[],
-  history: readonly unknown[],
+  access: Access,
   standing: IdentityStanding,
-): Offer | undefined {
-  if (history.length > 0 || standing.introductoryClaimed) return undefined;
-  return onSale.find(offer => offer.introductory);
+  services: readonly Pick<Service, 'id' | 'parentId'>[],
+): Offer[] {
+  const taken = (service: string) =>
+    access[service] !== undefined ||
+    [...givenBy(services, service), ...reachedFrom(services, service)].some(near =>
+      standing.introductoryClaimed.includes(near),
+    );
+  return onSale.filter(offer => offer.introductory && !offer.services.some(taken));
 }
 
 /**
@@ -142,26 +153,33 @@ function introductoryFor(
 export const load: PageServerLoad = async ({ locals, url }) => {
   const { user, patreon, stripe } = locals;
   if (user === null) redirect(303, '/');
-  const [entitlement, history, onSale, processing, patreonStatus, minimum, standing] = await Promise.all([
-    locals.entitlement(),
-    locals.subscriptions.history(user.id),
-    locals.subscriptions.activeOffers(),
-    locals.subscriptions.processingCheckouts(user.id),
-    patreon?.status(user.id),
-    patreon?.minimum(),
-    locals.identities.standing(user.id),
-  ]);
+  const [entitlement, history, onSale, processing, patreonStatus, minimum, standing, access, services] =
+    await Promise.all([
+      locals.entitlement(),
+      locals.subscriptions.history(user.id),
+      locals.subscriptions.activeOffers(),
+      locals.subscriptions.processingCheckouts(user.id),
+      patreon?.status(user.id),
+      patreon?.minimum(),
+      locals.identities.standing(user.id),
+      locals.subscriptions.access(user.id),
+      locals.subscriptions.services(),
+    ]);
   const offers = onSale.filter(offer => !offer.introductory);
-  const introductory = introductoryFor(onSale, history, standing);
+  const introductory = introductoryFor(onSale, access, standing, services);
   const linkError = url.searchParams.get('error');
   return {
     entitlement,
+    // When access to each service ends, or ended, and each service's name and place in the tree.
+    access,
+    services: services.map(({ id, name, parentId }) => ({ id, name, parentId })),
     admin: locals.isAdmin,
     history: history.map(credit => ({
       id: credit.id,
       source: credit.source,
       startsAt: credit.startsAt,
       endsAt: credit.endsAt,
+      spans: credit.spans,
       months: credit.months,
       days: credit.days,
       // When it was bought or granted, and what was paid for it, tax included, where it was paid for.
@@ -172,14 +190,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
           : { amount: credit.amountPaid, currency: credit.currencyPaid },
       refund: refundOf(credit),
       // What cancelling it would refund, and what it would end, for the buyer to confirm first.
-      preview: previewOf(credit, entitlement, locals.isAdmin, stripe !== undefined),
+      preview: previewOf(credit, entitlement, access, locals.isAdmin, stripe !== undefined),
     })),
-    offers: offers.map(({ id, name, months, days, prices, providerRefs }) => {
+    offers: offers.map(({ id, name, services: given, months, days, prices, providerRefs }) => {
       // Its price before tax, where it is sold through Stripe.
       const amount = stripe === undefined || providerRefs.stripe === undefined ? undefined : prices[stripe.currency];
       return {
         id,
         name,
+        services: given,
         months,
         days,
         prices,
@@ -187,11 +206,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       };
     }),
     canBuy: stripe !== undefined && !impersonating(locals),
-    // The introductory offer this account may claim, if any: never subscribed, and claimed by no one it is known as.
-    introductory:
-      introductory === undefined
-        ? null
-        : { id: introductory.id, name: introductory.name, months: introductory.months, days: introductory.days },
+    // The introductory offers this account may claim: to services it never had, and no one it is known as claimed.
+    introductory: introductory.map(({ id, name, services: given, months, days }) => ({
+      id,
+      name,
+      services: given,
+      months,
+      days,
+    })),
     // Purchases refused, after a dispute of theirs was lost, by an identity this account is known by (Terms, B.IV.5).
     purchasesRefused: standing.purchasesRefusedAt !== null,
     // While a payment of theirs is disputed with their bank, no more time is sold to them.
@@ -227,30 +249,32 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 export const actions: Actions = {
   /**
-   * Claims an introductory offer: free time, added like time bought, for an account never subscribed, once a person
-   * (Terms, Sec. B.V.3). Every identity the account is known by is marked as having claimed one, so that no account
-   * known by any of them claims another, even one made again after deleting this.
+   * Claims an introductory offer: free time, added like time bought, for an account that never had its services, once a
+   * person a service. Every identity the account is known by is marked as having claimed one to its services, so that
+   * no account known by any of them claims another to them, even one made again after deleting this.
    */
   claim: async ({ locals, request }) => {
     const { user } = locals;
     if (user === null) redirect(303, '/');
     if (impersonating(locals)) return fail(403, { claim: 'impersonating' as const });
     const offerId = field(await request.formData(), 'offer');
-    const [history, onSale, standing] = await Promise.all([
-      locals.subscriptions.history(user.id),
+    const [access, onSale, standing, services] = await Promise.all([
+      locals.subscriptions.access(user.id),
       locals.subscriptions.activeOffers(),
       locals.identities.standing(user.id),
+      locals.subscriptions.services(),
     ]);
-    const offer = introductoryFor(onSale, history, standing);
-    if (offer?.id !== offerId) return fail(403, { claim: 'unavailable' as const });
+    const offer = introductoryFor(onSale, access, standing, services).find(({ id }) => id === offerId);
+    if (offer === undefined) return fail(403, { claim: 'unavailable' as const });
     await locals.subscriptions.credit({
       userId: user.id,
+      services: offer.services,
       source: 'introductory',
       offerId: offer.id,
       months: offer.months,
       days: offer.days,
     });
-    await locals.identities.claimIntroductory(user.id);
+    await locals.identities.claimIntroductory(user.id, offer.services);
     redirect(303, '/subscription?claimed');
   },
 

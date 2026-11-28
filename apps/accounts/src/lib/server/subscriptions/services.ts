@@ -75,6 +75,47 @@ export function givenBy(list: readonly Pick<Service, 'id' | 'parentId'>[], id: s
 }
 
 /**
+ * The latest of some times.
+ * @param times - The times, some perhaps missing
+ * @returns The latest; none if none is given
+ */
+export function latest(times: readonly (Date | undefined)[]): Date | undefined {
+  let found: Date | undefined;
+  for (const time of times) if (time !== undefined && (found === undefined || time > found)) found = time;
+  return found;
+}
+
+/**
+ * When a user's access to each service ends: the latest of their own time on it and on every service above it.
+ * @param list - Every service
+ * @param own - When their own time on each service ends: the latest of their spans of it
+ * @returns When access ends, by service; none for one they have never had
+ */
+export function accessOf(
+  list: readonly Pick<Service, 'id' | 'parentId'>[],
+  own: ReadonlyMap<string, Date>,
+): Record<string, Date> {
+  const access: Record<string, Date> = {};
+  for (const { id } of list) {
+    const end = latest(givenBy(list, id).map(given => own.get(given)));
+    if (end !== undefined) access[id] = end;
+  }
+  return access;
+}
+
+/**
+ * The services a form chose, as its `service` fields, one for each.
+ * @param form - The form
+ * @param list - Every service
+ * @returns Their ids, each once; none if none was chosen, or one is not a service, or is retired
+ */
+export function chosenServices(form: FormData, list: readonly Pick<Service, 'id' | 'retiredAt'>[]): string[] | null {
+  const ids = [...new Set(form.getAll('service').filter(value => typeof value === 'string'))];
+  const open = new Set(list.filter(({ retiredAt }) => retiredAt === null).map(({ id }) => id));
+  return ids.length > 0 && ids.every(id => open.has(id)) ? ids : null;
+}
+
+/**
  * Every service, with how many offers on sale add time to it.
  * @param db - The database
  * @returns Them, by name

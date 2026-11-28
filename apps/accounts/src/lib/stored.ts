@@ -96,6 +96,8 @@ export const STORED: readonly StoredItem[] = [
       'subscription_credits.created_at',
       'credit_services.credit_id',
       'credit_services.service_id',
+      'credit_services.starts_at',
+      'credit_services.ends_at',
     ],
   },
   {
@@ -181,8 +183,10 @@ export const STORED: readonly StoredItem[] = [
       'known_identities.hash',
       'known_identities.kind',
       'known_identities.first_seen_at',
-      'known_identities.introductory_claimed_at',
       'known_identities.purchases_refused_at',
+      'introductory_claims.hash',
+      'introductory_claims.service_id',
+      'introductory_claims.claimed_at',
     ],
   },
   {

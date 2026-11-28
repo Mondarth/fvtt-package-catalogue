@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { evidenceText } from '../../../../src/lib/server/subscriptions/evidence.js';
 
 import type { EvidenceInput } from '../../../../src/lib/server/subscriptions/evidence.js';
-import type { Checkout, Credit, Offer } from '../../../../src/lib/server/subscriptions/store.js';
+import type { Checkout, CreditSpans, Offer } from '../../../../src/lib/server/subscriptions/store.js';
 
 const T = (iso: string) => new Date(iso);
 
-const CREDIT: Credit = {
+const CREDIT: CreditSpans = {
   id: 'c1',
   userId: 'u1',
   source: 'payment',
@@ -32,6 +32,10 @@ const CREDIT: Credit = {
   grantedBy: null,
   note: null,
   createdAt: T('2026-11-01T00:00:00Z'),
+  spans: [
+    { service: 'aide', startsAt: T('2026-11-01T00:00:00Z'), endsAt: T('2027-11-01T00:00:00Z') },
+    { service: 'catalogue', startsAt: T('2026-12-01T00:00:00Z'), endsAt: T('2027-12-01T00:00:00Z') },
+  ],
 };
 
 const CHECKOUT: Checkout = {
@@ -50,6 +54,7 @@ const CHECKOUT: Checkout = {
 const OFFER: Offer = {
   id: 'o1',
   name: '12 months',
+  services: ['aide', 'catalogue'],
   months: 12,
   days: 0,
   prices: { GBP: 3000 },
@@ -82,7 +87,7 @@ const INPUT: EvidenceInput = {
     providers: [{ providerId: 'github', linkedAt: T('2026-10-15T00:00:00Z') }],
     sessions: 2,
   },
-  subscription: { paidUntil: T('2027-10-01T00:00:00Z'), active: true },
+  serviceAccess: { aide: T('2027-11-01T00:00:00Z'), catalogue: T('2027-12-01T00:00:00Z') },
   sessions: [
     {
       id: 's1',
@@ -179,9 +184,11 @@ describe('dispute evidence', () => {
       'Dispute evidence: Foundry VTT Package Catalogue (Mondarth)',
       'Made 2026-11-23 12:00:00 UTC for admin admin',
       '  Bought: 2026-11-01 00:00:00 UTC',
-      '  What it bought: 12 months (12 months) of subscription time',
+      '  What it bought: 12 months (12 months) of subscription time, to aide, catalogue',
       '  Paid, tax included: GBP 36.00',
       '  Time it bought: from 2026-11-01 00:00:00 UTC until 2027-11-01 00:00:00 UTC',
+      '    To aide: from 2026-11-01 00:00:00 UTC until 2027-11-01 00:00:00 UTC',
+      '    To catalogue: from 2026-12-01 00:00:00 UTC until 2027-12-01 00:00:00 UTC',
       '  Payment: pi_1 (a sandbox payment)',
       "  In Stripe's dashboard: https://dashboard.stripe.com/test/payments/pi_1",
       '  Consent: 2026-10-31 23:59:00 UTC: before paying, the buyer ticked "I ask that my time be activated',
@@ -192,7 +199,8 @@ describe('dispute evidence', () => {
       '  User: u1 (amber-fox-oak-01)',
       '  Email: amber@example.test',
       '  Signs in with: github (linked 2026-10-15 00:00:00 UTC)',
-      '  Subscribed until: 2027-10-01 00:00:00 UTC',
+      '  Access to aide until: 2027-11-01 00:00:00 UTC',
+      '  Access to catalogue until: 2027-12-01 00:00:00 UTC',
       '  - Signed in 2026-11-02 00:00:00 UTC, last active 2026-11-22 08:00:00 UTC, through the EMMA browser extension',
       '    From 203.0.113.7, with Firefox/140.0',
       'through the website, an admin (admin) viewing the site as them',
@@ -232,7 +240,7 @@ describe('dispute evidence', () => {
       checkout: undefined,
       offer: undefined,
       buyer: { ...INPUT.buyer, providers: [] },
-      subscription: { paidUntil: null, active: false },
+      serviceAccess: {},
       sessions: [],
       audit: [],
       lastSession: undefined,
@@ -248,7 +256,7 @@ describe('dispute evidence', () => {
       '  Refund asked for: never',
       '  Dispute: none recorded',
       '  Signs in with: -',
-      '  Subscribed until: -',
+      '  Access: none, ever',
       '  No session is signed in now.',
       '  Nothing recorded.',
       '  None recorded.',
@@ -259,7 +267,7 @@ describe('dispute evidence', () => {
   });
 
   it('names periods of days alone, of no length, and a refund asked for without a reason', () => {
-    const text = (credit: Partial<Credit>) =>
+    const text = (credit: Partial<CreditSpans>) =>
       evidenceText({ ...INPUT, offer: undefined, credit: { ...CREDIT, ...credit } });
     expect(text({ months: 0, days: 1 })).toContain('  What it bought: 1 day\n');
     expect(text({ months: 2, days: 0 })).toContain('  What it bought: 2 months\n');

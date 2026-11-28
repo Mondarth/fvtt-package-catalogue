@@ -44,6 +44,7 @@ test('an admin sells an offer through Stripe, which a user buys, consenting, and
   await page.goto('/admin/subscriptions');
   await expect(page.getByText(fill(en.admin_offer_stripe_hint, { currency: 'GBP' }))).toBeVisible();
   await page.getByRole('textbox', { name: en.admin_offer_name }).fill(offerName);
+  await page.getByRole('group', { name: en.admin_offer_services }).getByRole('checkbox', { name: 'Catalogue' }).check();
   await page.getByRole('spinbutton', { name: en.admin_grant_months }).fill('1');
   await page.getByRole('textbox', { name: en.admin_offer_prices }).fill('GBP 3.00');
   await page.getByRole('button', { name: en.admin_offer_create }).click();
@@ -68,7 +69,7 @@ test('an admin sells an offer through Stripe, which a user buys, consenting, and
   await expect(page).toHaveURL(/\/subscription\?checkout=done$/);
   await expect(page.getByRole('status').filter({ hasText: en.subscription_checkout_done })).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/^Subscribed until /)).toBeVisible();
+  await expect(page.getByRole('list', { name: en.subscription_access_label })).toContainText(/Catalogue: until /);
   const history = page.getByRole('region', { name: en.subscription_history_heading });
   await expect(history).toContainText(en.subscription_source_payment);
 
@@ -93,6 +94,7 @@ async function bought(page: Page, info: TestInfo) {
   await signInAs(page, E2E_ADMIN);
   await page.goto('/admin/subscriptions');
   await page.getByRole('textbox', { name: en.admin_offer_name }).fill(offerName);
+  await page.getByRole('group', { name: en.admin_offer_services }).getByRole('checkbox', { name: 'Catalogue' }).check();
   await page.getByRole('spinbutton', { name: en.admin_grant_months }).fill('1');
   await page.getByRole('textbox', { name: en.admin_offer_prices }).fill('GBP 3.00');
   await page.getByRole('button', { name: en.admin_offer_create }).click();
@@ -180,9 +182,13 @@ test('a buyer cancels within 14 days, sees the refund and what it ends, confirms
   );
   // What of it was used is kept, in whole days rounded down: it runs out today or tomorrow, not a month later.
   const soon = [0, 1].map(days =>
-    fill(en.subscription_active, { date: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toLocaleDateString('en') }),
+    fill(en.subscription_service_active, {
+      name: 'Catalogue',
+      date: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toLocaleDateString('en'),
+    }),
   );
-  expect(soon).toContain(await page.getByText(/^Subscribed until /).textContent());
+  const access = page.getByRole('list', { name: en.subscription_access_label });
+  expect(soon).toContain((await access.getByText(/^Catalogue: until /).textContent())?.trim());
 });
 
 test('a buyer asks for a refund after 14 days, saying why, which an admin sees and makes', async ({ page }, info) => {
@@ -285,7 +291,7 @@ test('a dispute is listed for admins while open, and once lost charges the purch
   await expect(page.getByRole('region', { name: en.subscription_history_heading })).toContainText(
     en.subscription_refund_refunded,
   );
-  await expect(page.getByText(/^Subscribed until /)).toHaveCount(0);
+  await expect(page.getByText(/^Catalogue: until /)).toHaveCount(0);
   // Lost, so further purchases by them are refused, which the page says in place of the offers.
   await expect(page.getByRole('region', { name: en.subscription_offers_heading })).toContainText(
     en.subscription_buy_refused,

@@ -14,6 +14,7 @@ let store: SubscriptionStore;
 
 const NOW = new Date('2026-11-16T12:00:00Z');
 const at = (iso: string) => new Date(iso);
+const CATALOGUE = ['catalogue'];
 
 beforeEach(async () => {
   ({ db, close } = await testDatabase());
@@ -28,40 +29,44 @@ afterEach(() => close());
 
 describe('a subscription', () => {
   it('is none for a user never credited', async () => {
-    expect(await store.status('u1', NOW)).toEqual({ paidUntil: null, active: false });
+    expect(await store.status('u1', 'catalogue', NOW)).toEqual({ paidUntil: null, active: false });
     expect(await store.history('u1')).toEqual([]);
   });
 
   it('runs from now for the period granted', async () => {
-    const made = await store.credit({ userId: 'u1', source: 'grant', months: 12, days: 0, grantedBy: 'admin' }, NOW);
+    const made = await store.credit(
+      { userId: 'u1', services: CATALOGUE, source: 'grant', months: 12, days: 0, grantedBy: 'admin' },
+      NOW,
+    );
     expect(made).toMatchObject({
       startsAt: NOW,
       endsAt: at('2027-11-16T12:00:00Z'),
       grantedBy: 'admin',
       source: 'grant',
     });
-    expect(await store.status('u1', NOW)).toEqual({ paidUntil: at('2027-11-16T12:00:00Z'), active: true });
+    expect(await store.status('u1', 'catalogue', NOW)).toEqual({ paidUntil: at('2027-11-16T12:00:00Z'), active: true });
   });
 
   it('adds time bought before it ends to its end, and time bought after it ended from now', async () => {
-    await store.credit({ userId: 'u1', source: 'grant', months: 1, days: 0 }, NOW);
-    const next = await store.credit({ userId: 'u1', source: 'grant', months: 0, days: 10 }, NOW);
+    await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 1, days: 0 }, NOW);
+    const next = await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 0, days: 10 }, NOW);
     expect(next).toMatchObject({ startsAt: at('2026-12-16T12:00:00Z'), endsAt: at('2026-12-26T12:00:00Z') });
 
     const later = at('2027-03-01T00:00:00Z');
-    expect(await store.status('u1', later)).toMatchObject({ active: false });
-    const again = await store.credit({ userId: 'u1', source: 'grant', months: 1, days: 0 }, later);
+    expect(await store.status('u1', 'catalogue', later)).toMatchObject({ active: false });
+    const again = await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 1, days: 0 }, later);
     expect(again).toMatchObject({ startsAt: later, endsAt: at('2027-04-01T00:00:00Z') });
   });
 
   it('keeps each user apart', async () => {
-    await store.credit({ userId: 'u1', source: 'grant', months: 1, days: 0 }, NOW);
-    expect(await store.status('u2', NOW)).toEqual({ paidUntil: null, active: false });
+    await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 1, days: 0 }, NOW);
+    expect(await store.status('u2', 'catalogue', NOW)).toEqual({ paidUntil: null, active: false });
   });
 
   it('credits a payment once, however often its provider says so', async () => {
     const payment = {
       userId: 'u1',
+      services: CATALOGUE,
       source: 'payment' as const,
       provider: 'btcpay',
       method: 'xmr',
@@ -78,17 +83,19 @@ describe('a subscription', () => {
   });
 
   it('passes any other failure on', async () => {
-    await expect(store.credit({ userId: 'nobody', source: 'grant', months: 1, days: 0 }, NOW)).rejects.toThrow();
+    await expect(
+      store.credit({ userId: 'nobody', services: CATALOGUE, source: 'grant', months: 1, days: 0 }, NOW),
+    ).rejects.toThrow();
   });
 
   it('lists its credits, the latest first', async () => {
-    await store.credit({ userId: 'u1', source: 'grant', months: 1, days: 0, note: 'first' }, NOW);
-    await store.credit({ userId: 'u1', source: 'grant', months: 1, days: 0, note: 'second' }, NOW);
+    await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 1, days: 0, note: 'first' }, NOW);
+    await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 1, days: 0, note: 'second' }, NOW);
     expect((await store.history('u1')).map(credit => credit.note)).toEqual(['second', 'first']);
   });
 
   it('is gone with the profile', async () => {
-    await store.credit({ userId: 'u1', source: 'grant', months: 1, days: 0 }, NOW);
+    await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 1, days: 0 }, NOW);
     await db.delete(users);
     expect(await db.select().from(subscriptionCredits)).toEqual([]);
   });
@@ -97,20 +104,23 @@ describe('a subscription', () => {
 describe('setting when a subscription ends', () => {
   it('adds a granted credit to reach a later end, from its end or from now', async () => {
     const end = at('2027-01-01T00:00:00Z');
-    expect(await store.setEnd('u1', end, 'admin', 'Goodwill', NOW)).toEqual({ before: null, after: end });
+    expect(await store.setEnd('u1', 'catalogue', end, 'admin', 'Goodwill', NOW)).toEqual({ before: null, after: end });
     const [credit] = await store.history('u1');
     expect(credit).toMatchObject({ source: 'grant', startsAt: NOW, endsAt: end, grantedBy: 'admin', note: 'Goodwill' });
 
     const later = at('2027-02-01T00:00:00Z');
-    await store.setEnd('u1', later, 'admin', null, NOW);
+    await store.setEnd('u1', 'catalogue', later, 'admin', null, NOW);
     expect((await store.history('u1'))[0]).toMatchObject({ startsAt: end, endsAt: later, note: null });
   });
 
   it('cuts every credit back to an earlier end, keeping who granted or paid for each', async () => {
-    await store.credit({ userId: 'u1', source: 'grant', months: 1, days: 0, grantedBy: 'first-admin' }, NOW);
-    await store.credit({ userId: 'u1', source: 'grant', months: 1, days: 0 }, NOW);
+    await store.credit(
+      { userId: 'u1', services: CATALOGUE, source: 'grant', months: 1, days: 0, grantedBy: 'first-admin' },
+      NOW,
+    );
+    await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 1, days: 0 }, NOW);
     const end = at('2026-12-01T00:00:00Z');
-    expect(await store.setEnd('u1', end, 'admin', null, NOW)).toEqual({
+    expect(await store.setEnd('u1', 'catalogue', end, 'admin', null, NOW)).toEqual({
       before: at('2027-01-16T12:00:00Z'),
       after: end,
     });
@@ -118,18 +128,25 @@ describe('setting when a subscription ends', () => {
     expect(first).toMatchObject({ endsAt: end, grantedBy: 'first-admin' });
     // One that started after the end is left as nothing, at the end.
     expect(second).toMatchObject({ startsAt: end, endsAt: end });
-    expect(await store.status('u1', NOW)).toEqual({ paidUntil: end, active: true });
+    expect(await store.status('u1', 'catalogue', NOW)).toEqual({ paidUntil: end, active: true });
   });
 
   it('ends it now, which is revoking it', async () => {
-    await store.credit({ userId: 'u1', source: 'grant', months: 12, days: 0 }, NOW);
-    await store.setEnd('u1', NOW, 'admin', null, NOW);
-    expect(await store.status('u1', NOW)).toEqual({ paidUntil: NOW, active: false });
+    await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 12, days: 0 }, NOW);
+    await store.setEnd('u1', 'catalogue', NOW, 'admin', null, NOW);
+    expect(await store.status('u1', 'catalogue', NOW)).toEqual({ paidUntil: NOW, active: false });
   });
 });
 
 describe('offers', () => {
-  const offer = { name: '12 months', months: 12, days: 0, prices: { GBP: 3000, EUR: 3500 }, createdBy: 'admin' };
+  const offer = {
+    name: '12 months',
+    services: CATALOGUE,
+    months: 12,
+    days: 0,
+    prices: { GBP: 3000, EUR: 3500 },
+    createdBy: 'admin',
+  };
 
   it('are made, and listed, the newest first', async () => {
     const made = await store.createOffer(offer);
@@ -156,19 +173,29 @@ describe('offers', () => {
   it('are read with the time now by default', async () => {
     await store.createOffer(offer);
     expect(await store.activeOffers()).toHaveLength(1);
-    expect((await store.status('u1')).active).toBe(false);
+    expect((await store.status('u1', 'catalogue')).active).toBe(false);
   });
 
   it('name the offer a credit was bought by', async () => {
     const made = await store.createOffer(offer);
     expect(
-      await store.credit({ userId: 'u1', source: 'payment', offerId: made.id, months: 12, days: 0 }, NOW),
+      await store.credit(
+        { userId: 'u1', services: CATALOGUE, source: 'payment', offerId: made.id, months: 12, days: 0 },
+        NOW,
+      ),
     ).toMatchObject({ offerId: made.id });
   });
 });
 
 describe('offers sold through a provider', () => {
-  const offer = { name: '12 months', months: 12, days: 0, prices: { GBP: 3000 }, createdBy: 'admin' };
+  const offer = {
+    name: '12 months',
+    services: CATALOGUE,
+    months: 12,
+    days: 0,
+    prices: { GBP: 3000 },
+    createdBy: 'admin',
+  };
 
   it('keep the id they were put to it by, and what it knows them by; an offer is found retired or not', async () => {
     const refs = { stripe: { product: 'prod_1', price: 'price_1' } };
@@ -182,7 +209,14 @@ describe('offers sold through a provider', () => {
 });
 
 describe('checkouts', () => {
-  const offer = { name: '12 months', months: 12, days: 0, prices: { GBP: 3000 }, createdBy: 'admin' };
+  const offer = {
+    name: '12 months',
+    services: CATALOGUE,
+    months: 12,
+    days: 0,
+    prices: { GBP: 3000 },
+    createdBy: 'admin',
+  };
 
   it('are begun with the consent, found by their id or their session, and settled once', async () => {
     const { id: offerId } = await store.createOffer(offer);
@@ -201,7 +235,16 @@ describe('checkouts', () => {
     expect(await store.processingCheckouts('u2')).toEqual([]);
 
     const credit = await store.credit(
-      { userId: 'u1', source: 'payment', provider: 'stripe', externalRef: 'pi_1', offerId, months: 12, days: 0 },
+      {
+        userId: 'u1',
+        services: CATALOGUE,
+        source: 'payment',
+        provider: 'stripe',
+        externalRef: 'pi_1',
+        offerId,
+        months: 12,
+        days: 0,
+      },
       NOW,
     );
     if (credit === 'duplicate') throw new Error('Credited already');
@@ -218,10 +261,11 @@ describe('checkouts', () => {
 describe('taking time back', () => {
   /** A payment of £30.00 for 30 days, credited now, after 30 days already granted. */
   async function paid() {
-    await store.credit({ userId: 'u1', source: 'grant', months: 0, days: 30 }, NOW);
+    await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 0, days: 30 }, NOW);
     const credit = await store.credit(
       {
         userId: 'u1',
+        services: CATALOGUE,
         source: 'payment',
         provider: 'stripe',
         externalRef: 'pi_1',
@@ -240,13 +284,13 @@ describe('taking time back', () => {
 
   it("takes a credit's share of days off the end, rounded down, applying only what is newly refunded", async () => {
     const credit = await paid();
-    expect(await store.status('u1', NOW)).toMatchObject({ paidUntil: days(60) });
+    expect(await store.status('u1', 'catalogue', NOW)).toMatchObject({ paidUntil: days(60) });
 
     // A third refunded: 10 days off the end, wherever the credit falls.
     expect(await store.takeBack({ creditId: credit.id, refunded: 1000, amount: 3000 }, NOW)).toEqual({
       days: 10,
-      before: days(60),
-      after: days(50),
+      before: { catalogue: days(60) },
+      after: { catalogue: days(50) },
     });
     // Stripe says so again: nothing more.
     expect(await store.takeBack({ creditId: credit.id, refunded: 1000, amount: 3000 }, NOW)).toBe('duplicate');
@@ -255,7 +299,7 @@ describe('taking time back', () => {
     // The rest: what remains of its 30 days.
     expect(await store.takeBack({ creditId: credit.id, refunded: 3000, amount: 3000 }, NOW)).toMatchObject({
       days: 20,
-      after: days(30),
+      after: { catalogue: days(30) },
     });
     const [kept] = (await store.history('u1')).filter(found => found.id === credit.id);
     expect(kept).toMatchObject({ refundedAmount: 3000, refundedAt: NOW });
@@ -287,18 +331,19 @@ describe('taking time back', () => {
     const credit = await paid();
     const later = days(55);
     expect(await store.takeBack({ creditId: credit.id, refunded: 3000, amount: 3000 }, later)).toMatchObject({
-      after: days(30),
+      after: { catalogue: days(30) },
     });
-    expect((await store.status('u1', later)).active).toBe(false);
+    expect((await store.status('u1', 'catalogue', later)).active).toBe(false);
   });
 });
 
 describe('refunds asked for', () => {
   it("are recorded once, for a buyer's own paid credit not refunded in full, and listed until refunded", async () => {
-    const granted = await store.credit({ userId: 'u1', source: 'grant', months: 1, days: 0 }, NOW);
+    const granted = await store.credit({ userId: 'u1', services: CATALOGUE, source: 'grant', months: 1, days: 0 }, NOW);
     const bought = await store.credit(
       {
         userId: 'u1',
+        services: CATALOGUE,
         source: 'payment',
         provider: 'stripe',
         externalRef: 'pi_1',
@@ -309,7 +354,7 @@ describe('refunds asked for', () => {
       },
       NOW,
     );
-    const free = await store.credit({ userId: 'u1', source: 'payment', months: 1, days: 0 }, NOW);
+    const free = await store.credit({ userId: 'u1', services: CATALOGUE, source: 'payment', months: 1, days: 0 }, NOW);
     if (granted === 'duplicate' || bought === 'duplicate' || free === 'duplicate') throw new Error('Credited already');
 
     expect(await store.requestRefund('u1', granted.id, undefined, NOW)).toBeUndefined();
@@ -353,6 +398,7 @@ describe('a refund asked for as Other', () => {
     const bought = await store.credit(
       {
         userId: 'u1',
+        services: CATALOGUE,
         source: 'payment',
         provider: 'stripe',
         externalRef: 'pi_3',
@@ -374,6 +420,7 @@ describe('a refund asked for as Other', () => {
     const other = await store.credit(
       {
         userId: 'u1',
+        services: CATALOGUE,
         source: 'payment',
         provider: 'stripe',
         externalRef: 'pi_2',
@@ -398,6 +445,7 @@ describe('disputes still being decided', () => {
       const made = await store.credit(
         {
           userId: 'u1',
+          services: CATALOGUE,
           source: 'payment',
           provider: 'stripe',
           externalRef: ref,
@@ -440,6 +488,7 @@ describe('a credit and its checkout', () => {
   it('are found by the credit', async () => {
     const offer = await store.createOffer({
       name: '1 month',
+      services: CATALOGUE,
       months: 1,
       days: 0,
       prices: { GBP: 300 },
@@ -447,7 +496,15 @@ describe('a credit and its checkout', () => {
     });
     const begun = await store.openCheckout({ userId: 'u1', offerId: offer.id, provider: 'stripe', consentedAt: NOW });
     const made = await store.credit(
-      { userId: 'u1', source: 'payment', provider: 'stripe', externalRef: 'pi_9', months: 1, days: 0 },
+      {
+        userId: 'u1',
+        services: CATALOGUE,
+        source: 'payment',
+        provider: 'stripe',
+        externalRef: 'pi_9',
+        months: 1,
+        days: 0,
+      },
       NOW,
     );
     if (made === 'duplicate') throw new Error('Credited already');
@@ -456,5 +513,105 @@ describe('a credit and its checkout', () => {
     expect(await store.creditById('none')).toBeUndefined();
     expect(await store.checkoutOfCredit(made.id)).toMatchObject({ id: begun.id, consentedAt: NOW });
     expect(await store.checkoutOfCredit('none')).toBeUndefined();
+  });
+});
+
+describe('time on each service', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const days = (n: number) => new Date(NOW.getTime() + n * DAY);
+  const grant = (services: string[], period: { months: number; days: number }, now = NOW) =>
+    store.credit({ userId: 'u1', services, source: 'grant', ...period }, now);
+
+  it('starts each service where access to it ends, so that nothing bought is wasted', async () => {
+    await grant(['catalogue'], { months: 0, days: 30 });
+    const both = await grant(['catalogue', 'aide'], { months: 0, days: 10 });
+    if (both === 'duplicate') throw new Error('Credited already');
+    expect(both.spans).toEqual([
+      { service: 'catalogue', startsAt: days(30), endsAt: days(40) },
+      { service: 'aide', startsAt: NOW, endsAt: days(10) },
+    ]);
+    // The credit runs from the earliest of its spans to the latest.
+    expect(both).toMatchObject({ startsAt: NOW, endsAt: days(40) });
+    expect(await store.access('u1')).toEqual({ catalogue: days(40), aide: days(10) });
+    const [latest] = await store.history('u1');
+    expect(latest?.spans.map(({ service }) => service)).toEqual(['aide', 'catalogue']);
+  });
+
+  it('gives access to every service under one, and time on one under it starts after it', async () => {
+    await grant(['apps'], { months: 0, days: 30 });
+    expect(await store.access('u1')).toEqual({ apps: days(30), catalogue: days(30), aide: days(30) });
+    expect(await store.status('u1', 'mondarth', NOW)).toEqual({ paidUntil: null, active: false });
+    const more = await grant(['catalogue'], { months: 0, days: 5 });
+    expect(more !== 'duplicate' && more.spans).toEqual([
+      { service: 'catalogue', startsAt: days(30), endsAt: days(35) },
+    ]);
+  });
+
+  it('sets the end of one service alone, leaving time on those above it', async () => {
+    await grant(['apps'], { months: 0, days: 30 });
+    await grant(['aide'], { months: 0, days: 10 });
+    // Later: a grant of the service alone, from where access to it ends.
+    expect(await store.setEnd('u1', 'catalogue', days(40), 'admin', null, NOW)).toEqual({
+      before: days(30),
+      after: days(40),
+    });
+    // Earlier: its own time is cut; Apps still gives it until its own end.
+    expect(await store.setEnd('u1', 'catalogue', days(5), 'admin', null, NOW)).toEqual({
+      before: days(40),
+      after: days(30),
+    });
+    expect(await store.setEnd('u1', 'apps', days(5), 'admin', null, NOW)).toEqual({ before: days(30), after: days(5) });
+    // Ending a service never had changes nothing.
+    expect(await store.setEnd('u1', 'mondarth', NOW, 'admin', null, NOW)).toEqual({ before: null, after: null });
+    // AIDE's own time, which began where Apps then ended, is left where it was.
+    expect(await store.access('u1')).toEqual({ apps: days(5), catalogue: days(5), aide: days(40) });
+    const credits = await store.history('u1');
+    expect(credits.map(({ startsAt, endsAt }) => [startsAt, endsAt])).toContainEqual([NOW, days(5)]);
+  });
+
+  it("takes a refund's days off the end of each of the credit's services", async () => {
+    await grant(['catalogue'], { months: 0, days: 20 });
+    const bought = await store.credit(
+      {
+        userId: 'u1',
+        services: ['catalogue', 'aide'],
+        source: 'payment',
+        provider: 'stripe',
+        externalRef: 'pi_both',
+        amountPaid: 3000,
+        months: 0,
+        days: 30,
+      },
+      NOW,
+    );
+    if (bought === 'duplicate') throw new Error('Credited already');
+    expect(await store.takeBack({ creditId: bought.id, refunded: 1000, amount: 3000 }, NOW)).toEqual({
+      days: 10,
+      before: { catalogue: days(50), aide: days(30) },
+      after: { catalogue: days(40), aide: days(20) },
+    });
+  });
+
+  it('is given to one service at least, as an offer is', async () => {
+    await expect(grant([], { months: 1, days: 0 })).rejects.toThrow('one service at least');
+    await expect(
+      store.createOffer({ name: 'None', services: [], months: 1, days: 0, prices: { GBP: 100 }, createdBy: 'admin' }),
+    ).rejects.toThrow('one service at least');
+  });
+
+  it('is what offers add, each with its services, retired or not', async () => {
+    const offer = await store.createOffer({
+      name: 'Apps',
+      services: ['catalogue', 'aide', 'catalogue'],
+      months: 1,
+      days: 0,
+      prices: { GBP: 100 },
+      createdBy: 'admin',
+    });
+    expect(offer.services).toEqual(['aide', 'catalogue']);
+    expect((await store.offer(offer.id))?.services).toEqual(['aide', 'catalogue']);
+    expect((await store.retireOffer(offer.id, NOW))?.services).toEqual(['aide', 'catalogue']);
+    expect(await store.retireOffer(offer.id, NOW)).toBeUndefined();
+    expect(await store.activeOffers(NOW)).toEqual([]);
   });
 });

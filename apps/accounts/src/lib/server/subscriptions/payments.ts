@@ -11,7 +11,7 @@ import type { AuditStore } from '../accounts/audit.js';
 import type { KnownIdentities } from '../accounts/identities.js';
 import type { Logger } from '../log.js';
 import type { PaymentEvent } from './stripe.js';
-import type { SubscriptionStore } from './store.js';
+import type { Access, SubscriptionStore } from './store.js';
 
 /** Who the audit log names for what a payment provider did. */
 export const STRIPE_ACTOR = 'stripe';
@@ -62,6 +62,7 @@ export async function applyStripeEvent(event: PaymentEvent, deps: PaymentDeps): 
     externalRef: event.paymentIntent,
     providerAccount: event.mode,
     offerId: offer.id,
+    services: offer.services,
     amountPaid: event.amount,
     currencyPaid: event.currency,
     months: offer.months,
@@ -83,10 +84,23 @@ export async function applyStripeEvent(event: PaymentEvent, deps: PaymentDeps): 
       currency: event.currency,
       startsAt: made.startsAt.toISOString(),
       endsAt: made.endsAt.toISOString(),
+      spans: made.spans.map(({ service, startsAt, endsAt }) => ({
+        service,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+      })),
     },
   });
   return 'credited';
 }
+
+/**
+ * When access to each service ends, as the audit log records it.
+ * @param access - When it ends, by service
+ * @returns The same, in ISO 8601
+ */
+const isoOf = (access: Access) =>
+  Object.fromEntries(Object.entries(access).map(([service, end]) => [service, end.toISOString()]));
 
 /**
  * Applies a refund, or a dispute, to the credit its payment made. A refund takes back its share of the credit's time,
@@ -147,10 +161,10 @@ async function applyReversal(
     actorId: STRIPE_ACTOR,
     action: event.kind === 'refunded' ? 'payment.refund' : 'payment.dispute',
     subjectId: credit.userId,
-    before: { paidUntil: taken.before.toISOString(), refunded: credit.refundedAmount },
+    before: { access: isoOf(taken.before), refunded: credit.refundedAmount },
     after: {
       paymentIntent: event.paymentIntent,
-      paidUntil: taken.after.toISOString(),
+      access: isoOf(taken.after),
       days: taken.days,
       ...(event.kind === 'refunded' ? { refunded: event.refunded, amount } : { disputed: 'lost' }),
     },

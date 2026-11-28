@@ -21,10 +21,10 @@ export const GET: RequestHandler = async ({ locals, params }) => {
   // A credit goes with its user.
   /* v8 ignore next */
   if (buyer === undefined) error(404);
-  const [checkout, offer, subscription, sessions, audit, lastSession, access] = await Promise.all([
+  const [checkout, offer, serviceAccess, sessions, audit, lastSession, access] = await Promise.all([
     locals.subscriptions.checkoutOfCredit(credit.id),
     credit.offerId === null ? undefined : locals.subscriptions.offer(credit.offerId),
-    locals.subscriptions.status(credit.userId),
+    locals.subscriptions.access(credit.userId),
     locals.accounts.sessionsOf(credit.userId),
     locals.audit.recent({ limit: AUDIT_GIVEN, userId: credit.userId }),
     locals.access.lastSession(credit.userId),
@@ -43,7 +43,7 @@ export const GET: RequestHandler = async ({ locals, params }) => {
     checkout,
     offer,
     buyer,
-    subscription,
+    serviceAccess,
     sessions,
     audit,
     lastSession,
