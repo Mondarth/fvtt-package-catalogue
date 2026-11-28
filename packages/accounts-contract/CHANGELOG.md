@@ -1,3 +1,22 @@
+## [@mondarth/accounts-contract-v1.0.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-contract-v0.2.0...@mondarth/accounts-contract-v1.0.0) (2026-11-28)
+
+### ⚠ BREAKING CHANGES
+
+* **accounts-contract:** the internal API is at /internal/v2. An entitlement
+request takes a service, Accounts.entitlement(user, service) asks for
+one, and an entitlement names its service.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UA1qqNRDRFhNJN4hrKAt9A
+
+### Features
+
+* **accounts-contract:** ask what a user may use of a service ([a9cbffe](https://github.com/Mondarth/fvtt-package-catalogue/commit/a9cbffead9859ae1e6daacb5223e8fbbcd3da564))
+
+### Build System
+
+* **deps-dev:** Bump the vite group across 1 directory with 4 updates ([f46c87b](https://github.com/Mondarth/fvtt-package-catalogue/commit/f46c87b3b9f7db7aeb242fc854dead887f234215))
+
 ## [@mondarth/accounts-contract-v0.2.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-contract-v0.1.0...@mondarth/accounts-contract-v0.2.0) (2026-11-26)
 
 ### Features
