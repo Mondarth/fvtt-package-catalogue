@@ -1,7 +1,7 @@
 /**
  * The contract between Mondarth's accounts and the applications that use them, such as the catalogue and AIDE: who a
- * user's token is for, what their subscription entitles them to, and their use of a service, which is recorded against
- * fraud while a payment of theirs is disputed.
+ * user's token is for, what their subscription entitles them to of a service, such as `catalogue`, and their use of a
+ * service, which is recorded against fraud while a payment of theirs is disputed.
  *
  * An application depends on {@link Accounts} alone, never on the accounts' tables. In the catalogue today it is served
  * in the same process; once the accounts are an application of their own, it is served over their internal API, whose
@@ -12,7 +12,7 @@
 import { z } from 'zod';
 
 /** The version of the accounts' internal API, which its paths carry. */
-export const INTERNAL_API_VERSION = 1;
+export const INTERNAL_API_VERSION = 2;
 
 /** Where the accounts' internal API is, under their origin. */
 export const INTERNAL_API_ROOT = `/internal/v${String(INTERNAL_API_VERSION)}`;
@@ -29,7 +29,10 @@ export const INTERNAL_PATHS = {
   tokenUser: `${INTERNAL_API_ROOT}/token-user`,
   /** Who is signed in to the website by its cookies: {@link sessionUserRequest}, answered by {@link userResponse}. */
   sessionUser: `${INTERNAL_API_ROOT}/session-user`,
-  /** What a user's subscription entitles them to: {@link entitlementRequest}, answered by {@link entitlementSchema}. */
+  /**
+   * What a user's subscription entitles them to of a service: {@link entitlementRequest}, answered by
+   * {@link entitlementSchema}.
+   */
   entitlement: `${INTERNAL_API_ROOT}/entitlement`,
   /** A user's use of a service: {@link useRequest}, answered with no content. */
   use: `${INTERNAL_API_ROOT}/use`,
@@ -59,19 +62,30 @@ export const accountUserSchema = z.object({
 /** The user a token is for. */
 export type AccountUser = z.output<typeof accountUserSchema>;
 
-/** What a user's subscription entitles them to. */
+/**
+ * A service, as the accounts know it: its id, such as `catalogue`. Services form a tree, and access to one gives access
+ * to every one under it.
+ */
+export const serviceId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
+/** What a user's subscription entitles them to of a service. */
 export const entitlementSchema = z.object({
-  /** When the latest of their credits ends; none if there has never been one. */
+  /** The service. */
+  service: serviceId,
+  /**
+   * When their time on it ends, counting time on the services above it; none if they have never had it, or there is
+   * no such service.
+   */
   paidUntil: isoDate.nullable(),
-  /** Whether their credits subscribe them now. */
+  /** Whether their time gives them access to it now. */
   active: z.boolean(),
-  /** Whether Patreon subscribes them now. */
+  /** Whether Patreon gives them access to it now, by a tier mapped to it or to one above it. */
   patreon: z.boolean(),
-  /** Whether they may use what a subscription gives: subscribed, by credits or Patreon, or an admin. */
+  /** Whether they may use it: by their time or Patreon, or as an admin. */
   entitled: z.boolean(),
 });
 
-/** What a user's subscription entitles them to. */
+/** What a user's subscription entitles them to of a service. */
 export type Entitlement = z.output<typeof entitlementSchema>;
 
 /** A user's use of a service, from where and with what. */
@@ -100,8 +114,8 @@ export const sessionUserRequest = z.object({ cookie: z.string() });
 /** Who a token, or a request's cookies, are for: none if no session's, or one that has ended. */
 export const userResponse = z.object({ user: accountUserSchema.nullable() });
 
-/** Asks what a user's subscription entitles them to. */
-export const entitlementRequest = z.object({ user: accountUserSchema });
+/** Asks what a user's subscription entitles them to of a service. */
+export const entitlementRequest = z.object({ user: accountUserSchema, service: serviceId });
 
 /** Tells the accounts of a user's use of a service. */
 export const useRequest = z.object({ user: accountUserSchema, use: serviceUseSchema });
@@ -121,8 +135,8 @@ export interface Accounts {
   userOf(token: string): Promise<AccountUser | undefined>;
   /** Who is signed in to the website by a request's `Cookie` header, if anyone. */
   userOfSession(cookie: string): Promise<AccountUser | undefined>;
-  /** What a user's subscription entitles them to now. */
-  entitlement(user: AccountUser): Promise<Entitlement>;
+  /** What a user's subscription entitles them to of a service now, such as `catalogue`. */
+  entitlement(user: AccountUser, service: string): Promise<Entitlement>;
   /**
    * Tells the accounts a user used the service: their last session is kept from it, and, while a payment of theirs is
    * disputed, it is recorded, as evidence that they know of the service and use it.
