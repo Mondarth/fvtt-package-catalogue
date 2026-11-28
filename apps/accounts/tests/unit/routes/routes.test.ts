@@ -19,7 +19,7 @@ describe('the paths', () => {
     expect(isSitePath('/')).toBe(true);
     expect(isSitePath('/internally')).toBe(true);
     expect(isSitePath('/internal')).toBe(false);
-    expect(isSitePath('/internal/v1/use')).toBe(false);
+    expect(isSitePath('/internal/v2/use')).toBe(false);
     expect(isSitePath('/healthz')).toBe(false);
     expect(isSitePath('/webhooks/stripe')).toBe(false);
   });

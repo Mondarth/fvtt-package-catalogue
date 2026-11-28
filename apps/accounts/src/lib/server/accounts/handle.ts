@@ -8,7 +8,6 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { addressOf } from '../http/address.js';
 import { isSitePath, isWebhookPath } from '../http/paths.js';
 import { AUTH_PATH } from './auth.js';
-import { entitlementOf, subscribedBy } from '../subscriptions/entitlement.js';
 import { isAdmin } from './permissions.js';
 
 import type { AccessRecorder } from './access.js';
@@ -65,7 +64,6 @@ export function createAccountsHandle(auth: Auth, options: AccountsHandleOptions)
   const { accounts, providers, audit, adminUserIds, banNotices, subscriptions, patreon, stripe, access, identities } =
     options;
   const appOrigins = options.appOrigins ?? [];
-  const subscribed = subscribedBy(subscriptions, patreon);
   return async ({ event, resolve }) => {
     // No one, until the session says otherwise: an API request's error page, such as its 404, renders the website's
     // layout, which reads them.
@@ -105,7 +103,6 @@ export function createAccountsHandle(auth: Auth, options: AccountsHandleOptions)
     event.locals.user = found?.user ?? null;
     event.locals.session = found?.session ?? null;
     event.locals.isAdmin = found !== null && isAdmin(found.user, adminUserIds);
-    event.locals.entitlement = entitlementOf(subscribed, found?.user.id, event.locals.isAdmin);
     // Their own use of the site, recorded while a payment of theirs is disputed; not an admin's viewing it as them.
     if (found !== null && typeof found.session.impersonatedBy !== 'string') {
       const seen = {

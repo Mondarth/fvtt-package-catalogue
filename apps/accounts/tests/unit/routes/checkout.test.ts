@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { actions, load } from '../../../src/routes/subscription/+page.server.js';
 import { fakeEvent, noIdentities } from '../support/event.js';
 
+import type { PatreonChecker } from '../../../src/lib/server/subscriptions/patreon.js';
 import type { StripeGateway } from '../../../src/lib/server/subscriptions/stripe.js';
 import type { Checkout, Offer, SubscriptionStore } from '../../../src/lib/server/subscriptions/store.js';
 
@@ -243,7 +244,6 @@ describe('the subscription page, where the catalogue sells through Stripe', () =
           user: USER as never,
           session: {} as never,
           isAdmin: false,
-          entitlement: () => Promise.resolve({ paidUntil: null, active: false, patreon: false, entitled: false }),
           subscriptions: {
             history: () => Promise.resolve([]),
             access: () => Promise.resolve({}),
@@ -460,7 +460,6 @@ describe('how each purchase stands with refunds, on the subscription page', () =
           user: USER as never,
           session: {} as never,
           isAdmin: false,
-          entitlement: () => Promise.resolve({ paidUntil: null, active: false, patreon: false, entitled: false }),
           subscriptions: {
             history: () => Promise.resolve(credits.map(credit => ({ spans: [], ...credit }))),
             access: () => Promise.resolve({}),
@@ -646,8 +645,19 @@ describe("a purchase's refund, as its buyer sees it before confirming", () => {
           session: {} as never,
           isAdmin: false,
           stripe: fakeStripe(),
-          entitlement: () =>
-            Promise.resolve({ paidUntil: credit.endsAt, active: true, patreon: false, entitled: true, ...subscribed }),
+          // Patreon, giving Apps, for a patron, or the AIDE alone.
+          ...(subscribed.patreon !== undefined && {
+            patreon: {
+              status: () =>
+                Promise.resolve({
+                  linked: true,
+                  subscribed: true,
+                  services: subscribed.patreon === true ? ['apps'] : ['aide'],
+                  membership: null,
+                }),
+              tiers: () => Promise.resolve([]),
+            } as unknown as PatreonChecker,
+          }),
           subscriptions: {
             history: () => Promise.resolve([credit]),
             access: () => Promise.resolve(end === null ? {} : { catalogue: end }),
@@ -686,6 +696,8 @@ describe("a purchase's refund, as its buyer sees it before confirming", () => {
 
   it('ends nothing for a patron Patreon subscribes, or an admin', async () => {
     expect(await previewed({}, { patreon: true })).toMatchObject({ endsSubscription: false });
+    // Patreon giving another service alone still leaves the purchase's to end.
+    expect(await previewed({}, { patreon: false })).toMatchObject({ endsSubscription: true });
     expect(await previewed({}, {}, { isAdmin: true })).toMatchObject({ endsSubscription: false });
     expect(await previewed({}, { paidUntil: null })).toMatchObject({ endsSubscription: true });
   });
