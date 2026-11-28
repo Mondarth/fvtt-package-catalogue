@@ -1,3 +1,22 @@
+## [@mondarth/accounts-v0.6.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.5.0...@mondarth/accounts-v0.6.0) (2026-11-28)
+
+### Features
+
+* **accounts:** add eligibilities, a tree admins add to ([3a5cb2a](https://github.com/Mondarth/fvtt-package-catalogue/commit/3a5cb2a7ec3b460845855bf8dd68411edeb2ceb9))
+* **accounts:** answer what a user may use of each service ([40dde58](https://github.com/Mondarth/fvtt-package-catalogue/commit/40dde580cf8bb2ffef16397e2bf04ebb37f94ca4))
+* **accounts:** give time to each service, not to one subscription ([7c540dd](https://github.com/Mondarth/fvtt-package-catalogue/commit/7c540dd39c983b3209d06cbe7b367dd0fe4e8a33))
+* **accounts:** map Patreon tiers to services, not a least pledge ([548047a](https://github.com/Mondarth/fvtt-package-catalogue/commit/548047a01cb5710f45bae82614e7186ccb2a0179))
+* **accounts:** require a service's name, id and description ([84f3bb5](https://github.com/Mondarth/fvtt-package-catalogue/commit/84f3bb531aaea777be5db3a20709959a412f49db))
+
+### Bug Fixes
+
+* **accounts:** offer introductory time per service in the Terms ([e817c4d](https://github.com/Mondarth/fvtt-package-catalogue/commit/e817c4da94900305c239fc6a8c43705ce948e552))
+
+### Build System
+
+* **deps-dev:** Bump the svelte group across 1 directory with 6 updates ([eea26ee](https://github.com/Mondarth/fvtt-package-catalogue/commit/eea26eed460fe4c9d2c83ed6310923c88ff96836))
+* **deps-dev:** Bump the vite group across 1 directory with 4 updates ([f46c87b](https://github.com/Mondarth/fvtt-package-catalogue/commit/f46c87b3b9f7db7aeb242fc854dead887f234215))
+
 ## [@mondarth/accounts-v0.5.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.4.0...@mondarth/accounts-v0.5.0) (2026-11-27)
 
 ### Features
