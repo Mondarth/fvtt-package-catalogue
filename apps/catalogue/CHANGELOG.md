@@ -1,3 +1,14 @@
+## [@mondarth/fvtt-package-catalogue-v0.17.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.16.0...@mondarth/fvtt-package-catalogue-v0.17.0) (2026-11-28)
+
+### Features
+
+* **accounts:** answer what a user may use of each service ([40dde58](https://github.com/Mondarth/fvtt-package-catalogue/commit/40dde580cf8bb2ffef16397e2bf04ebb37f94ca4))
+
+### Build System
+
+* **deps-dev:** Bump the svelte group across 1 directory with 6 updates ([eea26ee](https://github.com/Mondarth/fvtt-package-catalogue/commit/eea26eed460fe4c9d2c83ed6310923c88ff96836))
+* **deps-dev:** Bump the vite group across 1 directory with 4 updates ([f46c87b](https://github.com/Mondarth/fvtt-package-catalogue/commit/f46c87b3b9f7db7aeb242fc854dead887f234215))
+
 ## [@mondarth/fvtt-package-catalogue-v0.16.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.15.0...@mondarth/fvtt-package-catalogue-v0.16.0) (2026-11-27)
 
 ### Features
