@@ -30,6 +30,7 @@ describe('Dependabot', () => {
   it.each([
     ['npm', '@types/node'],
     ['npm', 'conventional-changelog-conventionalcommits'],
+    ['npm', 'semantic-release'],
     ['docker', 'node'],
     ['docker-compose', 'postgres'],
   ])('leaves major updates of %s %s to be made by hand', (ecosystem, dependency) => {
