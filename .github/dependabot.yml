@@ -17,6 +17,10 @@ updates:
       # so releases could not write their notes (tests/config/release-notes.test.ts). Lift this once it upgrades.
       - dependency-name: conventional-changelog-conventionalcommits
         update-types: ['version-update:semver-major']
+      # Version 26 needs Node.js 26.13 or later, and the project runs Node.js 24 (.nvmrc, engines): its release failed.
+      # Moved by hand with Node.js, with the preset above.
+      - dependency-name: semantic-release
+        update-types: ['version-update:semver-major']
     groups:
       svelte:
         patterns: ['svelte', 'svelte-check', '@sveltejs/*', '@testing-library/*', 'happy-dom']
