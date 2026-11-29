@@ -26,6 +26,12 @@ test('the home page is the catalogue, browsed, and the bar sends a visitor to si
   await page.getByRole('button', { name: en.browse_drawer_label }).click();
   const list = page.getByRole('region', { name: en.browse_list_heading });
   await expect(list.getByRole('heading', { level: 3 })).toHaveText(['Dungeons & Dragons Fifth Edition', 'E2E module']);
+  // What signing in gives, above the list: its link signs in, then goes on to claim the free month.
+  const banner = page.getByRole('region', { name: en.sign_in_banner_heading });
+  await expect(banner.getByRole('link', { name: en.sign_in_banner_claim })).toHaveAttribute(
+    'href',
+    `${ACCOUNTS_URL}/?next=${encodeURIComponent(`/subscription?next=${encodeURIComponent(`${E2E_URL}/`)}&from=catalogue`)}`,
+  );
   // The Terms, what is stored, and the API, at the foot of the page, the accounts' with the way back here.
   const foot = page.getByRole('contentinfo');
   const back = `?next=${encodeURIComponent(`${E2E_URL}/`)}&from=catalogue`;

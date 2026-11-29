@@ -118,5 +118,11 @@
   "browse_next": "Siguiente",
   "browse_page_of": "Página {page} de {pages}",
   "browse_drawer_label": "Búsqueda y filtros",
-  "browse_drawer_resize": "Redimensionar la búsqueda y los filtros"
+  "browse_drawer_resize": "Redimensionar la búsqueda y los filtros",
+  "sign_in_banner_heading": "Inicia sesión y tu primer mes es gratis",
+  "sign_in_banner_lede": "Una cuenta de Mondarth no cuesta nada. Inicia sesión, reclama un mes de suscripción gratis y obtén:",
+  "sign_in_benefit_emma": "La extensión de navegador de EMMA, con el catálogo buscando las actualizaciones para tus servidores de Foundry VTT",
+  "sign_in_benefit_workspace": "Un espacio de trabajo propio aquí, con sus proyectos y avisos a medida que se añadan",
+  "sign_in_banner_note": "El mes gratis es para una cuenta que nunca ha tenido una suscripción, una vez por persona.",
+  "sign_in_banner_claim": "Inicia sesión y reclama tu mes gratis"
 }

@@ -34,10 +34,10 @@ describe('the home page', () => {
     premium: false,
     versions: ['5.2.1', '5.0.4'],
   } as const;
-  const home = () =>
+  const home = (signedIn: typeof USER | null = null) =>
     render(Home, {
       data: {
-        signedIn: null,
+        signedIn,
         accountsSite: SITE,
         filters: { ...NO_FILTERS, query: 'dice' },
         options: { generations: [13], systems: [], tags: [{ id: 'dice', count: 1 }] },
@@ -61,6 +61,21 @@ describe('the home page', () => {
     expect(within(list).getByRole('button', { name: 'Dice So Nice!' })).toBeInTheDocument();
     // The next page keeps the search.
     expect(within(list).getByRole('link', { name: en.browse_next })).toHaveAttribute('href', '/?q=dice&page=2');
+  });
+
+  it('tells a visitor what signing in gives, signing them in for the free month, and not a user signed in', () => {
+    state.page.url = new URL('https://catalogue.example.org/?q=dice');
+    const { unmount } = home();
+    const banner = screen.getByRole('region', { name: en.sign_in_banner_heading });
+    const back = encodeURIComponent('https://catalogue.example.org/?q=dice');
+    expect(within(banner).getByRole('link', { name: en.sign_in_banner_claim })).toHaveAttribute(
+      'href',
+      `${SITE}/?next=${encodeURIComponent(`/subscription?next=${back}&from=catalogue`)}`,
+    );
+    unmount();
+    state.page.url = new URL('https://catalogue.example.org/');
+    home(USER);
+    expect(screen.queryByRole('region', { name: en.sign_in_banner_heading })).not.toBeInTheDocument();
   });
 
   it("asks the catalogue for a release's details as its entry is opened", async () => {
