@@ -188,8 +188,14 @@ export function buildIndex(
         },
       ];
     })
-    // By title, as a reader would look one up: neither case nor punctuation, as "(Discontinued)", counts.
-    .sort((a, b) => a.entry.title.localeCompare(b.entry.title, 'en', { sensitivity: 'base', ignorePunctuation: true }));
+    // By title, as a reader would look one up: from its first letter or digit, so that neither what comes before it,
+    // as "(Discontinued)" or an emoji, nor case nor punctuation counts.
+    .sort((a, b) =>
+      sortKey(a.entry.title).localeCompare(sortKey(b.entry.title), 'en', {
+        sensitivity: 'base',
+        ignorePunctuation: true,
+      }),
+    );
   const tagCounts = new Map<string, number>();
   for (const { entry } of packages) for (const tag of entry.tags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
   return {
@@ -206,6 +212,13 @@ export function buildIndex(
     },
   };
 }
+
+/**
+ * A title, as it is sorted by: from its first letter or digit, or whole if it has none.
+ * @param title - The title
+ * @returns What it sorts by
+ */
+const sortKey = (title: string): string => title.replace(/^[^\p{L}\p{N}]+(?=[\p{L}\p{N}])/u, '');
 
 /** The index made, by store, and when: kept for `INDEX_MAX_AGE`, and made once however many ask for it meanwhile. */
 const indexes = new WeakMap<CatalogueStore, { readonly at: number; readonly index: Promise<BrowseIndex> }>();

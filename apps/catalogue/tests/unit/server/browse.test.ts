@@ -132,6 +132,20 @@ describe('the index', () => {
     });
   });
 
+  it('sorts titles from their first letter or digit, whatever comes before it', () => {
+    const sorted = buildIndex(
+      [
+        listed('wheel', { title: '☯ Wheel Of Destiny' }),
+        listed('timeline', { title: '⏳ Timeline Builder' }),
+        listed('alpha', { title: 'alpha' }),
+        listed('stars', { title: '★★★' }),
+      ],
+      [],
+      [],
+    );
+    expect(sorted.packages.map(pkg => pkg.entry.id)).toEqual(['stars', 'alpha', 'timeline', 'wheel']);
+  });
+
   it('names a package by its ID when the listing gives no title, and gives no author or summary it has not', () => {
     const [pkg] = buildIndex([listed('untitled', { title: null, summary: '  ', author: '<i></i>' })], [], []).packages;
     expect(pkg?.entry).toMatchObject({ title: 'untitled', summary: null, author: null });
