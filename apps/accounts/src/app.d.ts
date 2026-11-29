@@ -10,6 +10,9 @@ import type { SubscriptionStore } from '#lib/server/subscriptions/store.js';
 import type { Logger } from '#lib/server/log.js';
 
 declare global {
+  /** The accounts' version, from package.json at build time. */
+  const __ACCOUNTS_VERSION__: string;
+
   namespace App {
     interface Locals {
       /** Identifies the request in the logs and in error responses. */

@@ -127,5 +127,6 @@
   "browse_tags_less": "Show fewer tags",
   "browse_more": "More packages",
   "browse_loading_more": "Loading more packages…",
-  "browse_more_failed": "More packages could not be loaded."
+  "browse_more_failed": "More packages could not be loaded.",
+  "footer_version": "Version {version}"
 }

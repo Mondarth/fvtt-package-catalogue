@@ -51,7 +51,8 @@
       links={[
         { href: resolve('/terms'), label: m.terms_link() },
         { href: resolve('/privacy'), label: m.privacy_link() },
-      ]} />
+      ]}
+      version={{ number: __ACCOUNTS_VERSION__, label: m.footer_version({ version: __ACCOUNTS_VERSION__ }) }} />
   {/snippet}
 </AppShell>
 

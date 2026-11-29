@@ -51,6 +51,9 @@ export default defineConfig(
       globals: { ...globals.browser },
       parserOptions: { parser: ts.parser },
     },
+    // TypeScript, through svelte-check, knows every name, the globals an app declares among them (app.d.ts), as
+    // typescript-eslint advises: no-undef knows only those listed here.
+    rules: { 'no-undef': 'off' },
   },
   // The packages' public surface is documented in TSDoc.
   {

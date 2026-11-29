@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
+import manifest from '../../../package.json';
 import Error from '../../../src/routes/+error.svelte';
 import Layout from '../../../src/routes/+layout.svelte';
 import Page from '../../../src/routes/+page.svelte';
@@ -104,6 +105,9 @@ describe('the layout', () => {
     const foot = screen.getByRole('contentinfo');
     expect(within(foot).getByRole('link', { name: en.terms_link })).toHaveAttribute('href', '/terms');
     expect(within(foot).getByRole('link', { name: en.privacy_link })).toHaveAttribute('href', '/privacy');
+    // And the accounts' version, from package.json, at the far right.
+    expect(within(foot).getByText(`v${manifest.version}`)).toBeInTheDocument();
+    expect(within(foot).getByText(en.footer_version.replace('{version}', manifest.version))).toBeInTheDocument();
   });
 
   it('says a machine translated page was translated by machine', () => {

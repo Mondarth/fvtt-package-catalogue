@@ -127,5 +127,6 @@
   "browse_tags_less": "Mostrar menos etiquetas",
   "browse_more": "Más paquetes",
   "browse_loading_more": "Cargando más paquetes…",
-  "browse_more_failed": "No se han podido cargar más paquetes."
+  "browse_more_failed": "No se han podido cargar más paquetes.",
+  "footer_version": "Versión {version}"
 }
