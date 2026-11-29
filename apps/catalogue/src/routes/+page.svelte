@@ -9,14 +9,14 @@
 
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { filtersQuery } from '#lib/browse.js';
+  import { filtersQuery, PAGE_PARAM } from '#lib/browse.js';
   import { BROWSE_DRAWER_ID, getBrowseDrawer } from '#lib/browse-drawer.js';
   import PackageList from '#lib/components/browse/PackageList.svelte';
   import SearchFilters from '#lib/components/browse/SearchFilters.svelte';
   import SignInBanner from '#lib/components/browse/SignInBanner.svelte';
   import { m } from '#lib/paraglide/messages.js';
 
-  import type { LoadDetails, ReleaseDetails } from '#lib/browse.js';
+  import type { BrowseResults, LoadDetails, ReleaseDetails } from '#lib/browse.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -31,6 +31,18 @@
       `/subscription?next=${encodeURIComponent(page.url.href)}&from=catalogue`,
     )}`,
   );
+
+  /**
+   * A page of the results of the search and filters shown, from the catalogue, as the list scrolls on.
+   * @param page - Which page
+   * @returns It
+   */
+  const loadPage = async (page: number): Promise<BrowseResults> => {
+    const query = [filtersQuery(data.filters), `${PAGE_PARAM}=${String(page)}`].filter(Boolean).join('&');
+    const response = await fetch(`${resolve('/browse/results')}?${query}`);
+    if (!response.ok) throw new Error(`The page could not be had: ${String(response.status)}`);
+    return (await response.json()) as BrowseResults;
+  };
 
   /** A release's details, from the catalogue. */
   const loadDetails: LoadDetails = async (entry, version) => {
@@ -64,7 +76,8 @@
         page={data.results.page}
         pages={data.results.pages}
         query={filtersQuery(data.filters)}
-        {loadDetails} />
+        {loadDetails}
+        {loadPage} />
     {/key}
   </DrawerLayout>
 </div>
