@@ -19,9 +19,14 @@ export interface BrowseFilters {
   readonly systemMin: string;
   /** The newest version of that game system a release must work with. */
   readonly systemMax: string;
-  /** The Foundry VTT listing's tags; a package with any of them qualifies. */
+  /** The Foundry VTT listing's tags. */
   readonly tags: readonly string[];
+  /** Whether a package qualifies with any of the tags, or only with all of them. */
+  readonly tagMatch: TagMatch;
 }
+
+/** How a package's tags must meet those chosen: with any of them, or all. */
+export type TagMatch = 'any' | 'all';
 
 /** No search and no filters: every package. */
 export const NO_FILTERS: BrowseFilters = {
@@ -32,6 +37,7 @@ export const NO_FILTERS: BrowseFilters = {
   systemMin: '',
   systemMax: '',
   tags: [],
+  tagMatch: 'any',
 };
 
 /** The URL's parameter for each filter: short, as they are seen and shared. */
@@ -43,6 +49,7 @@ export const PARAMS = {
   systemMin: 'system-min',
   systemMax: 'system-max',
   tags: 'tag',
+  tagMatch: 'tag-match',
 } as const satisfies Record<keyof BrowseFilters, string>;
 
 /** The longest a version, an ID or the search may be: more is no version, and only a burden. */
@@ -83,6 +90,7 @@ export function readFilters(params: URLSearchParams): BrowseFilters {
     systemMin: text(params.get(PARAMS.systemMin)),
     systemMax: text(params.get(PARAMS.systemMax)),
     tags: [...new Set(tags)].sort(),
+    tagMatch: params.get(PARAMS.tagMatch) === 'all' ? 'all' : 'any',
   };
 }
 
@@ -96,6 +104,8 @@ export function filtersQuery(filters: BrowseFilters): string {
   for (const key of ['query', 'coreMin', 'coreMax', 'system', 'systemMin', 'systemMax'] as const)
     if (filters[key] !== '') params.set(PARAMS[key], filters[key]);
   for (const tag of filters.tags) params.append(PARAMS.tags, tag);
+  // Any is the default, and goes without saying.
+  if (filters.tagMatch === 'all') params.set(PARAMS.tagMatch, 'all');
   return params.toString();
 }
 

@@ -100,5 +100,8 @@
   "tag_tools": "Tools",
   "tag_translation": "Translation",
   "tag_visuals": "Visuals",
-  "tag_zero_ai": "No AI"
+  "tag_zero_ai": "No AI",
+  "browse_tag_match": "Match",
+  "browse_tag_match_any": "Any of them",
+  "browse_tag_match_all": "All of them"
 }

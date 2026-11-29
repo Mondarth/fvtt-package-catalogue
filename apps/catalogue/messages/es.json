@@ -100,5 +100,8 @@
   "tag_tools": "Herramientas",
   "tag_translation": "Traducción",
   "tag_visuals": "Visuales",
-  "tag_zero_ai": "Sin IA"
+  "tag_zero_ai": "Sin IA",
+  "browse_tag_match": "Coincidir con",
+  "browse_tag_match_any": "Cualquiera",
+  "browse_tag_match_all": "Todas"
 }

@@ -22,7 +22,16 @@ describe('the search and filters in the URL', () => {
       systemMin: '5.0.0',
       systemMax: '5.x',
       tags: ['dice', 'sheets'],
+      tagMatch: 'any',
     });
+  });
+
+  it('match any of the tags, unless all are asked for', () => {
+    expect(readFilters(new URLSearchParams('tag=dice&tag-match=all')).tagMatch).toBe('all');
+    expect(readFilters(new URLSearchParams('tag=dice&tag-match=any')).tagMatch).toBe('any');
+    expect(readFilters(new URLSearchParams('tag=dice&tag-match=both')).tagMatch).toBe('any');
+    expect(filtersQuery({ ...NO_FILTERS, tags: ['dice'], tagMatch: 'all' })).toBe('tag=dice&tag-match=all');
+    expect(filtersQuery({ ...NO_FILTERS, tags: ['dice'] })).toBe('tag=dice');
   });
 
   it('leave out what is not a filter', () => {

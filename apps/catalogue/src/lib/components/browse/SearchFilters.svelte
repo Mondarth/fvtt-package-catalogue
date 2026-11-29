@@ -98,6 +98,15 @@
   {#if options.tags.length > 0}
     <fieldset>
       <legend>{m.browse_tags_legend()}</legend>
+      <fieldset class="match">
+        <legend>{m.browse_tag_match()}</legend>
+        {#each [['any', m.browse_tag_match_any()], ['all', m.browse_tag_match_all()]] as const as [match, label] (match)}
+          <label>
+            <input type="radio" name={PARAMS.tagMatch} value={match} checked={filters.tagMatch === match} />
+            {label}
+          </label>
+        {/each}
+      </fieldset>
       <ul class="tags">
         {#each options.tags as tag (tag.id)}
           <li>
@@ -157,6 +166,29 @@
 
   .range :global(.field) {
     justify-items: stretch;
+  }
+
+  .match {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mdr-space-1) var(--mdr-space-4);
+    align-items: center;
+  }
+
+  /* Over its choices as a field's label is, not as the filters' headings are. */
+  .match legend {
+    margin-block-end: var(--mdr-space-1);
+    color: var(--mdr-color-text);
+    font-size: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .match label {
+    display: inline-flex;
+    gap: var(--mdr-space-1);
+    align-items: center;
+    cursor: pointer;
   }
 
   .tags {
