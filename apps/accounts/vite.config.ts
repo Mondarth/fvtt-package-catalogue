@@ -87,6 +87,9 @@ export default defineConfig({
           environment: 'node',
           include: ['tests/unit/**/*.test.ts'],
           exclude: ['tests/unit/**/*.svelte.test.ts'],
+          // A test file's first database starts PostgreSQL in-process (tests/unit/support/pglite.ts), which takes
+          // seconds, the more on a CI runner busy with every package's tests at once; the rest are clones of it.
+          hookTimeout: 30_000,
         },
       },
       {
