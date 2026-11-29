@@ -2,7 +2,8 @@
   The frame of every page: a link to skip to the page's content, the header (the logo, and the top bar once signed
   in), the page itself in its main landmark, and the footer. An application's frame takes the window's whole width,
   with a side gutter that grows with it; a page meant to be read, such as the Terms, keeps its text to a readable width
-  within it (`Prose`).
+  within it (`Prose`). With `fill`, as for an application's workspace, it is the window's height, and the page fills
+  what the header and footer leave, edge to edge, for a `DrawerLayout` and `SplitPanes` to share.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -14,15 +15,19 @@
     footer?: Snippet;
     /** The page. */
     children: Snippet;
+    /** Whether the page fills the window's height, edge to edge, below the header. */
+    fill?: boolean;
   }
 
-  let { skipLabel, header, footer, children }: Props = $props();
+  let { skipLabel, header, footer, children, fill = false }: Props = $props();
 </script>
 
-<a class="skip" href="#main">{skipLabel}</a>
-<header class="frame">{@render header()}</header>
-<main id="main" class="frame" tabindex="-1">{@render children()}</main>
-{#if footer}<footer class="frame">{@render footer()}</footer>{/if}
+<div class={['shell', { fill }]}>
+  <a class="skip" href="#main">{skipLabel}</a>
+  <header class="frame">{@render header()}</header>
+  <main id="main" class="frame" tabindex="-1">{@render children()}</main>
+  {#if footer}<footer class="frame">{@render footer()}</footer>{/if}
+</div>
 
 <style>
   .frame {
@@ -45,6 +50,24 @@
 
   main:focus {
     outline: none;
+  }
+
+  /* Filling the window: the page takes what the header and footer leave, and scrolls within itself. */
+  .fill {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  .fill header {
+    flex: none;
+  }
+
+  .fill main {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    border-top: var(--mdr-border-width-thin) solid var(--mdr-color-border);
   }
 
   footer {
