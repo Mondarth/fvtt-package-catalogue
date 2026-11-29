@@ -161,5 +161,7 @@
   "restore_button_label": "Restaurar {name}",
   "restore_close": "Cerrar",
   "saved_filter_restored": "{name} restaurado.",
-  "saved_filters_actions": "Acciones de tus filtros guardados"
+  "saved_filters_actions": "Acciones de tus filtros guardados",
+  "project_name": "Proyecto {number}",
+  "hypothetical_name": "Hipótesis {number}"
 }

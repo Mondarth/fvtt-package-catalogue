@@ -21,6 +21,7 @@ import {
 import { sql } from 'drizzle-orm';
 
 import type { Compatibility, ConsistencyReport } from '@mondarth/fvtt-package-catalogue-contract';
+import type { ProjectSetup } from '../../projects.js';
 import type { ListedVersion } from '../refresh.js';
 
 export const packageType = pgEnum('package_type', ['module', 'system', 'world']);
@@ -259,6 +260,40 @@ export const savedFilters = pgTable(
     deletedAt: timestamp({ withTimezone: true }),
   },
   table => [index().on(table.userId)],
+);
+
+/**
+ * A subscriber's project: its base setup, as `ProjectSetup` (lib/projects.ts) gives it. One deleted is kept a while,
+ * marked, so that its deleting can be undone, its hypotheticals with it.
+ */
+export const projects = pgTable(
+  'projects',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    /** The user's id, as the accounts give it. */
+    userId: text().notNull(),
+    name: text().notNull(),
+    base: jsonb().$type<ProjectSetup>().notNull(),
+    createdAt,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  table => [index().on(table.userId)],
+);
+
+/** A setup a project might become, which the catalogue plans the way to; one deleted is kept a while, marked. */
+export const hypotheticals = pgTable(
+  'hypotheticals',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    projectRef: integer()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    setup: jsonb().$type<ProjectSetup>().notNull(),
+    createdAt,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  table => [index().on(table.projectRef)],
 );
 
 /**

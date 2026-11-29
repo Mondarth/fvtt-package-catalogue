@@ -31,6 +31,8 @@ import {
   packages,
   relationships,
   releases,
+  hypotheticals,
+  projects,
   savedFilters,
   sourceGaps,
   syncRuns,
@@ -185,6 +187,17 @@ function gapOf(row: GapRow): SourceGap {
  * @returns The store
  */
 export function drizzleStore(db: Database): CatalogueStore {
+  /**
+   * The ids of a user's projects, but those deleted, as a subquery: what their hypotheticals are theirs by.
+   * @param userId - The user
+   * @returns The subquery
+   */
+  const ownedBy = (userId: string) =>
+    db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.userId, userId), isNull(projects.deletedAt)));
+
   async function releasesOfEach(refs: readonly PackageRef[]): Promise<Map<string, PackageReleases>> {
     const found = new Map<string, PackageReleases>();
     if (refs.length === 0) return found;
@@ -590,6 +603,171 @@ export function drizzleStore(db: Database): CatalogueStore {
         .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId), gte(savedFilters.deletedAt, since)))
         .returning({ id: savedFilters.id });
       return restored.length > 0;
+    },
+
+    async projects(userId) {
+      const owned = await db
+        .select({ id: projects.id, name: projects.name, base: projects.base })
+        .from(projects)
+        .where(and(eq(projects.userId, userId), isNull(projects.deletedAt)))
+        .orderBy(asc(projects.id));
+      if (owned.length === 0) return [];
+      const kept = await db
+        .select({
+          id: hypotheticals.id,
+          projectRef: hypotheticals.projectRef,
+          name: hypotheticals.name,
+          setup: hypotheticals.setup,
+        })
+        .from(hypotheticals)
+        .where(
+          and(
+            inArray(
+              hypotheticals.projectRef,
+              owned.map(project => project.id),
+            ),
+            isNull(hypotheticals.deletedAt),
+          ),
+        )
+        .orderBy(asc(hypotheticals.id));
+      const of = Map.groupBy(kept, hypothetical => hypothetical.projectRef);
+      return owned.map(project => ({
+        ...project,
+        hypotheticals: (of.get(project.id) ?? []).map(({ id, name, setup }) => ({ id, name, setup })),
+      }));
+    },
+
+    async createProject(userId, { name, base }) {
+      const [made] = await db
+        .insert(projects)
+        .values({ userId, name, base })
+        .returning({ id: projects.id, name: projects.name, base: projects.base });
+      /* v8 ignore next -- an insert of one row returns one */
+      if (made === undefined) throw new Error('The project was not made');
+      return { ...made, hypotheticals: [] };
+    },
+
+    async updateProject(userId, id, change) {
+      const changed = await db
+        .update(projects)
+        .set(change)
+        .where(and(eq(projects.id, id), eq(projects.userId, userId), isNull(projects.deletedAt)))
+        .returning({ id: projects.id });
+      return changed.length > 0;
+    },
+
+    async deleteProject(userId, id, at) {
+      // Those deleted more than a day ago can be undone no more: projects, with their hypotheticals, and hypotheticals.
+      const since = restorableSince(at);
+      await db.delete(projects).where(and(eq(projects.userId, userId), lt(projects.deletedAt, since)));
+      await db
+        .delete(hypotheticals)
+        .where(and(inArray(hypotheticals.projectRef, ownedBy(userId)), lt(hypotheticals.deletedAt, since)));
+      const deleted = await db
+        .update(projects)
+        .set({ deletedAt: at })
+        .where(and(eq(projects.id, id), eq(projects.userId, userId), isNull(projects.deletedAt)))
+        .returning({ id: projects.id });
+      return deleted.length > 0;
+    },
+
+    async restoreProject(userId, id, since) {
+      const restored = await db
+        .update(projects)
+        .set({ deletedAt: null })
+        .where(and(eq(projects.id, id), eq(projects.userId, userId), gte(projects.deletedAt, since)))
+        .returning({ id: projects.id });
+      return restored.length > 0;
+    },
+
+    async deletedProjects(userId, since) {
+      const rows = await db
+        .select({ id: projects.id, name: projects.name, deletedAt: projects.deletedAt })
+        .from(projects)
+        .where(and(eq(projects.userId, userId), gte(projects.deletedAt, since)))
+        .orderBy(desc(projects.deletedAt), desc(projects.id));
+      return rows.map(({ deletedAt, ...project }) => ({
+        ...project,
+        /* v8 ignore next -- every row the query gives was deleted, since the time given */
+        deletedAt: (deletedAt ?? since).toISOString(),
+      }));
+    },
+
+    async createHypothetical(userId, projectId, { name, setup }) {
+      const [project] = await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, projectId), eq(projects.userId, userId), isNull(projects.deletedAt)));
+      if (project === undefined) return undefined;
+      const [made] = await db
+        .insert(hypotheticals)
+        .values({ projectRef: project.id, name, setup })
+        .returning({ id: hypotheticals.id, name: hypotheticals.name, setup: hypotheticals.setup });
+      return made;
+    },
+
+    async updateHypothetical(userId, id, change) {
+      const changed = await db
+        .update(hypotheticals)
+        .set(change)
+        .where(
+          and(
+            eq(hypotheticals.id, id),
+            inArray(hypotheticals.projectRef, ownedBy(userId)),
+            isNull(hypotheticals.deletedAt),
+          ),
+        )
+        .returning({ id: hypotheticals.id });
+      return changed.length > 0;
+    },
+
+    async deleteHypothetical(userId, id, at) {
+      const deleted = await db
+        .update(hypotheticals)
+        .set({ deletedAt: at })
+        .where(
+          and(
+            eq(hypotheticals.id, id),
+            inArray(hypotheticals.projectRef, ownedBy(userId)),
+            isNull(hypotheticals.deletedAt),
+          ),
+        )
+        .returning({ id: hypotheticals.id });
+      return deleted.length > 0;
+    },
+
+    async restoreHypothetical(userId, id, since) {
+      const restored = await db
+        .update(hypotheticals)
+        .set({ deletedAt: null })
+        .where(
+          and(
+            eq(hypotheticals.id, id),
+            inArray(hypotheticals.projectRef, ownedBy(userId)),
+            gte(hypotheticals.deletedAt, since),
+          ),
+        )
+        .returning({ id: hypotheticals.id });
+      return restored.length > 0;
+    },
+
+    async deletedHypotheticals(userId, projectId, since) {
+      const rows = await db
+        .select({ id: hypotheticals.id, name: hypotheticals.name, deletedAt: hypotheticals.deletedAt })
+        .from(hypotheticals)
+        .where(
+          and(
+            eq(hypotheticals.projectRef, projectId),
+            inArray(hypotheticals.projectRef, ownedBy(userId)),
+            gte(hypotheticals.deletedAt, since),
+          ),
+        )
+        .orderBy(desc(hypotheticals.deletedAt), desc(hypotheticals.id));
+      return rows.map(({ deletedAt, ...hypothetical }) => ({
+        ...hypothetical,
+        /* v8 ignore next -- every row the query gives was deleted, since the time given */
+        deletedAt: (deletedAt ?? since).toISOString(),
+      }));
     },
 
     async browseReleases() {

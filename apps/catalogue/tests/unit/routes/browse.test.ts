@@ -60,6 +60,8 @@ describe('the home page', () => {
       },
       savedFilters: null,
       deletedFilters: null,
+      projects: null,
+      deletedProjects: null,
     });
   });
 });
@@ -80,6 +82,9 @@ describe('the home page, for someone signed in', () => {
     expect(store.savedFilters).toHaveBeenCalledWith('user-ada');
     // Those deleted in the last day.
     expect(store.deletedFilters).toHaveBeenCalledWith('user-ada', expect.any(Date));
+    expect(result).toMatchObject({ projects: [], deletedProjects: [] });
+    expect(store.projects).toHaveBeenCalledWith('user-ada');
+    expect(store.deletedProjects).toHaveBeenCalledWith('user-ada', expect.any(Date));
   });
 });
 
