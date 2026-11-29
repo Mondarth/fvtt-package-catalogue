@@ -12,12 +12,13 @@ import {
 describe('the search and filters in the URL', () => {
   it('are read, trimmed, with tags lower-cased, unique and sorted', () => {
     const params = new URLSearchParams(
-      'q=+dice+&core-min=012&core-max=13&system=dnd5e&system-min=5.0.0&system-max=5.x&tag=Sheets&tag=dice&tag=sheets&tag=+',
+      'q=+dice+&type=module&core-min=012&core-max=13.0351&system=dnd5e&system-min=5.0.0&system-max=5.x&tag=Sheets&tag=dice&tag=sheets&tag=+',
     );
     expect(readFilters(params)).toEqual({
       query: 'dice',
+      type: 'module',
       coreMin: '12',
-      coreMax: '13',
+      coreMax: '13.351',
       system: 'dnd5e',
       systemMin: '5.0.0',
       systemMax: '5.x',
@@ -35,25 +36,49 @@ describe('the search and filters in the URL', () => {
   });
 
   it('leave out what is not a filter', () => {
-    const params = new URLSearchParams({ q: 'x'.repeat(101), 'core-min': 'v12', 'core-max': '1234', other: '1' });
+    const params = new URLSearchParams({
+      q: 'x'.repeat(101),
+      type: 'world',
+      'core-min': 'v12',
+      'core-max': '1234',
+      other: '1',
+    });
     expect(readFilters(params)).toEqual(NO_FILTERS);
     expect(readFilters(new URLSearchParams())).toEqual(NO_FILTERS);
   });
 
   it('are written back, leaving out what filters nothing, and read again as they were', () => {
-    const filters = { ...NO_FILTERS, query: 'a b', coreMin: '12', tags: ['dice', 'sheets'] };
-    expect(filtersQuery(filters)).toBe('q=a+b&core-min=12&tag=dice&tag=sheets');
+    const filters = {
+      ...NO_FILTERS,
+      query: 'a b',
+      type: 'system',
+      coreMin: '12.343',
+      tags: ['dice', 'sheets'],
+    } as const;
+    expect(filtersQuery(filters)).toBe('q=a+b&type=system&core-min=12.343&tag=dice&tag=sheets');
     expect(readFilters(new URLSearchParams(filtersQuery(filters)))).toEqual(filters);
     expect(filtersQuery(NO_FILTERS)).toBe('');
   });
 });
 
 describe('the problems with the filters', () => {
-  it('are a range of Foundry VTT versions the wrong way round', () => {
-    expect(filterProblems({ ...NO_FILTERS, coreMin: '13', coreMax: '12' }).coreMax).toMatch(/no older/);
-    expect(filterProblems({ ...NO_FILTERS, coreMin: '12', coreMax: '12' })).toEqual({});
-    expect(filterProblems({ ...NO_FILTERS, coreMin: '13' })).toEqual({});
-    expect(filterProblems({ ...NO_FILTERS, coreMax: '9' })).toEqual({});
+  it('are a range of Foundry VTT versions the wrong way round, a generation being all its builds', () => {
+    const problems = (coreMin: string, coreMax: string) => filterProblems({ coreMin, coreMax });
+    expect(problems('13', '12').coreMax).toMatch(/no older/);
+    expect(problems('13.351', '13.300').coreMax).toMatch(/no older/);
+    expect(problems('14', '13.351').coreMax).toMatch(/no older/);
+    expect(problems('12', '12')).toEqual({});
+    expect(problems('13.351', '13')).toEqual({});
+    expect(problems('13', '13.100')).toEqual({});
+    expect(problems('13.300', '13.351')).toEqual({});
+    expect(problems('13', '')).toEqual({});
+    expect(problems(' ', '9')).toEqual({});
+  });
+
+  it('are what is no Foundry VTT version', () => {
+    const problems = filterProblems({ coreMin: 'v13', coreMax: '13.x' });
+    expect(problems.coreMin).toMatch(/generation/);
+    expect(problems.coreMax).toMatch(/generation/);
   });
 });
 

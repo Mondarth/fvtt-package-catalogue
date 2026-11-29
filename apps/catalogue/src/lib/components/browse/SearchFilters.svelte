@@ -24,10 +24,10 @@
   let { filters, options }: Props = $props();
 
   const id = $props.id();
-  /** The Foundry VTT generations chosen, as the form has them before it is sent, to say when they are reversed. */
+  /** The Foundry VTT versions entered, as the form has them before it is sent, to say what is wrong with them. */
   let coreMin = $derived(filters.coreMin);
   let coreMax = $derived(filters.coreMax);
-  const problems = $derived(filterProblems({ ...filters, coreMin, coreMax }));
+  const problems = $derived(filterProblems({ coreMin, coreMax }));
 </script>
 
 <form class="filters" role="search" aria-label={m.browse_form_label()} method="get" action={resolve('/')}>
@@ -37,30 +37,50 @@
     {/snippet}
   </Field>
 
+  <fieldset class="choice">
+    <legend>{m.browse_type_legend()}</legend>
+    {#each [['all', m.browse_type_all()], ['module', m.browse_type_modules()], ['system', m.browse_type_systems()]] as const as [kind, label] (kind)}
+      <label>
+        <input type="radio" name={PARAMS.type} value={kind} checked={filters.type === kind} />
+        {label}
+      </label>
+    {/each}
+  </fieldset>
+
   <fieldset>
     <legend>{m.browse_core_legend()}</legend>
     <div class="range">
-      <Field id="{id}-core-min" label={m.browse_from()}>
+      <Field id="{id}-core-min" label={m.browse_from()} problem={problems.coreMin}>
         {#snippet children(field)}
-          <select {...field} name={PARAMS.coreMin} bind:value={coreMin}>
-            <option value="">{m.browse_any()}</option>
-            {#each options.generations as generation (generation)}
-              <option value={String(generation)}>{generation}</option>
-            {/each}
-          </select>
+          <input
+            {...field}
+            name={PARAMS.coreMin}
+            bind:value={coreMin}
+            list="{id}-generations"
+            placeholder={m.browse_any()}
+            inputmode="decimal"
+            autocomplete="off" />
         {/snippet}
       </Field>
       <Field id="{id}-core-max" label={m.browse_to()} problem={problems.coreMax}>
         {#snippet children(field)}
-          <select {...field} name={PARAMS.coreMax} bind:value={coreMax}>
-            <option value="">{m.browse_any()}</option>
-            {#each options.generations as generation (generation)}
-              <option value={String(generation)}>{generation}</option>
-            {/each}
-          </select>
+          <input
+            {...field}
+            name={PARAMS.coreMax}
+            bind:value={coreMax}
+            list="{id}-generations"
+            placeholder={m.browse_any()}
+            inputmode="decimal"
+            autocomplete="off" />
         {/snippet}
       </Field>
     </div>
+    <!-- Its generations, offered as the versions are typed: any build of one may be entered instead. -->
+    <datalist id="{id}-generations">
+      {#each options.generations as generation (generation)}
+        <option value={String(generation)}></option>
+      {/each}
+    </datalist>
   </fieldset>
 
   <fieldset>
@@ -98,7 +118,7 @@
   {#if options.tags.length > 0}
     <fieldset>
       <legend>{m.browse_tags_legend()}</legend>
-      <fieldset class="match">
+      <fieldset class="choice tags-choice">
         <legend>{m.browse_tag_match()}</legend>
         {#each [['any', m.browse_tag_match_any()], ['all', m.browse_tag_match_all()]] as const as [match, label] (match)}
           <label>
@@ -122,7 +142,9 @@
   {/if}
 
   <div class="actions">
-    <Button type="submit" variant="primary" disabled={problems.coreMax !== undefined}>{m.browse_apply()}</Button>
+    <Button type="submit" variant="primary" disabled={problems.coreMin !== undefined || problems.coreMax !== undefined}>
+      {m.browse_apply()}
+    </Button>
     <a href={resolve('/')}>{m.browse_clear()}</a>
   </div>
 </form>
@@ -157,6 +179,8 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--mdr-space-3);
+    /* A problem below one end leaves the other as it was. */
+    align-items: start;
   }
 
   .range :global(:is(input, select)) {
@@ -168,15 +192,15 @@
     justify-items: stretch;
   }
 
-  .match {
+  .choice {
     display: flex;
     flex-wrap: wrap;
     gap: var(--mdr-space-1) var(--mdr-space-4);
     align-items: center;
   }
 
-  /* Over its choices as a field's label is, not as the filters' headings are. */
-  .match legend {
+  /* A choice in the tags: its legend over its choices as a field's label is, not as the filters' headings are. */
+  .tags-choice legend {
     margin-block-end: var(--mdr-space-1);
     color: var(--mdr-color-text);
     font-size: inherit;
@@ -184,7 +208,7 @@
     text-transform: none;
   }
 
-  .match label {
+  .choice label {
     display: inline-flex;
     gap: var(--mdr-space-1);
     align-items: center;

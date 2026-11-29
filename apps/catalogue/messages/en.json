@@ -45,7 +45,7 @@
   "browse_from": "From",
   "browse_to": "To",
   "browse_any": "Any",
-  "browse_core_reversed": "Choose a version no older than “From”.",
+  "browse_core_reversed": "Make it no older than “From”.",
   "browse_system_legend": "Game system",
   "browse_system": "System",
   "browse_system_hint": "Its ID, such as dnd5e; suggestions appear as you type.",
@@ -103,5 +103,10 @@
   "tag_zero_ai": "No AI",
   "browse_tag_match": "Match",
   "browse_tag_match_any": "Any of them",
-  "browse_tag_match_all": "All of them"
+  "browse_tag_match_all": "All of them",
+  "browse_core_invalid": "Enter a generation, such as 13, or a build, such as 13.351.",
+  "browse_type_legend": "Package type",
+  "browse_type_all": "All",
+  "browse_type_modules": "Modules",
+  "browse_type_systems": "Game systems"
 }

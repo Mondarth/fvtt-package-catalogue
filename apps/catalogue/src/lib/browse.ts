@@ -9,9 +9,11 @@ import { m } from '#lib/paraglide/messages.js';
 export interface BrowseFilters {
   /** Words to find in a package's ID, title, author or summary. */
   readonly query: string;
-  /** The oldest Foundry VTT generation a release must work with, such as `12`. */
+  /** Which kind of package: modules, game systems, or both. */
+  readonly type: PackageKind;
+  /** The oldest Foundry VTT version a release must work with: a generation, such as `12`, or a build, `12.343`. */
   readonly coreMin: string;
-  /** The newest Foundry VTT generation a release must work with. */
+  /** The newest Foundry VTT version a release must work with: a generation, all its builds, or a build. */
   readonly coreMax: string;
   /** The ID of the game system a release must work with, such as `dnd5e`. */
   readonly system: string;
@@ -28,9 +30,13 @@ export interface BrowseFilters {
 /** How a package's tags must meet those chosen: with any of them, or all. */
 export type TagMatch = 'any' | 'all';
 
+/** Which kind of package is browsed: either, or one of them. */
+export type PackageKind = 'all' | 'module' | 'system';
+
 /** No search and no filters: every package. */
 export const NO_FILTERS: BrowseFilters = {
   query: '',
+  type: 'all',
   coreMin: '',
   coreMax: '',
   system: '',
@@ -43,6 +49,7 @@ export const NO_FILTERS: BrowseFilters = {
 /** The URL's parameter for each filter: short, as they are seen and shared. */
 export const PARAMS = {
   query: 'q',
+  type: 'type',
   coreMin: 'core-min',
   coreMax: 'core-max',
   system: 'system',
@@ -65,12 +72,32 @@ const text = (value: string | null): string => {
   return trimmed.length > LONGEST ? '' : trimmed;
 };
 
+/** A Foundry VTT version as the filters take it: a generation, such as `13`, or a build of one, such as `13.351`. */
+const CORE_VERSION = /^(\d{1,3})(?:\.(\d{1,5}))?$/;
+
 /**
- * A Foundry VTT generation, or nothing if it is none.
+ * A Foundry VTT version's generation and build, if it is one.
+ * @param value - What was entered
+ * @returns Its generation, and its build if it names one; or `undefined` if it is no version
+ */
+function coreParts(value: string): readonly [number, number | undefined] | undefined {
+  const match = CORE_VERSION.exec(value.trim());
+  if (match === null) return undefined;
+  const [, generation, build] = match;
+  return [Number(generation), build === undefined ? undefined : Number(build)];
+}
+
+/**
+ * A Foundry VTT version, written as it is shown (`013.0351` as `13.351`), or nothing if it is none.
  * @param value - The parameter, if given
  * @returns It, or `''`
  */
-const generation = (value: string | null): string => (/^\d{1,3}$/.test(value ?? '') ? String(Number(value)) : '');
+function coreVersion(value: string | null): string {
+  const parts = coreParts(value ?? '');
+  if (parts === undefined) return '';
+  const [generation, build] = parts;
+  return build === undefined ? String(generation) : `${String(generation)}.${String(build)}`;
+}
 
 /**
  * Read the search and filters from a page's URL, leaving out what is not one.
@@ -84,8 +111,9 @@ export function readFilters(params: URLSearchParams): BrowseFilters {
     .filter(tag => tag !== '');
   return {
     query: text(params.get(PARAMS.query)),
-    coreMin: generation(params.get(PARAMS.coreMin)),
-    coreMax: generation(params.get(PARAMS.coreMax)),
+    type: params.get(PARAMS.type) === 'module' ? 'module' : params.get(PARAMS.type) === 'system' ? 'system' : 'all',
+    coreMin: coreVersion(params.get(PARAMS.coreMin)),
+    coreMax: coreVersion(params.get(PARAMS.coreMax)),
     system: text(params.get(PARAMS.system)),
     systemMin: text(params.get(PARAMS.systemMin)),
     systemMax: text(params.get(PARAMS.systemMax)),
@@ -101,7 +129,10 @@ export function readFilters(params: URLSearchParams): BrowseFilters {
  */
 export function filtersQuery(filters: BrowseFilters): string {
   const params = new URLSearchParams();
-  for (const key of ['query', 'coreMin', 'coreMax', 'system', 'systemMin', 'systemMax'] as const)
+  if (filters.query !== '') params.set(PARAMS.query, filters.query);
+  // Both kinds is the default, and goes without saying.
+  if (filters.type !== 'all') params.set(PARAMS.type, filters.type);
+  for (const key of ['coreMin', 'coreMax', 'system', 'systemMin', 'systemMax'] as const)
     if (filters[key] !== '') params.set(PARAMS[key], filters[key]);
   for (const tag of filters.tags) params.append(PARAMS.tags, tag);
   // Any is the default, and goes without saying.
@@ -109,15 +140,36 @@ export function filtersQuery(filters: BrowseFilters): string {
   return params.toString();
 }
 
+/** What is wrong with the Foundry VTT versions entered, by the field it is shown at. */
+export interface FilterProblems {
+  readonly coreMin?: string;
+  readonly coreMax?: string;
+}
+
 /**
- * What is wrong with the filters, as the drawer says it beside them: a range whose ends are the wrong way round.
- * @param filters - The filters
- * @returns The problem with each, by the filter it is shown at
+ * What is wrong with the Foundry VTT versions entered, as the drawer says it beside them: what is no version, or a
+ * range whose ends are the wrong way round. A generation at either end is all its builds, so `13.351` to `13` is a
+ * range, and `13.351` to `13.300` is not.
+ * @param entered - The versions, as entered
+ * @param entered.coreMin - The oldest
+ * @param entered.coreMax - The newest
+ * @returns The problem with each
  */
-export function filterProblems(filters: BrowseFilters): { readonly coreMax?: string } {
-  const reversed =
-    filters.coreMin !== '' && filters.coreMax !== '' && Number(filters.coreMin) > Number(filters.coreMax);
-  return reversed ? { coreMax: m.browse_core_reversed() } : {};
+export function filterProblems({ coreMin, coreMax }: Pick<BrowseFilters, 'coreMin' | 'coreMax'>): FilterProblems {
+  const min = coreMin.trim() === '' ? null : coreParts(coreMin);
+  const max = coreMax.trim() === '' ? null : coreParts(coreMax);
+  const problems: { coreMin?: string; coreMax?: string } = {};
+  if (min === undefined) problems.coreMin = m.browse_core_invalid();
+  if (max === undefined) problems.coreMax = m.browse_core_invalid();
+  if (min && max) {
+    const [minGeneration, minBuild] = min;
+    const [maxGeneration, maxBuild] = max;
+    const reversed =
+      minGeneration > maxGeneration ||
+      (minGeneration === maxGeneration && minBuild !== undefined && maxBuild !== undefined && minBuild > maxBuild);
+    if (reversed) problems.coreMax = m.browse_core_reversed();
+  }
+  return problems;
 }
 
 /** What the drawer offers to choose from. */

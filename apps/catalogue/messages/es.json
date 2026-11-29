@@ -45,7 +45,7 @@
   "browse_from": "Desde",
   "browse_to": "Hasta",
   "browse_any": "Cualquiera",
-  "browse_core_reversed": "Elige una versión no anterior a «Desde».",
+  "browse_core_reversed": "Que no sea anterior a «Desde».",
   "browse_system_legend": "Sistema de juego",
   "browse_system": "Sistema",
   "browse_system_hint": "Su ID, como dnd5e; aparecen sugerencias al escribir.",
@@ -103,5 +103,10 @@
   "tag_zero_ai": "Sin IA",
   "browse_tag_match": "Coincidir con",
   "browse_tag_match_any": "Cualquiera",
-  "browse_tag_match_all": "Todas"
+  "browse_tag_match_all": "Todas",
+  "browse_core_invalid": "Escribe una generación, como 13, o una compilación, como 13.351.",
+  "browse_type_legend": "Tipo de paquete",
+  "browse_type_all": "Todos",
+  "browse_type_modules": "Módulos",
+  "browse_type_systems": "Sistemas de juego"
 }
