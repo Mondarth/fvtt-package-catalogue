@@ -22,7 +22,7 @@
     /** What goes between the menu and the user menu, such as the language picker. */
     children?: Snippet;
     /** What goes at the bar's start, before the menu, such as a `DrawerToggle`. */
-    start?: Snippet;
+    start?: Snippet | undefined;
   }
 
   let { label, links = [], account, signIn, children, start }: Props = $props();

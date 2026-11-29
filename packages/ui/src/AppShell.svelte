@@ -63,11 +63,20 @@
     flex: none;
   }
 
+  /* Its content in a column: what comes first, as a notice, at its own height, and a workspace, given \`flex: 1\`, the rest. */
   .fill main {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     min-height: 0;
     padding: 0;
     border-top: var(--mdr-border-width-thin) solid var(--mdr-color-border);
+  }
+
+  /* Filling the window, the footer is a line along its foot. */
+  .fill footer {
+    flex: none;
+    padding-block: var(--mdr-space-2);
   }
 
   footer {
