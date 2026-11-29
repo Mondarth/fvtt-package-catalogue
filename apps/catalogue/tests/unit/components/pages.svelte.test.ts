@@ -61,7 +61,7 @@ describe('the home page', () => {
     const list = screen.getByRole('region', { name: en.browse_list_heading });
     expect(within(list).getByRole('button', { name: 'Dice So Nice!' })).toBeInTheDocument();
     // The next page keeps the search.
-    expect(within(list).getByRole('link', { name: en.browse_next })).toHaveAttribute('href', '/?q=dice&page=2');
+    expect(within(list).getByRole('link', { name: en.browse_more })).toHaveAttribute('href', '/?q=dice&page=2');
   });
 
   it('tells a visitor what signing in gives, signing them in for the free month, and not a user signed in', () => {
@@ -108,6 +108,38 @@ describe('the home page', () => {
     expect(screen.getByText(en.browse_no_version)).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith('/browse/details?type=module&id=dice-so-nice&version=5.2.1');
+    vi.unstubAllGlobals();
+  });
+
+  it('adds the next page of the search, from the catalogue, as the list scrolls on, saying when it could not', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      () =>
+        new Promise(resolve => {
+          answer = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    home();
+    await userEvent.click(screen.getByRole('link', { name: en.browse_more }));
+    expect(fetch).toHaveBeenCalledWith('/browse/results?q=dice&page=2');
+    expect(await screen.findByText(en.browse_loading_more)).toBeInTheDocument();
+    answer(
+      Response.json({ entries: [{ ...DICE, id: 'more-dice', title: 'More dice' }], total: 26, page: 2, pages: 2 }),
+    );
+    expect(await screen.findByRole('button', { name: 'More dice' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: en.browse_more })).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('says when the next page could not be had', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response(null, { status: 500 }))),
+    );
+    home();
+    await userEvent.click(screen.getByRole('link', { name: en.browse_more }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.browse_more_failed);
     vi.unstubAllGlobals();
   });
 

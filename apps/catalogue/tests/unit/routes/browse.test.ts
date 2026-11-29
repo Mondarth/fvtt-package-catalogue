@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { NO_FILTERS } from '../../../src/lib/browse.js';
 import { GET as details } from '../../../src/routes/browse/details/+server.js';
+import { GET as results } from '../../../src/routes/browse/results/+server.js';
 import { load } from '../../../src/routes/+page.server.js';
 import { fakeEvent, invoke } from '../support/event.js';
 import { mockStore } from '../support/store.js';
@@ -57,6 +58,18 @@ describe('the home page', () => {
         pages: 1,
       },
     });
+  });
+});
+
+describe('GET /browse/results', () => {
+  it('gives a page of what the search and filters in its query find, never to be kept', async () => {
+    const response = await invoke(results, {
+      url: 'http://catalogue.test/browse/results?q=dice&type=module&page=2',
+      locals: { store: storeWithDice() },
+    });
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    // One page of them, and so the first, however far past it the query asks.
+    expect(await response.json()).toMatchObject({ total: 1, page: 1, pages: 1, entries: [{ id: 'dice-so-nice' }] });
   });
 });
 

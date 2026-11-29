@@ -121,3 +121,20 @@ export const loadSample =
         resolve(sampleDetails(entry, version));
       }, delay);
     });
+
+/**
+ * A page of sample results, of the four sample packages, each named for its page, of `pages` pages.
+ * @param page - Which page
+ * @param pages - How many pages there are
+ * @returns The page
+ */
+export const samplePage = (page: number, pages = 3) => ({
+  entries: ENTRIES.map(entry => ({
+    ...entry,
+    id: `${entry.id}-${String(page)}`,
+    title: `${entry.title} ${String(page)}`,
+  })),
+  total: ENTRIES.length * pages,
+  page,
+  pages,
+});
