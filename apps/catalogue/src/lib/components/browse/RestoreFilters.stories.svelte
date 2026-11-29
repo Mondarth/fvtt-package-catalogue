@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
-  import { expect, fn, userEvent } from 'storybook/test';
+  import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
   import RestoreFrame from '../../../../tests/support/RestoreFrame.svelte';
   import RestoreFilters from './RestoreFilters.svelte';
@@ -65,8 +65,11 @@
     if (!(list instanceof HTMLElement)) throw new Error('No list');
     const items = list.querySelectorAll('li');
     await expect(items).toHaveLength(8);
-    await expect(Math.round(list.getBoundingClientRect().bottom)).toBe(
-      Math.round(items[4]?.getBoundingClientRect().bottom ?? 0),
+    // Measured once the dialog shows: waited for.
+    await waitFor(() =>
+      expect(Math.round(list.getBoundingClientRect().bottom)).toBe(
+        Math.round(items[4]?.getBoundingClientRect().bottom ?? 0),
+      ),
     );
     await expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
     items[7]?.querySelector('button')?.focus();
