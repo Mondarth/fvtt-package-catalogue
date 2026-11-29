@@ -115,8 +115,6 @@
   "details_requires_unknown": "Not known yet",
   "browse_pages": "Pages",
   "browse_previous": "Previous",
-  "browse_next": "Next",
-  "browse_page_of": "Page {page} of {pages}",
   "browse_drawer_label": "Search and filters",
   "browse_drawer_resize": "Resize the search and filters",
   "sign_in_banner_heading": "Sign in, and your first month is free",
@@ -126,5 +124,8 @@
   "sign_in_banner_note": "The free month is for an account that has never had a subscription, once a person.",
   "sign_in_banner_claim": "Sign in and claim your free month",
   "browse_tags_more": "Show all {count} tags",
-  "browse_tags_less": "Show fewer tags"
+  "browse_tags_less": "Show fewer tags",
+  "browse_more": "More packages",
+  "browse_loading_more": "Loading more packages…",
+  "browse_more_failed": "More packages could not be loaded."
 }
