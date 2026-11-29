@@ -34,6 +34,7 @@ describe('the package', () => {
       'SplitPanes',
       'Splitter',
       'Table',
+      'Toast',
       'TopBar',
       'Tree',
       'UserMenu',

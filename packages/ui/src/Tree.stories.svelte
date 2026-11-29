@@ -2,6 +2,7 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
+  import RenamingTree from '../tests/support/RenamingTree.svelte';
   import Tree from './Tree.svelte';
 
   import type { TreeNode } from './tree.js';
@@ -34,6 +35,7 @@
   ];
 
   const added = fn();
+  const renamed = fn();
 </script>
 
 <Story
@@ -159,5 +161,79 @@
       nodes={[{ id: 'catalogue', label: 'Catalogue' }]}
       label="Services"
       menu={() => [{ label: 'Add service', onSelect: () => undefined }]} />
+  {/snippet}
+</Story>
+
+<Story
+  name="Renaming in place"
+  play={async ({ canvas, canvasElement }) => {
+    const body = canvasElement.ownerDocument.body;
+    const first = canvas.getByRole('treeitem', { name: /^Saved Filter 1/ });
+    // From its menu, the node's label becomes a text box, its text chosen to be typed over.
+    first.focus();
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await waitFor(() => expect(body.querySelector('[role="menu"]')).not.toBeNull());
+    await userEvent.keyboard('{Enter}');
+    const box = await canvas.findByRole('textbox', { name: 'Name of Saved Filter 1' });
+    await expect(box).toHaveFocus();
+    await expect(box).toHaveValue('Saved Filter 1');
+    await expect((box as HTMLInputElement).selectionEnd).toBe('Saved Filter 1'.length);
+    // Its keys are its own: the arrow keys move in the text, not along the tree. Enter renames it.
+    await userEvent.keyboard('Dice for dnd5e{ArrowLeft}{Enter}');
+    await expect(renamed).toHaveBeenCalledWith('f1', 'Dice for dnd5e');
+    await expect(canvas.queryByRole('textbox')).toBeNull();
+    await expect(canvas.getByRole('treeitem', { name: /^Dice for dnd5e/ })).toHaveFocus();
+    // Escape leaves it as it was.
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await waitFor(() => expect(body.querySelector('[role="menu"]')).not.toBeNull());
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('textbox');
+    await userEvent.keyboard('Other{Escape}');
+    await expect(canvas.getByRole('treeitem', { name: /^Dice for dnd5e/ })).toHaveFocus();
+    // Left with a name, it renames; left empty, or as it was, it does not.
+    const second = canvas.getByRole('treeitem', { name: /^Saved Filter 2/ });
+    for (const [typed, called] of [
+      ['{Backspace}', 1],
+      ['Saved Filter 2', 1],
+      ['Sheets', 2],
+    ] as const) {
+      second.focus();
+      await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+      await waitFor(() => expect(body.querySelector('[role="menu"]')).not.toBeNull());
+      await userEvent.keyboard('{Enter}');
+      await canvas.findByRole('textbox');
+      await userEvent.keyboard(typed);
+      await userEvent.click(canvas.getByRole('treeitem', { name: /^Saved filters/ }).querySelector('.row') ?? body);
+      await expect(canvas.queryByRole('textbox')).toBeNull();
+      await expect(renamed).toHaveBeenCalledTimes(called);
+    }
+    await expect(canvas.getByRole('treeitem', { name: /^Sheets/ })).toBeInTheDocument();
+    // A click in the text box stays in it.
+    canvas.getByRole('treeitem', { name: /^Sheets/ }).focus();
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await waitFor(() => expect(body.querySelector('[role="menu"]')).not.toBeNull());
+    await userEvent.keyboard('{Enter}');
+    const third = await canvas.findByRole('textbox');
+    await userEvent.click(third);
+    await expect(third).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+  }}>
+  {#snippet template()}
+    <RenamingTree {renamed} />
+  {/snippet}
+</Story>
+
+<Story
+  name="Renaming, named by its node"
+  play={async ({ canvas }) => {
+    // Given no words for its text box, it is named by the node's label.
+    await expect(canvas.getByRole('textbox', { name: 'Saved Filter 1' })).toHaveFocus();
+  }}>
+  {#snippet template()}
+    <Tree
+      nodes={[{ id: 'f1', label: 'Saved Filter 1' }]}
+      label="Saved filters"
+      renaming="f1"
+      onRename={() => undefined} />
   {/snippet}
 </Story>

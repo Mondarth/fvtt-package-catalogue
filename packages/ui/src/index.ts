@@ -31,6 +31,7 @@ export { default as ReturnLink } from './ReturnLink.svelte';
 export { default as SplitPanes } from './SplitPanes.svelte';
 export { default as Splitter } from './Splitter.svelte';
 export { default as Table } from './Table.svelte';
+export { default as Toast } from './Toast.svelte';
 export { default as TopBar } from './TopBar.svelte';
 export { default as Tree } from './Tree.svelte';
 export { default as UserMenu } from './UserMenu.svelte';
