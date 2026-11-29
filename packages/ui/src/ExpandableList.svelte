@@ -54,7 +54,7 @@
   let collapsedHeight: number | undefined = $state();
 
   $effect(() => {
-    // Measured again as the entries, how many show, or the list's width change.
+    // Measured again as the entries, how many show, or their sizes, as with the list's width, change.
     const count = Math.min(shown, items.length);
     if (!scrollable || list === undefined) return;
     const element = list;
@@ -63,8 +63,9 @@
       collapsedHeight = last instanceof HTMLElement ? last.offsetTop + last.offsetHeight : undefined;
     };
     measure();
+    // The entries measured, not the list: its height is what is set from them, and watching what one sets loops.
     const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    for (const entry of [...element.children].slice(0, count)) observer.observe(entry);
     return () => {
       observer.disconnect();
     };
