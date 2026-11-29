@@ -118,5 +118,11 @@
   "browse_next": "Next",
   "browse_page_of": "Page {page} of {pages}",
   "browse_drawer_label": "Search and filters",
-  "browse_drawer_resize": "Resize the search and filters"
+  "browse_drawer_resize": "Resize the search and filters",
+  "sign_in_banner_heading": "Sign in, and your first month is free",
+  "sign_in_banner_lede": "A Mondarth account costs nothing. Sign in, claim a month's subscription free, and have:",
+  "sign_in_benefit_emma": "EMMA's browser extension, with the catalogue finding the updates for your Foundry VTT servers",
+  "sign_in_benefit_workspace": "A workspace of your own here, its projects and alerts as they are added",
+  "sign_in_banner_note": "The free month is for an account that has never had a subscription, once a person.",
+  "sign_in_banner_claim": "Sign in and claim your free month"
 }

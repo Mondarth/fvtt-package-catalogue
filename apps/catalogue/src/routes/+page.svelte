@@ -1,16 +1,19 @@
 <!--
   The home page: the catalogue, browsed. The search and filters in the drawer, sent as the page's URL, and beside them
   the packages they find, a page at a time; a package's details are asked for as it is opened. The drawer's toggle is
-  the layout's, at the top bar's start. What the catalogue is for developers is at the foot of every page.
+  the layout's, at the top bar's start. A visitor not signed in is told, above the list, what signing in gives. What
+  the catalogue is for developers is at the foot of every page.
 -->
 <script lang="ts">
   import { DrawerLayout } from '@mondarth/ui';
 
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import { filtersQuery } from '#lib/browse.js';
   import { BROWSE_DRAWER_ID, getBrowseDrawer } from '#lib/browse-drawer.js';
   import PackageList from '#lib/components/browse/PackageList.svelte';
   import SearchFilters from '#lib/components/browse/SearchFilters.svelte';
+  import SignInBanner from '#lib/components/browse/SignInBanner.svelte';
   import { m } from '#lib/paraglide/messages.js';
 
   import type { LoadDetails, ReleaseDetails } from '#lib/browse.js';
@@ -19,6 +22,15 @@
   let { data }: PageProps = $props();
 
   const browseDrawer = getBrowseDrawer();
+
+  /**
+   * Signing in, at the accounts, for the free month: on to the page it is claimed on, which offers the way back here.
+   */
+  const claimHref = $derived(
+    `${data.accountsSite}/?next=${encodeURIComponent(
+      `/subscription?next=${encodeURIComponent(page.url.href)}&from=catalogue`,
+    )}`,
+  );
 
   /** A release's details, from the catalogue. */
   const loadDetails: LoadDetails = async (entry, version) => {
@@ -41,8 +53,10 @@
     {#snippet drawer()}
       <SearchFilters filters={data.filters} options={data.options} />
     {/snippet}
-    <!-- The list, alone for now: the signed-in user's own pane, above it, comes with SplitPanes and the signed-in parts.
-      Each search starts its entries afresh, closed, at the newest version that meets it. -->
+    <!-- Above the list, where the signed-in user's own workspace goes, what signing in gives, to a visitor; that pane, and
+      SplitPanes, come with the signed-in parts. Each search starts its entries afresh, closed, at the newest version
+      that meets it. -->
+    {#if data.signedIn === null}<SignInBanner href={claimHref} />{/if}
     {#key data.results}
       <PackageList
         entries={data.results.entries}

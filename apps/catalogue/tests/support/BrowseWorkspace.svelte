@@ -9,6 +9,7 @@
   import { NO_FILTERS } from '../../src/lib/browse.js';
   import PackageList from '../../src/lib/components/browse/PackageList.svelte';
   import SearchFilters from '../../src/lib/components/browse/SearchFilters.svelte';
+  import SignInBanner from '../../src/lib/components/browse/SignInBanner.svelte';
   import { ENTRIES, loadSample, OPTIONS } from './browse-samples.js';
 
   let open = $state(true);
@@ -29,6 +30,7 @@
     {/snippet}
     <SplitPanes direction="rows" label="Resize your projects">
       {#snippet second()}
+        <SignInBanner href="#claim" />
         <PackageList entries={ENTRIES} total={7786} loadDetails={loadSample()} />
       {/snippet}
     </SplitPanes>
