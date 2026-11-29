@@ -1,16 +1,21 @@
 import { render, screen, within } from '@testing-library/svelte';
+import { userEvent } from '@testing-library/user-event';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
+import { NO_FILTERS } from '../../../src/lib/browse.js';
 import { ENDPOINTS } from '../../../src/lib/endpoints.js';
 import Error from '../../../src/routes/+error.svelte';
 import Layout from '../../../src/routes/+layout.svelte';
-import Page from '../../../src/routes/+page.svelte';
 import Developers from '../../../src/routes/developers/+page.svelte';
+import Home from '../support/Home.svelte';
 import { inLocale } from '../support/locale.js';
 import { messagesOf } from '../support/messages.js';
 
-const state = vi.hoisted(() => ({ page: { status: 404, url: new URL('https://catalogue.example.org/') } }));
+const state = vi.hoisted(() => {
+  const route: { id: string | null } = { id: '/developers' };
+  return { page: { status: 404, url: new URL('https://catalogue.example.org/'), route } };
+});
 vi.mock('$app/state', () => state);
 
 const en = messagesOf('en');
@@ -19,22 +24,86 @@ const SITE = 'https://accounts.example.org';
 const USER = { name: 'Ulenar', admin: false, impersonated: false };
 
 describe('the home page', () => {
-  const home = (signedIn: typeof USER | null) =>
-    render(Page, { data: { signedIn, accountsSite: SITE }, params: {} } as never);
+  const DICE = {
+    type: 'module',
+    id: 'dice-so-nice',
+    title: 'Dice So Nice!',
+    author: 'JDW',
+    summary: null,
+    tags: ['dice'],
+    premium: false,
+    versions: ['5.2.1', '5.0.4'],
+  } as const;
+  const home = () =>
+    render(Home, {
+      data: {
+        signedIn: null,
+        accountsSite: SITE,
+        filters: { ...NO_FILTERS, query: 'dice' },
+        options: { generations: [13], systems: [], tags: [{ id: 'dice', count: 1 }] },
+        results: {
+          entries: [DICE, { ...DICE, id: 'unversioned', title: 'Unversioned', versions: [] }],
+          total: 26,
+          page: 1,
+          pages: 2,
+        },
+      },
+    });
 
-  it('says what the catalogue is, linking its API, and leaves the Terms and what is stored to the footer', () => {
-    home(null);
+  it('is the catalogue, browsed: its search and filters in the drawer, and the packages they find', () => {
+    home();
     expect(screen.getByRole('heading', { level: 1, name: en.site_title })).toBeInTheDocument();
-    expect(screen.getByText(en.home_lede)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: en.developers_link })).toHaveAttribute('href', '/developers');
-    expect(screen.queryByRole('link', { name: en.privacy_link })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: en.terms_link })).not.toBeInTheDocument();
+    // Narrow, as a test's page is, the drawer starts closed over the content.
+    const drawer = screen.getByLabelText(en.browse_drawer_label, { selector: 'aside' });
+    expect(drawer).toHaveAttribute('id', 'browse-drawer');
+    expect(within(drawer).getByRole('searchbox', { name: en.browse_search, hidden: true })).toHaveValue('dice');
+    const list = screen.getByRole('region', { name: en.browse_list_heading });
+    expect(within(list).getByRole('button', { name: 'Dice So Nice!' })).toBeInTheDocument();
+    // The next page keeps the search.
+    expect(within(list).getByRole('link', { name: en.browse_next })).toHaveAttribute('href', '/?q=dice&page=2');
   });
 
-  it('leaves signing in to the bar', () => {
-    home(null);
-    expect(screen.queryByRole('link', { name: en.sign_in_heading })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: en.sign_in_register })).not.toBeInTheDocument();
+  it("asks the catalogue for a release's details as its entry is opened", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(() =>
+      Promise.resolve(
+        Response.json({
+          version: '5.2.1',
+          compatibility: { minimum: '13', verified: null, maximum: null },
+          systems: [],
+          requires: [],
+          manifest: 'https://example.com/module.json',
+          download: null,
+          notes: null,
+          url: null,
+          declared: false,
+          crawling: true,
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    home();
+    await userEvent.click(screen.getByRole('button', { name: 'Dice So Nice!' }));
+    expect(await screen.findByText('13 or later')).toBeInTheDocument();
+    // While the catalogue crawls it, the details say so.
+    expect(screen.getByText(en.details_crawling)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: en.details_manifest })).toBeInTheDocument();
+    // An entry with no version that meets the filters asks for nothing.
+    await userEvent.click(screen.getByRole('button', { name: 'Unversioned' }));
+    expect(screen.getByText(en.browse_no_version)).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith('/browse/details?type=module&id=dice-so-nice&version=5.2.1');
+    vi.unstubAllGlobals();
+  });
+
+  it('says when the details could not be had', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response(null, { status: 404 }))),
+    );
+    home();
+    await userEvent.click(screen.getByRole('button', { name: 'Dice So Nice!' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.browse_load_failed);
+    vi.unstubAllGlobals();
   });
 });
 
@@ -82,6 +151,29 @@ describe('the layout', () => {
     const back = `?next=${encodeURIComponent('https://catalogue.example.org/')}&from=catalogue`;
     expect(within(foot).getByRole('link', { name: en.terms_link })).toHaveAttribute('href', `${SITE}/terms${back}`);
     expect(within(foot).getByRole('link', { name: en.privacy_link })).toHaveAttribute('href', `${SITE}/privacy${back}`);
+  });
+
+  it("puts the home page's drawer's toggle at the bar's start, there only", async () => {
+    state.page.route.id = '/';
+    const { unmount } = layout(null);
+    const toggle = screen.getByRole('button', { name: en.browse_drawer_label });
+    expect(toggle).toHaveAttribute('aria-controls', 'browse-drawer');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('navigation', { name: en.workspace_label }).firstElementChild).toContainElement(toggle);
+    unmount();
+    state.page.route.id = '/developers';
+    layout(null);
+    expect(screen.queryByRole('button', { name: en.browse_drawer_label })).not.toBeInTheDocument();
+  });
+
+  it('links the API, for developers, at the foot of every page', () => {
+    layout(null);
+    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: en.developers_link })).toHaveAttribute(
+      'href',
+      '/developers',
+    );
   });
 
   it('says a machine translated page was translated by machine', () => {

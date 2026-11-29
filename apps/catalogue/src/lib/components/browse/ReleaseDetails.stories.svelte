@@ -47,6 +47,27 @@
   }} />
 
 <Story
+  name="Being crawled"
+  args={{ details: { ...sampleDetails(dice, '5.2.1'), declared: false, crawling: true, requires: [] } }}
+  play={async ({ canvas }) => {
+    // Until its manifest is read, it is as the listing gives it, and says what is not known yet.
+    await expect(canvas.getByRole('status')).toHaveTextContent(
+      "Crawling The catalogue is reading this release's manifest; its full details will follow.",
+    );
+    await expect(canvas.getByText('versions not known yet')).toBeVisible();
+    await expect(canvas.getByText('Not known yet')).toBeVisible();
+  }} />
+
+<Story
+  name="From the listing alone"
+  args={{ details: { ...sampleDetails(dice, '5.2.1'), declared: false, requires: [] } }}
+  play={async ({ canvas }) => {
+    // A version a crawl could not read: nothing is waited for.
+    await expect(canvas.queryByRole('status')).toBeNull();
+    await expect(canvas.getByText('Not known yet')).toBeVisible();
+  }} />
+
+<Story
   name="Declaring nothing"
   args={{
     details: {
@@ -58,6 +79,8 @@
       download: null,
       notes: null,
       url: null,
+      declared: true,
+      crawling: false,
     },
   }}
   play={async ({ canvas }) => {

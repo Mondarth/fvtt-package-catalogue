@@ -108,5 +108,15 @@
   "browse_type_legend": "Tipo de paquete",
   "browse_type_all": "Todos",
   "browse_type_modules": "Módulos",
-  "browse_type_systems": "Sistemas de juego"
+  "browse_type_systems": "Sistemas de juego",
+  "details_crawling_badge": "Rastreando",
+  "details_crawling": "El catálogo está leyendo el manifiesto de esta versión; sus detalles completos llegarán enseguida.",
+  "details_versions_unknown": "versiones aún desconocidas",
+  "details_requires_unknown": "Aún no se sabe",
+  "browse_pages": "Páginas",
+  "browse_previous": "Anterior",
+  "browse_next": "Siguiente",
+  "browse_page_of": "Página {page} de {pages}",
+  "browse_drawer_label": "Búsqueda y filtros",
+  "browse_drawer_resize": "Redimensionar la búsqueda y los filtros"
 }

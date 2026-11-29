@@ -542,6 +542,36 @@ describe("drizzleStore, giving Foundry VTT's listing", () => {
   });
 });
 
+describe('drizzleStore, for browsing', () => {
+  it('gives every release of every package available, with its game systems, loaded or only listed', async () => {
+    expect(await store.browseReleases()).toEqual([]);
+    await store.saveReleases(MIDI, [loaded, listed], { source: 'crawl', at });
+    expect(await store.browseReleases()).toEqual([
+      {
+        package: MIDI,
+        version: '13.0.4',
+        minimum: '13',
+        verified: '13.351',
+        maximum: '13',
+        loaded: true,
+        systems: [{ id: 'dnd5e', minimum: '4.0.0', maximum: null }],
+      },
+      {
+        package: MIDI,
+        version: '13.0.5',
+        minimum: null,
+        verified: null,
+        maximum: null,
+        loaded: false,
+        systems: [],
+      },
+    ]);
+    // A package no longer available is browsed no more.
+    await store.saveUnavailable(MIDI, { reason: 'archived' }, { source: 'crawl', at: later });
+    expect(await store.browseReleases()).toEqual([]);
+  });
+});
+
 describe("drizzleStore, for checking packages' own manifests", () => {
   const DAE = { type: 'module', id: 'dae' } as const;
   const DND5E = { type: 'system', id: 'dnd5e' } as const;

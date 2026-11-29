@@ -106,6 +106,12 @@ export interface CatalogueStore {
    * changed, delisted and archived ones too. A response made from the listing is the same while this is.
    */
   listingStamp(type?: ListingType): Promise<{ readonly count: number; readonly changedAt: Date | null }>;
+  /**
+   * Every release held of every package available, as the catalogue is browsed by: its version, the Foundry VTT
+   * versions it declares, and the game systems it declares with theirs. Its other relationships are not given: they are
+   * a release's details, asked for one at a time (`releasesOf`).
+   */
+  browseReleases(): Promise<BrowseRelease[]>;
   /** Which of these packages the catalogue does not know, in the order given. */
   unknownOf(refs: readonly PackageRef[]): Promise<PackageRef[]>;
   /** Records that a run of a worker job started, and returns its id. */
@@ -158,6 +164,23 @@ export interface IndexSaved {
 
 /** The types of package Foundry VTT's listing offers to install. */
 export type ListingType = 'module' | 'system';
+
+/** A release held, as the catalogue is browsed by it. */
+export interface BrowseRelease {
+  readonly package: PackageRef;
+  readonly version: string;
+  readonly minimum: string | null;
+  readonly verified: string | null;
+  readonly maximum: string | null;
+  /** Whether it was read from its manifest (`loaded`), not only listed: only then are its game systems known. */
+  readonly loaded: boolean;
+  /** The game systems it declares, with the versions of each it declares; none, and it works with any. */
+  readonly systems: readonly {
+    readonly id: string;
+    readonly minimum: string | null;
+    readonly maximum: string | null;
+  }[];
+}
 
 /** A package the catalogue's copy of Foundry VTT's listing offers. */
 export interface ListedEntry {

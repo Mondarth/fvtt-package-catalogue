@@ -4,7 +4,7 @@ import { messagesOf } from '../messages.js';
 
 const en = messagesOf('en');
 
-test('the home page says what the catalogue is, and the bar sends a visitor to sign in at the accounts', async ({
+test('the home page is the catalogue, browsed, and the bar sends a visitor to sign in at the accounts', async ({
   page,
 }) => {
   await page.goto('/');
@@ -12,14 +12,21 @@ test('the home page says what the catalogue is, and the bar sends a visitor to s
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   // Its site's colour, among the design tokens', is the catalogue's.
   await expect(page.locator('html')).toHaveAttribute('data-site', 'catalogue');
-  await expect(page.getByRole('heading', { level: 1, name: en.site_title })).toBeVisible();
-  await expect(page.getByText(en.home_lede)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: en.site_title })).toBeAttached();
   await expect(page.getByRole('note')).toHaveCount(0);
   await expect(page.getByRole('link', { name: en.sign_in_register })).toHaveAttribute(
     'href',
     `${ACCOUNTS_URL}/?next=${encodeURIComponent(`${E2E_URL}/`)}`,
   );
-  // The Terms and what is stored, the accounts', at the foot of the page, with the way back here.
+  // The search and filters in the drawer, its toggle at the bar's start, and the packages beside it.
+  const drawer = page.getByRole('complementary', { name: en.browse_drawer_label });
+  await expect(drawer.getByRole('search', { name: en.browse_form_label })).toBeVisible();
+  await page.getByRole('button', { name: en.browse_drawer_label }).click();
+  await expect(drawer).toBeHidden();
+  await page.getByRole('button', { name: en.browse_drawer_label }).click();
+  const list = page.getByRole('region', { name: en.browse_list_heading });
+  await expect(list.getByRole('heading', { level: 3 })).toHaveText(['Dungeons & Dragons Fifth Edition', 'E2E module']);
+  // The Terms, what is stored, and the API, at the foot of the page, the accounts' with the way back here.
   const foot = page.getByRole('contentinfo');
   const back = `?next=${encodeURIComponent(`${E2E_URL}/`)}&from=catalogue`;
   await expect(foot.getByRole('link', { name: en.privacy_link })).toHaveAttribute(
@@ -27,22 +34,52 @@ test('the home page says what the catalogue is, and the bar sends a visitor to s
     `${ACCOUNTS_URL}/privacy${back}`,
   );
   await expect(foot.getByRole('link', { name: en.terms_link })).toHaveAttribute('href', `${ACCOUNTS_URL}/terms${back}`);
-  await expect(page.getByRole('main').getByRole('link', { name: en.privacy_link })).toHaveCount(0);
+  await expect(foot.getByRole('link', { name: en.developers_link })).toHaveAttribute('href', '/developers');
+});
+
+test('a search finds packages, and a package opened shows the version chosen', async ({ page }) => {
+  await page.goto('/');
+  const drawer = page.getByRole('complementary', { name: en.browse_drawer_label });
+  await drawer.getByRole('searchbox', { name: en.browse_search }).fill('e2e');
+  await drawer.getByRole('button', { name: en.browse_apply }).click();
+  await expect(page).toHaveURL(/\?q=e2e/);
+  const list = page.getByRole('region', { name: en.browse_list_heading });
+  await expect(list.getByRole('heading', { level: 3 })).toHaveText(['E2E module']);
+  // The newest version, as the listing gives it: the catalogue could not read its manifest.
+  await list.getByRole('button', { name: 'E2E module' }).click();
+  const details = list.getByRole('region', { name: 'E2E module 1.1.0' });
+  await expect(details).toContainText('14 or later');
+  await expect(details).toContainText(en.details_requires_unknown);
+  // The one read from its manifest, with what it needs.
+  await list
+    .getByRole('combobox', { name: en.browse_version_label.replace('{title}', 'E2E module') })
+    .selectOption('1.0.0');
+  await expect(list.getByRole('region', { name: 'E2E module 1.0.0' })).toContainText('13 or later, verified on 14');
+  await expect(list.getByRole('region', { name: 'E2E module 1.0.0' })).toContainText('lib-wrapper');
+  // A search that finds nothing says so, with the way back to everything.
+  await drawer.getByRole('searchbox', { name: en.browse_search }).fill('nothing at all');
+  await drawer.getByRole('button', { name: en.browse_apply }).click();
+  await expect(list.getByText(en.browse_none)).toBeVisible();
+  await list.getByRole('link', { name: en.browse_clear }).click();
+  await expect(page).toHaveURL(`${E2E_URL}/`);
+  await expect(list.getByRole('heading', { level: 3 })).toHaveCount(2);
 });
 
 test('every page has the logo, linking home, and the icons', async ({ page, request }) => {
   await page.goto('/developers');
   await page.getByRole('link', { name: en.home_link }).click();
-  await expect(page.getByRole('heading', { level: 1, name: en.site_title })).toBeVisible();
+  await expect(page.getByRole('search', { name: en.browse_form_label })).toBeVisible();
   for (const icon of await page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').all()) {
     const href = (await icon.getAttribute('href')) ?? '';
     expect((await request.get(href)).status(), href).toBe(200);
   }
 });
 
-test('the API page introduces the catalogue and lists its endpoints, from the home page', async ({ page }) => {
+test('the API page introduces the catalogue and lists its endpoints, from the foot of the home page', async ({
+  page,
+}) => {
   await page.goto('/');
-  await page.getByRole('link', { name: en.developers_link }).click();
+  await page.getByRole('contentinfo').getByRole('link', { name: en.developers_link }).click();
   await expect(page).toHaveURL(/\/developers$/);
   await expect(page.getByRole('heading', { level: 1, name: en.developers_heading })).toBeVisible();
   const endpoints = page.getByRole('region', { name: en.endpoints_heading }).getByRole('listitem');

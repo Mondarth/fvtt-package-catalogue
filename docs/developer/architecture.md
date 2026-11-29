@@ -51,12 +51,14 @@ src/
   hooks.server.ts           wiring: the handle hook, over #lib/server/runtime
   routes/api/v2/…           the API's endpoints
   routes/healthz/           the container's health check
-  routes/+page.svelte       the website: the sign-in page, or the workspace (+layout, +error)
+  routes/+page.svelte       the website's home: the catalogue, browsed (+page.server.ts; +layout, +error)
+  routes/browse/details/    a release's details, as an entry is opened
   routes/profile/           the profile page: the nickname, what is stored, signing out, deleting the profile
   routes/privacy/           "What we store": everything signing in keeps, and why (lib/stored.ts)
   routes/developers/        the API's endpoints, for developers
   routes/sign-in/, sign-out/  starting a sign-in with a provider, and ending a session
-  lib/components/           Svelte components
+  lib/components/           Svelte components; browse/, those the catalogue is browsed with
+  lib/browse.ts             browsing: the filters as the URL has them, and what the list shows
   lib/i18n.ts               the locales, and which are machine translated
   lib/server/
     config.ts               the environment's schemas, shared by the server and the worker
@@ -66,6 +68,7 @@ src/
     db/                     the Drizzle schema and the connection
     store/                  the store: everything read or written
     universe.ts             a set of packages and everything they need, from the store
+    browse.ts               the index the catalogue is browsed by, its search, and a release's details
     crawl.ts                a package's releases, from the sources, loaded from their manifests
     refresh.ts              which packages held are due to be crawled again
     runtime.ts              the server's connection, store and logger, made once
@@ -89,6 +92,21 @@ from the packages asked for, through what every version of each requires or runs
 time, all of a level's packages in one `releasesOfEach`, so a closure costs a few queries rather than one per package.
 What the store does not hold is answered as `pending` and queued in `crawl_requests`: `request` if it was asked for,
 `closure` if something asked for needs it. A package queued as `closure` and later asked for becomes `request`.
+
+### Browsing
+
+The home page is the catalogue, browsed: the search and filters in a drawer, as the page's URL (`lib/browse.ts`), and
+the packages they find beside it, a page at a time. `lib/server/browse.ts` keeps an index of every module and game
+system Foundry VTT's listing offers, made from the listing, every release held (`browseReleases`) and Foundry VTT's
+builds, and made again a minute later. A package's versions are the listing's and those held, a release read from its
+manifest taking the place of the listing's. Which versions of Foundry VTT and of a game system a release works with is
+read with `@mondarth/fvtt-resolver`'s ranges, as EMMA reads them: a generation is all its builds. A game system chosen
+keeps the modules that declare it, and of their releases those whose declared versions of it meet the filters, or
+whose versions of it are not known, not yet read from their manifests.
+
+An entry opened asks `/browse/details` for its release: its manifest's, if read; else the listing's, and, if the
+catalogue holds nothing of the package, it is queued to be crawled (`request`), the details say so, and the page asks
+again, less often each time, until the crawl brings them.
 
 ### Responses
 

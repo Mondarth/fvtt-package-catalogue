@@ -11,14 +11,18 @@
   import LanguagePicker from '#lib/components/LanguagePicker.svelte';
   import { m } from '#lib/paraglide/messages.js';
 
+  import type { Snippet } from 'svelte';
+
   interface Props {
     /** The signed-in user: the name they are shown by, and whether they are an admin; none while signed out. */
     user: { readonly name: string; readonly admin: boolean } | null;
     /** The accounts' address, as visitors reach it. */
     accounts: string;
+    /** What goes at the bar's start, as the home page's drawer's toggle. */
+    start?: Snippet | undefined;
   }
 
-  let { user, accounts }: Props = $props();
+  let { user, accounts, start }: Props = $props();
 
   /**
    * The way back from the accounts' pages the menu opens, to this page: the accounts offer it while the visitor is
@@ -46,6 +50,6 @@
   });
 </script>
 
-<TopBar label={m.workspace_label()} {account} {signIn}>
+<TopBar label={m.workspace_label()} {account} {signIn} {start}>
   <LanguagePicker />
 </TopBar>

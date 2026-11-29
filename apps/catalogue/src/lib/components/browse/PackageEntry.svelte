@@ -2,11 +2,12 @@
   A package in the catalogue's list: its title, which opens and closes its details, what kind it is, who made it, what
   it is and its tags, and a choice of its versions that meet the filters, the newest first. Opened, its details are
   the chosen version's, asked for as they are first needed (`loadDetails`) and kept: choosing another version shows
-  that one's. If they cannot be had, it says so, and offers to try again.
+  that one's. If they cannot be had, it says so, and offers to try again. While the catalogue crawls the package, it
+  asks again, less often each time, until they come, for as long as they are showing.
 -->
 <script lang="ts">
   import { Badge, Button } from '@mondarth/ui';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
 
   import { tagName } from '#lib/browse.js';
@@ -21,9 +22,15 @@
     loadDetails: LoadDetails;
     /** Whether its details are showing. */
     expanded?: boolean;
+    /** How long it first waits to ask again while the package is crawled, in milliseconds. */
+    pollEvery?: number;
   }
 
-  let { entry, loadDetails, expanded = $bindable(false) }: Props = $props();
+  let { entry, loadDetails, expanded = $bindable(false), pollEvery = 5000 }: Props = $props();
+
+  /** The longest it waits between asks, and how long it goes on asking, in milliseconds. */
+  const POLL_MOST = 30_000;
+  const POLL_FOR = 600_000;
 
   /** The version chosen: the newest that meets the filters, until another is chosen. */
   let version: string | undefined = $derived(entry.versions.at(0));
@@ -35,34 +42,67 @@
   let failed = $state(false);
   /** Which request is the latest, so that an answer to one overtaken by another is not shown. */
   let latest = 0;
+  /** The next ask, while the package is crawled. */
+  let next: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Ask for a version's details, and, while the package is crawled, ask again, waiting longer each time.
+   * @param chosen - The version
+   * @param request - Which request this is
+   * @param since - When the first ask was, in milliseconds
+   * @param wait - How long to wait before the next
+   */
+  async function ask(chosen: string, request: number, since: number, wait: number): Promise<void> {
+    try {
+      const loaded = await loadDetails(entry, chosen);
+      // What the crawl will change is not kept.
+      if (!loaded.crawling) kept.set(chosen, loaded);
+      if (request !== latest) return;
+      details = loaded;
+      if (loaded.crawling && Date.now() - since < POLL_FOR)
+        next = setTimeout(() => {
+          if (request === latest) void ask(chosen, request, since, Math.min(wait * 2, POLL_MOST));
+        }, wait);
+    } catch {
+      // A later ask that fails leaves what is shown.
+      if (request === latest && details === undefined) failed = true;
+    }
+  }
 
   /**
    * Show a version's details, asking for them if they are not had.
    * @param chosen - The version
    */
-  async function show(chosen: string): Promise<void> {
+  function show(chosen: string): void {
+    clearTimeout(next);
     const request = ++latest;
     failed = false;
     details = kept.get(chosen);
-    if (details !== undefined) return;
-    try {
-      const loaded = await loadDetails(entry, chosen);
-      kept.set(chosen, loaded);
-      if (request === latest) details = loaded;
-    } catch {
-      if (request === latest) failed = true;
-    }
+    if (details === undefined) void ask(chosen, request, Date.now(), pollEvery);
+  }
+
+  /** Stop asking, as when the details are hidden. */
+  function stop(): void {
+    clearTimeout(next);
+    latest++;
   }
 
   /** Ask again for the chosen version's details, after they could not be had. */
   function retry(): void {
-    if (version !== undefined) void show(version);
+    if (version !== undefined) show(version);
   }
 
   $effect(() => {
+    // It follows whether it is open and which version is chosen, and nothing else.
     const chosen = version;
-    if (expanded && chosen !== undefined) untrack(() => void show(chosen));
+    const open = expanded;
+    untrack(() => {
+      if (open && chosen !== undefined) show(chosen);
+      else stop();
+    });
   });
+
+  onDestroy(stop);
 </script>
 
 <article class="entry" aria-labelledby="{id}-title">
