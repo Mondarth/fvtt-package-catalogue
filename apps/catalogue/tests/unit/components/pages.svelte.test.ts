@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import manifest from '../../../package.json';
 import { NO_FILTERS } from '../../../src/lib/browse.js';
+import type { DeletedFilter, SavedFilter } from '../../../src/lib/browse.js';
+import type { SignedIn } from '../../../src/lib/server/signed-in.js';
 import { ENDPOINTS } from '../../../src/lib/endpoints.js';
 import Error from '../../../src/routes/+error.svelte';
 import Layout from '../../../src/routes/+layout.svelte';
@@ -18,11 +20,16 @@ const state = vi.hoisted(() => {
   return { page: { status: 404, url: new URL('https://catalogue.example.org/'), route } };
 });
 vi.mock('$app/state', () => state);
+const navigation = vi.hoisted(() => ({
+  goto: vi.fn(() => Promise.resolve()),
+  invalidate: vi.fn(() => Promise.resolve()),
+}));
+vi.mock('$app/navigation', () => navigation);
 
 const en = messagesOf('en');
 const es = messagesOf('es');
 const SITE = 'https://accounts.example.org';
-const USER = { name: 'Ulenar', admin: false, impersonated: false };
+const USER: SignedIn = { name: 'Ulenar', admin: false, impersonated: false, subscription: 'active' };
 
 describe('the home page', () => {
   const DICE = {
@@ -35,10 +42,16 @@ describe('the home page', () => {
     premium: false,
     versions: ['5.2.1', '5.0.4'],
   } as const;
-  const home = (signedIn: typeof USER | null = null) =>
+  const home = (
+    signedIn: SignedIn | null = null,
+    savedFilters: SavedFilter[] = [],
+    deletedFilters: DeletedFilter[] = [],
+  ) =>
     render(Home, {
       data: {
         signedIn,
+        savedFilters: signedIn === null ? null : savedFilters,
+        deletedFilters: signedIn === null ? null : deletedFilters,
         accountsSite: SITE,
         filters: { ...NO_FILTERS, query: 'dice' },
         options: { generations: [13], systems: [], tags: [{ id: 'dice', count: 1 }] },
@@ -141,6 +154,114 @@ describe('the home page', () => {
     await userEvent.click(screen.getByRole('link', { name: en.browse_more }));
     expect(await screen.findByRole('alert')).toHaveTextContent(en.browse_more_failed);
     vi.unstubAllGlobals();
+  });
+
+  describe('for someone signed in', () => {
+    const SAVED: SavedFilter[] = [
+      { id: 1, name: 'Saved Filter 1', query: 'q=dice' },
+      { id: 2, name: 'Everything', query: '' },
+    ];
+
+    /**
+     * Chooses an entry of a saved filter's menu, from the keyboard.
+     * @param name - The filter's name
+     * @param choice - The entry
+     */
+    async function choose(name: string, choice: string): Promise<void> {
+      screen.getByRole('treeitem', { name: new RegExp(`^${name}`), hidden: true }).focus();
+      await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+      await userEvent.click(await screen.findByRole('menuitem', { name: choice, hidden: true }));
+    }
+
+    it('has their own part of the catalogue above the filters, and saves what is entered there', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>(() =>
+        Promise.resolve(Response.json({ id: 3, name: 'Saved Filter 2', query: 'q=dice' }, { status: 201 })),
+      );
+      vi.stubGlobal('fetch', fetch);
+      navigation.invalidate.mockClear();
+      home(USER, SAVED);
+      expect(screen.getByRole('tree', { name: en.your_panel_label, hidden: true })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: en.sign_in_banner_heading })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: en.browse_save, hidden: true }));
+      expect(fetch).toHaveBeenCalledWith('/saved-filters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'q=dice' }),
+      });
+      expect(await screen.findByText(en.saved_filter_saved.replace('{name}', 'Saved Filter 2'))).toBeInTheDocument();
+      expect(navigation.invalidate).toHaveBeenCalledWith('catalogue:saved-filters');
+      vi.unstubAllGlobals();
+    });
+
+    it('applies a saved filter, as the filters’ own Apply does, renames it, and deletes it, undoably', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+      vi.stubGlobal('fetch', fetch);
+      home(USER, SAVED);
+      await choose('Saved Filter 1', en.saved_filter_apply);
+      expect(navigation.goto).toHaveBeenCalledWith('/?q=dice');
+      await choose('Everything', en.saved_filter_apply);
+      expect(navigation.goto).toHaveBeenLastCalledWith('/');
+      await choose('Saved Filter 1', en.saved_filter_rename);
+      await userEvent.keyboard('Dice{Enter}');
+      expect(fetch).toHaveBeenLastCalledWith('/saved-filters/1', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Dice' }),
+      });
+      await choose('Everything', en.saved_filter_delete);
+      expect(fetch).toHaveBeenLastCalledWith('/saved-filters/2', { method: 'DELETE' });
+      expect(await screen.findByText(en.saved_filter_deleted.replace('{name}', 'Everything'))).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: en.saved_filter_undo }));
+      expect(fetch).toHaveBeenLastCalledWith('/saved-filters/2/restore', { method: 'POST' });
+      vi.unstubAllGlobals();
+    });
+
+    it('offers the filters deleted in the last day, and restores the one chosen', async () => {
+      const deletedOne = { id: 5, name: 'Old dice', query: 'q=dice', deletedAt: '2026-11-29T20:00:00.000Z' };
+      const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+      vi.stubGlobal('fetch', fetch);
+      home(USER, SAVED, [deletedOne]);
+      await choose('Saved filters', en.saved_filters_restore);
+      const restore = await screen.findByRole('button', {
+        name: en.restore_button_label.replace('{name}', 'Old dice'),
+        hidden: true,
+      });
+      await userEvent.click(restore);
+      expect(fetch).toHaveBeenLastCalledWith('/saved-filters/5/restore', { method: 'POST' });
+      expect(await screen.findByText(en.saved_filter_restored.replace('{name}', 'Old dice'))).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
+
+    it('offers nothing to restore while no filter was deleted in the last day', async () => {
+      home(USER, SAVED);
+      screen.getByRole('treeitem', { name: /^Saved filters/, hidden: true }).focus();
+      await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+      expect(await screen.findByRole('menuitem', { name: en.saved_filters_restore, hidden: true })).toBeDisabled();
+      await userEvent.keyboard('{Escape}');
+      expect(screen.getByRole('dialog', { hidden: true })).not.toHaveAttribute('open');
+    });
+
+    it('tells someone whose subscription lapsed that their projects are read-only, with the way to renew', () => {
+      state.page.url = new URL('https://catalogue.example.org/?q=dice');
+      home({ ...USER, subscription: 'lapsed' }, SAVED);
+      expect(screen.getByText(en.projects_lapsed)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: en.projects_renew_link, hidden: true })).toHaveAttribute(
+        'href',
+        `${SITE}/subscription?next=${encodeURIComponent('https://catalogue.example.org/?q=dice')}&from=catalogue`,
+      );
+      state.page.url = new URL('https://catalogue.example.org/');
+    });
+
+    it('says when that could not be done', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response(null, { status: 500 }))),
+      );
+      home(USER, SAVED);
+      await choose('Everything', en.saved_filter_delete);
+      expect(await screen.findByText(en.saved_filter_failed)).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
   });
 
   it('says when the details could not be had', async () => {
@@ -251,7 +372,7 @@ describe('the layout', () => {
   });
 
   it('links the admin pages for an admin, and says whom an admin views the site as, stopped at the accounts', () => {
-    layout({ name: 'Ulenar', admin: true, impersonated: true });
+    layout({ ...USER, admin: true, impersonated: true });
     expect(screen.getByRole('link', { name: en.admin_link, hidden: true })).toHaveAttribute('href', `${SITE}/admin`);
     const banner = screen.getByRole('status');
     expect(banner).toHaveTextContent(en.impersonation_banner.replace('{name}', 'Ulenar'));

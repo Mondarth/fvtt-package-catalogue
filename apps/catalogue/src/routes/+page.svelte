@@ -1,22 +1,28 @@
 <!--
   The home page: the catalogue, browsed. The search and filters in the drawer, sent as the page's URL, and beside them
   the packages they find, a page at a time; a package's details are asked for as it is opened. The drawer's toggle is
-  the layout's, at the top bar's start. A visitor not signed in is told, above the list, what signing in gives. What
-  the catalogue is for developers is at the foot of every page.
+  the layout's, at the top bar's start. A visitor not signed in is told, above the list, what signing in gives;
+  someone signed in has their own part of the catalogue above the filters, and saves filters there, which, applied,
+  are entered and applied as the filters' own Apply does. What the catalogue is for developers is at the foot of
+  every page.
 -->
 <script lang="ts">
-  import { DrawerLayout } from '@mondarth/ui';
+  import { DrawerLayout, SplitPanes, Toast } from '@mondarth/ui';
 
+  import { goto, invalidate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { filtersQuery, PAGE_PARAM } from '#lib/browse.js';
+  import { filtersQuery, PAGE_PARAM, SAVED_FILTERS } from '#lib/browse.js';
   import { BROWSE_DRAWER_ID, getBrowseDrawer } from '#lib/browse-drawer.js';
   import PackageList from '#lib/components/browse/PackageList.svelte';
   import SearchFilters from '#lib/components/browse/SearchFilters.svelte';
   import SignInBanner from '#lib/components/browse/SignInBanner.svelte';
+  import YourCatalogue from '#lib/components/browse/YourCatalogue.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import RestoreFilters from '#lib/components/browse/RestoreFilters.svelte';
+  import { deleteFilter, renameFilter, restoreFilter, saveFilter } from '#lib/saved-filters.js';
 
-  import type { BrowseResults, LoadDetails, ReleaseDetails } from '#lib/browse.js';
+  import type { BrowseResults, DeletedFilter, LoadDetails, ReleaseDetails, SavedFilter } from '#lib/browse.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -44,6 +50,79 @@
     return (await response.json()) as BrowseResults;
   };
 
+  /** The accounts' Subscription page, to subscribe or renew, with the way back here. */
+  const subscribeHref = $derived(
+    `${data.accountsSite}/subscription?next=${encodeURIComponent(page.url.href)}&from=catalogue`,
+  );
+
+  /** What the toast says, and what can be done about it, while it shows. */
+  let toastOpen = $state(false);
+  let toast: { message: string; action?: { label: string; onAction: () => void } } = $state({ message: '' });
+
+  /**
+   * Says something in the toast.
+   * @param message - What
+   * @param action - What can be done about it, if anything
+   */
+  function tell(message: string, action?: { label: string; onAction: () => void }): void {
+    toast = action === undefined ? { message } : { message, action };
+    toastOpen = true;
+  }
+
+  /**
+   * Does something with the saved filters, then has them again, or says it could not be done.
+   * @param change - What
+   */
+  async function changing(change: () => Promise<void>): Promise<void> {
+    try {
+      await change();
+    } catch {
+      tell(m.saved_filter_failed());
+    }
+    await invalidate(SAVED_FILTERS);
+  }
+
+  const save = (query: string) =>
+    changing(async () => {
+      const saved = await saveFilter(query);
+      tell(m.saved_filter_saved({ name: saved.name }));
+    });
+
+  /**
+   * Applies a saved filter: its search and filters, entered and applied, as the filters' own Apply does.
+   * @param filter - The filter
+   */
+  function apply(filter: SavedFilter): void {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the home page, resolved, with the filter's query
+    void goto(`${resolve('/')}${filter.query === '' ? '' : `?${filter.query}`}`);
+  }
+
+  const rename = (filter: SavedFilter, name: string) => changing(() => renameFilter(filter, name));
+
+  const remove = (filter: SavedFilter) =>
+    changing(async () => {
+      await deleteFilter(filter);
+      tell(m.saved_filter_deleted({ name: filter.name }), {
+        label: m.saved_filter_undo(),
+        onAction: () => void changing(() => restoreFilter(filter)),
+      });
+    });
+
+  /** Whether the filters deleted in the last day are offered, to restore one. */
+  let restoreOpen = $state(false);
+
+  /**
+   * Restores a filter deleted, to the saved filters, and says so.
+   * @param filter - The filter
+   */
+  function restoreDeleted(filter: DeletedFilter): void {
+    restoreOpen = false;
+    void changing(async () => {
+      await restoreFilter(filter);
+      tell(m.saved_filter_restored({ name: filter.name }));
+    });
+  }
+
   /** A release's details, from the catalogue. */
   const loadDetails: LoadDetails = async (entry, version) => {
     const query = new URLSearchParams({ type: entry.type, id: entry.id, version });
@@ -63,7 +142,29 @@
     storageKey="catalogue:drawer"
     bind:open={browseDrawer.open}>
     {#snippet drawer()}
-      <SearchFilters filters={data.filters} options={data.options} />
+      {#if data.savedFilters === null}
+        <SearchFilters filters={data.filters} options={data.options} />
+      {:else}
+        <!-- Their own part of the catalogue above the filters, the share between them theirs to set, and kept. -->
+        <SplitPanes direction="rows" share={0.3} label={m.your_panel_resize()} storageKey="catalogue:drawer-panes">
+          {#snippet first()}
+            <YourCatalogue
+              savedFilters={data.savedFilters ?? []}
+              subscription={data.signedIn?.subscription ?? null}
+              {subscribeHref}
+              onApply={apply}
+              onRename={(filter: SavedFilter, name: string) => void rename(filter, name)}
+              onDelete={(filter: SavedFilter) => void remove(filter)}
+              restorable={data.deletedFilters?.length ?? 0}
+              onRestoreDeleted={() => {
+                restoreOpen = true;
+              }} />
+          {/snippet}
+          {#snippet second()}
+            <SearchFilters filters={data.filters} options={data.options} onSave={(query: string) => void save(query)} />
+          {/snippet}
+        </SplitPanes>
+      {/if}
     {/snippet}
     <!-- Above the list, where the signed-in user's own workspace goes, what signing in gives, to a visitor; that pane, and
       SplitPanes, come with the signed-in parts. Each search starts its entries afresh, closed, at the newest version
@@ -81,6 +182,12 @@
     {/key}
   </DrawerLayout>
 </div>
+
+{#if data.deletedFilters !== null}
+  <RestoreFilters bind:open={restoreOpen} deleted={data.deletedFilters} onRestore={restoreDeleted} />
+{/if}
+
+<Toast bind:open={toastOpen} message={toast.message} action={toast.action} dismissLabel={m.toast_dismiss()} />
 
 <style>
   /* The rest of the main area, below what may come before it, such as a notice; its height given too, so that it fits

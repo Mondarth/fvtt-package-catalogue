@@ -542,6 +542,69 @@ describe("drizzleStore, giving Foundry VTT's listing", () => {
   });
 });
 
+describe('drizzleStore, for saved filters', () => {
+  const ADA = 'user-ada';
+  const BOB = 'user-bob';
+
+  it('saves a user’s filters, in the order saved, and gives them to that user alone', async () => {
+    expect(await store.savedFilters(ADA)).toEqual([]);
+    const first = await store.saveFilter(ADA, { name: 'Saved Filter 1', query: 'q=dice' });
+    const second = await store.saveFilter(ADA, { name: 'Saved Filter 2', query: 'tag=sheets' });
+    await store.saveFilter(BOB, { name: 'Saved Filter 1', query: 'type=system' });
+    expect(first).toEqual({ id: expect.any(Number) as unknown, name: 'Saved Filter 1', query: 'q=dice' });
+    expect(await store.savedFilters(ADA)).toEqual([first, second]);
+    expect((await store.savedFilters(BOB)).map(filter => filter.query)).toEqual(['type=system']);
+  });
+
+  it('renames a user’s filter, and not another’s', async () => {
+    const saved = await store.saveFilter(ADA, { name: 'Saved Filter 1', query: 'q=dice' });
+    expect(await store.renameFilter(BOB, saved.id, 'Mine')).toBe(false);
+    expect(await store.renameFilter(ADA, saved.id, 'Dice')).toBe(true);
+    expect(await store.savedFilters(ADA)).toEqual([{ ...saved, name: 'Dice' }]);
+    expect(await store.renameFilter(ADA, saved.id + 99, 'Nothing')).toBe(false);
+  });
+
+  it('deletes a user’s filter, which can be restored, in its place, until a day has passed', async () => {
+    const dayBefore = new Date(at.getTime() - 24 * 60 * 60 * 1000);
+    const first = await store.saveFilter(ADA, { name: 'Saved Filter 1', query: 'q=dice' });
+    const second = await store.saveFilter(ADA, { name: 'Saved Filter 2', query: 'tag=sheets' });
+    expect(await store.deleteFilter(BOB, first.id, at)).toBe(false);
+    expect(await store.deleteFilter(ADA, first.id, at)).toBe(true);
+    expect(await store.deleteFilter(ADA, first.id, at)).toBe(false);
+    expect(await store.renameFilter(ADA, first.id, 'Gone')).toBe(false);
+    expect(await store.savedFilters(ADA)).toEqual([second]);
+    expect(await store.restoreFilter(BOB, first.id, dayBefore)).toBe(false);
+    // Deleted before the time given, it is past restoring.
+    expect(await store.restoreFilter(ADA, first.id, later)).toBe(false);
+    expect(await store.restoreFilter(ADA, first.id, dayBefore)).toBe(true);
+    expect(await store.restoreFilter(ADA, first.id, dayBefore)).toBe(false);
+    expect(await store.savedFilters(ADA)).toEqual([first, second]);
+    // Deleted, then another deleted more than a day later: the first is forgotten.
+    await store.deleteFilter(ADA, first.id, at);
+    const dayAfter = new Date(at.getTime() + 25 * 60 * 60 * 1000);
+    await store.deleteFilter(ADA, second.id, dayAfter);
+    expect(await store.restoreFilter(ADA, first.id, dayBefore)).toBe(false);
+    expect(await store.restoreFilter(ADA, second.id, at)).toBe(true);
+  });
+
+  it('gives a user’s filters deleted since a time, the latest deleted first', async () => {
+    const first = await store.saveFilter(ADA, { name: 'Saved Filter 1', query: 'q=dice' });
+    const second = await store.saveFilter(ADA, { name: 'Saved Filter 2', query: 'tag=sheets' });
+    const third = await store.saveFilter(ADA, { name: 'Kept', query: '' });
+    const bobs = await store.saveFilter(BOB, { name: 'Bob’s', query: '' });
+    await store.deleteFilter(ADA, first.id, at);
+    await store.deleteFilter(ADA, second.id, later);
+    await store.deleteFilter(BOB, bobs.id, later);
+    expect(await store.deletedFilters(ADA, at)).toEqual([
+      { ...second, deletedAt: later.toISOString() },
+      { ...first, deletedAt: at.toISOString() },
+    ]);
+    // Since a time after the first was deleted, only the second.
+    expect((await store.deletedFilters(ADA, later)).map(filter => filter.id)).toEqual([second.id]);
+    expect((await store.savedFilters(ADA)).map(filter => filter.id)).toEqual([third.id]);
+  });
+});
+
 describe('drizzleStore, for browsing', () => {
   it('gives every release of every package available, with its game systems, loaded or only listed', async () => {
     expect(await store.browseReleases()).toEqual([]);

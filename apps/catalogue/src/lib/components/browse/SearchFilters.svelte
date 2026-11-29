@@ -10,7 +10,7 @@
 
   import { resolve } from '$app/paths';
 
-  import { filterProblems, PARAMS, tagName } from '#lib/browse.js';
+  import { filterProblems, filtersQuery, PARAMS, readFilters, tagName } from '#lib/browse.js';
   import { m } from '#lib/paraglide/messages.js';
 
   import type { BrowseFilters, FilterOptions } from '#lib/browse.js';
@@ -20,9 +20,32 @@
     filters: BrowseFilters;
     /** What there is to choose from. */
     options: FilterOptions;
+    /** Saves the search and filters as they are entered, as the home page's URL query; none, for someone not signed in. */
+    onSave?: ((query: string) => void) | undefined;
   }
 
-  let { filters, options }: Props = $props();
+  let { filters, options, onSave }: Props = $props();
+
+  /**
+   * What is entered, whether applied or not, written as the page writes its URL.
+   * @param form - The form
+   * @returns The search and filters, as the URL's query
+   */
+  function entered(form: HTMLFormElement): string {
+    const values = [...new FormData(form)].map(([key, value]) => [key, typeof value === 'string' ? value : '']);
+    return filtersQuery(readFilters(new URLSearchParams(values)));
+  }
+
+  /** Saving, for someone signed in: what is entered, from the form the button is in. */
+  const save = $derived.by(() => {
+    const saveTo = onSave;
+    return saveTo === undefined
+      ? undefined
+      : (event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
+          const { form } = event.currentTarget;
+          if (form !== null) saveTo(entered(form));
+        };
+  });
 
   const id = $props.id();
   /** The Foundry VTT versions entered, as the form has them before it is sent, to say what is wrong with them. */
@@ -162,7 +185,18 @@
     <Button type="submit" variant="primary" disabled={problems.coreMin !== undefined || problems.coreMax !== undefined}>
       {m.browse_apply()}
     </Button>
+    <!-- Saving is for someone signed in: until then, it says so. -->
+    <Button
+      type="button"
+      disabled={onSave === undefined || problems.coreMin !== undefined || problems.coreMax !== undefined}
+      aria-describedby={onSave === undefined ? `${id}-save-hint` : undefined}
+      onclick={save}>
+      {m.browse_save()}
+    </Button>
     <a href={resolve('/')}>{m.browse_clear()}</a>
+    {#if onSave === undefined}
+      <p class="save-hint" id="{id}-save-hint">{m.browse_save_sign_in()}</p>
+    {/if}
   </div>
 </form>
 
@@ -247,11 +281,19 @@
   }
 
   /* Along the drawer's foot while the filters scroll above it, so that applying them is always in sight. */
+  .save-hint {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--mdr-color-text-muted);
+    font-size: var(--mdr-font-size-small);
+  }
+
   .actions {
     position: sticky;
     bottom: 0;
     display: flex;
-    gap: var(--mdr-space-4);
+    flex-wrap: wrap;
+    gap: var(--mdr-space-2) var(--mdr-space-4);
     align-items: center;
     margin: 0 calc(-1 * var(--mdr-space-4)) calc(-1 * var(--mdr-space-4));
     padding: var(--mdr-space-3) var(--mdr-space-4);

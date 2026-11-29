@@ -12,6 +12,7 @@ import type {
 } from '@mondarth/fvtt-package-catalogue-contract';
 import type { CheckedPackage, IndexedPackage } from '../consistency.js';
 import type { HeldPackage, IndexEntry, ListedVersion, Listing, OwnCheck } from '../refresh.js';
+import type { DeletedFilter, SavedFilter } from '../../browse.js';
 
 /** What the catalogue holds, for the status endpoint. */
 export interface CatalogueStatus {
@@ -112,6 +113,21 @@ export interface CatalogueStore {
    * a release's details, asked for one at a time (`releasesOf`).
    */
   browseReleases(): Promise<BrowseRelease[]>;
+  /** A user's saved filters, but those deleted, in the order saved. */
+  savedFilters(userId: string): Promise<SavedFilter[]>;
+  /** Saves a filter for a user. */
+  saveFilter(userId: string, filter: { readonly name: string; readonly query: string }): Promise<SavedFilter>;
+  /** Renames a user's saved filter; false if they have no such filter. */
+  renameFilter(userId: string, id: number, name: string): Promise<boolean>;
+  /**
+   * Deletes a user's saved filter, marked, so that it can be restored, and forgets those deleted more than a day
+   * before; false if they have no such filter.
+   */
+  deleteFilter(userId: string, id: number, at: Date): Promise<boolean>;
+  /** A user's saved filters they deleted since a time, the latest deleted first. */
+  deletedFilters(userId: string, since: Date): Promise<DeletedFilter[]>;
+  /** Restores a user's saved filter they deleted since a time; false if they have no such filter deleted since. */
+  restoreFilter(userId: string, id: number, since: Date): Promise<boolean>;
   /** Which of these packages the catalogue does not know, in the order given. */
   unknownOf(refs: readonly PackageRef[]): Promise<PackageRef[]>;
   /** Records that a run of a worker job started, and returns its id. */

@@ -18,6 +18,7 @@ import { keyMatcher } from './auth.js';
 import { addressOf } from './address.js';
 import { isApiPath } from './paths.js';
 import { apiError } from './respond.js';
+import { CATALOGUE_SERVICE } from '../signed-in.js';
 
 import type { HttpClient } from '@mondarth/fvtt-resolver/sources';
 import type { ApiKey, ApiKeyKind } from '../config.js';
@@ -26,7 +27,7 @@ import type { SafeFetched } from '../safe-fetch.js';
 import type { CatalogueStore } from '../store/types.js';
 
 /** The service the catalogue's API is: a user may use it while the accounts give them access to it. */
-export const CATALOGUE_SERVICE = 'catalogue';
+export { CATALOGUE_SERVICE };
 
 /** The user a token is for, as the API sees them: as the accounts tell it. */
 export type ApiUser = AccountUser;

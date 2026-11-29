@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { NO_FILTERS } from '../../../src/lib/browse.js';
 import { GET as details } from '../../../src/routes/browse/details/+server.js';
@@ -7,6 +7,7 @@ import { load } from '../../../src/routes/+page.server.js';
 import { fakeEvent, invoke } from '../support/event.js';
 import { mockStore } from '../support/store.js';
 
+import type { Accounts } from '@mondarth/accounts-contract';
 import type { PageServerLoadEvent } from '../../../src/routes/$types.js';
 import type { ListedEntry } from '../../../src/lib/server/store/types.js';
 
@@ -57,7 +58,28 @@ describe('the home page', () => {
         page: 1,
         pages: 1,
       },
+      savedFilters: null,
+      deletedFilters: null,
     });
+  });
+});
+
+describe('the home page, for someone signed in', () => {
+  it('is given the filters they saved too, and those they deleted in the last day', async () => {
+    const store = storeWithDice();
+    store.savedFilters.mockResolvedValue([{ id: 3, name: 'Dice', query: 'q=dice' }]);
+    const accounts = {
+      userOfSession: vi.fn<Accounts['userOfSession']>(() =>
+        Promise.resolve({ id: 'user-ada', handle: 'ada', nickname: null, role: 'user', impersonated: false }),
+      ),
+    } as unknown as Accounts;
+    const result = await load(
+      fakeEvent<PageServerLoadEvent>({ headers: { Cookie: 'session=c1' }, locals: { store, accounts } }),
+    );
+    expect(result).toMatchObject({ savedFilters: [{ id: 3, name: 'Dice', query: 'q=dice' }], deletedFilters: [] });
+    expect(store.savedFilters).toHaveBeenCalledWith('user-ada');
+    // Those deleted in the last day.
+    expect(store.deletedFilters).toHaveBeenCalledWith('user-ada', expect.any(Date));
   });
 });
 

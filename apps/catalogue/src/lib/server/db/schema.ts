@@ -243,6 +243,25 @@ export const syncRuns = pgTable('sync_runs', {
 });
 
 /**
+ * A filter a user saved, as the catalogue is browsed: its name, and the search and filters, as the home page's URL
+ * query gives them. A filter deleted is kept a while, marked, so that its deleting can be undone.
+ */
+export const savedFilters = pgTable(
+  'saved_filters',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    /** The user's id, as the accounts give it. */
+    userId: text().notNull(),
+    name: text().notNull(),
+    /** The search and filters, as the home page's URL query, without its `?`. */
+    query: text().notNull(),
+    createdAt,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  table => [index().on(table.userId)],
+);
+
+/**
  * The accounts' and subscriptions' tables, as they were before they moved to the accounts' own database
  * (apps/accounts). Nothing in the catalogue reads them now. They stay declared, frozen, so that drizzle-kit writes no
  * migration dropping them before the deployment has copied them to the accounts and checked the copy: a later

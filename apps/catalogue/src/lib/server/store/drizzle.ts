@@ -10,6 +10,7 @@ import {
   count,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -30,9 +31,11 @@ import {
   packages,
   relationships,
   releases,
+  savedFilters,
   sourceGaps,
   syncRuns,
 } from '../db/schema.js';
+import { restorableSince } from '../undo-window.js';
 
 import type {
   Compatibility,
@@ -520,6 +523,73 @@ export function drizzleStore(db: Database): CatalogueStore {
         latest: row.latestVersion,
         versions: row.versions,
       }));
+    },
+
+    async savedFilters(userId) {
+      return db
+        .select({ id: savedFilters.id, name: savedFilters.name, query: savedFilters.query })
+        .from(savedFilters)
+        .where(and(eq(savedFilters.userId, userId), isNull(savedFilters.deletedAt)))
+        .orderBy(asc(savedFilters.id));
+    },
+
+    async saveFilter(userId, { name, query }) {
+      const [saved] = await db
+        .insert(savedFilters)
+        .values({ userId, name, query })
+        .returning({ id: savedFilters.id, name: savedFilters.name, query: savedFilters.query });
+      /* v8 ignore next -- an insert of one row returns one */
+      if (saved === undefined) throw new Error('The filter was not saved');
+      return saved;
+    },
+
+    async renameFilter(userId, id, name) {
+      const renamed = await db
+        .update(savedFilters)
+        .set({ name })
+        .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId), isNull(savedFilters.deletedAt)))
+        .returning({ id: savedFilters.id });
+      return renamed.length > 0;
+    },
+
+    async deleteFilter(userId, id, at) {
+      // Those deleted more than a day ago can be undone no more.
+      await db
+        .delete(savedFilters)
+        .where(and(eq(savedFilters.userId, userId), lt(savedFilters.deletedAt, restorableSince(at))));
+      const deleted = await db
+        .update(savedFilters)
+        .set({ deletedAt: at })
+        .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId), isNull(savedFilters.deletedAt)))
+        .returning({ id: savedFilters.id });
+      return deleted.length > 0;
+    },
+
+    async deletedFilters(userId, since) {
+      const rows = await db
+        .select({
+          id: savedFilters.id,
+          name: savedFilters.name,
+          query: savedFilters.query,
+          deletedAt: savedFilters.deletedAt,
+        })
+        .from(savedFilters)
+        .where(and(eq(savedFilters.userId, userId), gte(savedFilters.deletedAt, since)))
+        .orderBy(desc(savedFilters.deletedAt), desc(savedFilters.id));
+      return rows.map(({ deletedAt, ...filter }) => ({
+        ...filter,
+        /* v8 ignore next -- every row the query gives was deleted, since the time given */
+        deletedAt: (deletedAt ?? since).toISOString(),
+      }));
+    },
+
+    async restoreFilter(userId, id, since) {
+      const restored = await db
+        .update(savedFilters)
+        .set({ deletedAt: null })
+        .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId), gte(savedFilters.deletedAt, since)))
+        .returning({ id: savedFilters.id });
+      return restored.length > 0;
     },
 
     async browseReleases() {
