@@ -260,6 +260,37 @@ export interface ReleaseDetails {
   readonly notes: string | null;
   /** The package's own page. */
   readonly url: string | null;
+  /**
+   * Whether it comes from its own manifest. If not, it is as Foundry VTT's listing gives it: the game systems it is for,
+   * but not which of their versions, and not what it needs.
+   */
+  readonly declared: boolean;
+  /** Whether the catalogue is reading its manifest now, so that its details will follow. */
+  readonly crawling: boolean;
+}
+
+/** A page of the packages that meet the search and filters. */
+export interface BrowseResults {
+  readonly entries: readonly BrowseEntry[];
+  /** How many packages meet them, on every page. */
+  readonly total: number;
+  /** Which page this is, from 1. */
+  readonly page: number;
+  /** How many pages there are; at least 1. */
+  readonly pages: number;
+}
+
+/** The URL's parameter for the page of the results. */
+export const PAGE_PARAM = 'page';
+
+/**
+ * Which page of the results the URL asks for.
+ * @param params - The URL's query
+ * @returns The page, from 1; the first if it names none
+ */
+export function readPage(params: URLSearchParams): number {
+  const page = params.get(PAGE_PARAM) ?? '';
+  return /^\d{1,6}$/.test(page) && Number(page) > 0 ? Number(page) : 1;
 }
 
 /**

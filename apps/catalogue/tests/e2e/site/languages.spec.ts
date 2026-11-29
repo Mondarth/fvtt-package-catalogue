@@ -11,8 +11,8 @@ test.describe('for a visitor whose browser prefers Spanish', () => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page).toHaveTitle(es.site_title);
-    await expect(page.getByRole('heading', { level: 1, name: es.site_title })).toBeVisible();
-    await expect(page.getByText(es.home_lede)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: es.site_title })).toBeAttached();
+    await expect(page.getByRole('search', { name: es.browse_form_label })).toBeVisible();
     await expect(page.getByRole('note')).toHaveText(es.machine_translation_notice);
   });
 
@@ -25,12 +25,12 @@ test.describe('for a visitor whose browser prefers Spanish', () => {
   test('English can be chosen, and stays chosen', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('combobox', { name: es.language_label }).selectOption('en');
-    await expect(page.getByText(en.home_lede)).toBeVisible();
+    await expect(page.getByRole('search', { name: en.browse_form_label })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByRole('note')).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByText(en.home_lede)).toBeVisible();
+    await expect(page.getByRole('search', { name: en.browse_form_label })).toBeVisible();
   });
 
   test.describe('a page that does not exist', () => {

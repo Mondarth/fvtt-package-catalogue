@@ -104,6 +104,8 @@ export function sampleDetails(entry: BrowseEntry, version: string): ReleaseDetai
     download: `https://example.com/${entry.id}/${version}/module.zip`,
     notes: system ? null : `https://example.com/${entry.id}/releases/${version}`,
     url: `https://example.com/${entry.id}`,
+    declared: true,
+    crawling: false,
   };
 }
 

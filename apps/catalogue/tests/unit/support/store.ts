@@ -26,6 +26,7 @@ export function mockStore(): { [K in keyof CatalogueStore]: ReturnType<typeof vi
     detailsOf: vi.fn<CatalogueStore['detailsOf']>().mockResolvedValue(new Map()),
     listing: vi.fn<CatalogueStore['listing']>().mockResolvedValue([]),
     listingStamp: vi.fn<CatalogueStore['listingStamp']>().mockResolvedValue({ count: 0, changedAt: null }),
+    browseReleases: vi.fn<CatalogueStore['browseReleases']>().mockResolvedValue([]),
     unknownOf: vi.fn<CatalogueStore['unknownOf']>().mockImplementation(refs => Promise.resolve([...refs])),
     startRun: vi.fn<CatalogueStore['startRun']>().mockResolvedValue(1),
     finishRun: vi.fn<CatalogueStore['finishRun']>().mockResolvedValue(undefined),

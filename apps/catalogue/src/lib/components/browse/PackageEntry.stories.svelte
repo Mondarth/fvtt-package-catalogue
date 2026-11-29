@@ -21,6 +21,13 @@
     args: { entry: dice, loadDetails: fn(loadSample()) },
   });
 
+  /** A loader whose package is crawled until it has been asked `times` times. */
+  function crawledFor(times: number) {
+    let calls = 0;
+    return (entry: BrowseEntry, version: string) =>
+      Promise.resolve({ ...sampleDetails(entry, version), crawling: ++calls < times });
+  }
+
   /** A loader that fails the first time it is asked, and answers after. */
   function failingOnce() {
     let calls = 0;
@@ -80,6 +87,35 @@
     await waitFor(() => expect(details).toHaveTextContent('12 or later'), { timeout: 2000 });
     await new Promise(resolve => setTimeout(resolve, 500));
     await expect(details).toHaveTextContent('12 or later');
+  }} />
+
+<Story
+  name="Crawled while open"
+  args={{ loadDetails: fn(crawledFor(3)), pollEvery: 50 }}
+  play={async ({ canvas, args }) => {
+    // While the catalogue crawls it, it says so, and asks again until the details come.
+    await userEvent.click(canvas.getByRole('button', { name: 'Dice So Nice!' }));
+    await expect(await canvas.findByText('Crawling')).toBeVisible();
+    await waitFor(() => expect(canvas.queryByText('Crawling')).toBeNull(), { timeout: 2000 });
+    await expect(args.loadDetails).toHaveBeenCalledTimes(3);
+    // What it had then is kept: closed and opened again, it asks no more.
+    await userEvent.click(canvas.getByRole('button', { name: 'Dice So Nice!' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Dice So Nice!' }));
+    await expect(args.loadDetails).toHaveBeenCalledTimes(3);
+  }} />
+
+<Story
+  name="Closed while crawled"
+  args={{ loadDetails: fn(crawledFor(99)), pollEvery: 50 }}
+  play={async ({ canvas, args }) => {
+    // Closed, it stops asking.
+    const toggle = canvas.getByRole('button', { name: 'Dice So Nice!' });
+    await userEvent.click(toggle);
+    await expect(await canvas.findByText('Crawling')).toBeVisible();
+    await userEvent.click(toggle);
+    const asked = (args.loadDetails as unknown as ReturnType<typeof fn>).mock.calls.length;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await expect(args.loadDetails).toHaveBeenCalledTimes(asked);
   }} />
 
 <Story

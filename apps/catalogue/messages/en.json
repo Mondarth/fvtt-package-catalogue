@@ -108,5 +108,15 @@
   "browse_type_legend": "Package type",
   "browse_type_all": "All",
   "browse_type_modules": "Modules",
-  "browse_type_systems": "Game systems"
+  "browse_type_systems": "Game systems",
+  "details_crawling_badge": "Crawling",
+  "details_crawling": "The catalogue is reading this release's manifest; its full details will follow.",
+  "details_versions_unknown": "versions not known yet",
+  "details_requires_unknown": "Not known yet",
+  "browse_pages": "Pages",
+  "browse_previous": "Previous",
+  "browse_next": "Next",
+  "browse_page_of": "Page {page} of {pages}",
+  "browse_drawer_label": "Search and filters",
+  "browse_drawer_resize": "Resize the search and filters"
 }

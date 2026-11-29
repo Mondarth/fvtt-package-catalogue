@@ -1,19 +1,63 @@
 <!--
-  The home page: what the catalogue is, and its API. Signing in is the bar's, at the top of every page; the Terms and
-  what is stored, the footer's, at the foot of every page.
+  The home page: the catalogue, browsed. The search and filters in the drawer, sent as the page's URL, and beside them
+  the packages they find, a page at a time; a package's details are asked for as it is opened. The drawer's toggle is
+  the layout's, at the top bar's start. What the catalogue is for developers is at the foot of every page.
 -->
 <script lang="ts">
+  import { DrawerLayout } from '@mondarth/ui';
+
   import { resolve } from '$app/paths';
+  import { filtersQuery } from '#lib/browse.js';
+  import { BROWSE_DRAWER_ID, getBrowseDrawer } from '#lib/browse-drawer.js';
+  import PackageList from '#lib/components/browse/PackageList.svelte';
+  import SearchFilters from '#lib/components/browse/SearchFilters.svelte';
   import { m } from '#lib/paraglide/messages.js';
+
+  import type { LoadDetails, ReleaseDetails } from '#lib/browse.js';
+  import type { PageProps } from './$types';
+
+  let { data }: PageProps = $props();
+
+  const browseDrawer = getBrowseDrawer();
+
+  /** A release's details, from the catalogue. */
+  const loadDetails: LoadDetails = async (entry, version) => {
+    const query = new URLSearchParams({ type: entry.type, id: entry.id, version });
+    const response = await fetch(`${resolve('/browse/details')}?${query.toString()}`);
+    if (!response.ok) throw new Error(`The details could not be had: ${String(response.status)}`);
+    return (await response.json()) as ReleaseDetails;
+  };
 </script>
 
-<h1>{m.site_title()}</h1>
-<p class="lede">{m.home_lede()}</p>
+<h1 class="mdr-visually-hidden">{m.site_title()}</h1>
 
-<p><a href={resolve('/developers')}>{m.developers_link()}</a></p>
+<div class="browse">
+  <DrawerLayout
+    id={BROWSE_DRAWER_ID}
+    label={m.browse_drawer_label()}
+    resizeLabel={m.browse_drawer_resize()}
+    storageKey="catalogue:drawer"
+    bind:open={browseDrawer.open}>
+    {#snippet drawer()}
+      <SearchFilters filters={data.filters} options={data.options} />
+    {/snippet}
+    <!-- The list, alone for now: the signed-in user's own pane, above it, comes with SplitPanes and the signed-in parts.
+      Each search starts its entries afresh, closed, at the newest version that meets it. -->
+    {#key data.results}
+      <PackageList
+        entries={data.results.entries}
+        total={data.results.total}
+        page={data.results.page}
+        pages={data.results.pages}
+        query={filtersQuery(data.filters)}
+        {loadDetails} />
+    {/key}
+  </DrawerLayout>
+</div>
 
 <style>
-  .lede {
-    color: var(--mdr-color-text-muted);
+  .browse {
+    flex: 1;
+    min-height: 0;
   }
 </style>

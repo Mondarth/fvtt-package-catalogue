@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+
+import { NO_FILTERS } from '../../../src/lib/browse.js';
+import { GET as details } from '../../../src/routes/browse/details/+server.js';
+import { load } from '../../../src/routes/+page.server.js';
+import { fakeEvent, invoke } from '../support/event.js';
+import { mockStore } from '../support/store.js';
+
+import type { PageServerLoadEvent } from '../../../src/routes/$types.js';
+import type { ListedEntry } from '../../../src/lib/server/store/types.js';
+
+const DICE: ListedEntry = {
+  ref: { type: 'module', id: 'dice-so-nice' },
+  title: 'Dice So Nice!',
+  summary: null,
+  author: 'JDW',
+  url: null,
+  tags: ['dice'],
+  systems: [],
+  premium: false,
+  exclusive: false,
+  latest: null,
+  versions: [{ version: '5.2.1', minimum: '13', maximum: null, verified: null, manifest: null, notes: null }],
+};
+
+/** A store whose listing has Dice So Nice!. */
+function storeWithDice() {
+  const store = mockStore();
+  store.listing.mockResolvedValue([DICE]);
+  return store;
+}
+
+describe('the home page', () => {
+  it('is given the search and filters in its URL, what they offer, and the page of packages they find', async () => {
+    const store = storeWithDice();
+    const result = await load(
+      fakeEvent<PageServerLoadEvent>({ url: 'http://catalogue.test/?q=dice&page=3', locals: { store } }),
+    );
+    expect(result).toEqual({
+      filters: { ...NO_FILTERS, query: 'dice' },
+      options: { generations: [], systems: [], tags: [{ id: 'dice', count: 1 }] },
+      results: {
+        entries: [
+          {
+            type: 'module',
+            id: 'dice-so-nice',
+            title: 'Dice So Nice!',
+            author: 'JDW',
+            summary: null,
+            tags: ['dice'],
+            premium: false,
+            versions: ['5.2.1'],
+          },
+        ],
+        total: 1,
+        page: 1,
+        pages: 1,
+      },
+    });
+  });
+});
+
+describe('GET /browse/details', () => {
+  const get = (query: string, store = storeWithDice()) =>
+    invoke(details, { url: `http://catalogue.test/browse/details?${query}`, locals: { store } });
+
+  it("gives a release's details, never to be kept", async () => {
+    const response = await get('type=module&id=dice-so-nice&version=5.2.1');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toMatchObject({ version: '5.2.1', declared: false, crawling: true });
+  });
+
+  it('says what is missing from what was asked', async () => {
+    const response = await get('type=world&id=dice-so-nice');
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'type, id and version are needed' });
+  });
+
+  it('says when there is no such release', async () => {
+    const response = await get('type=module&id=dice-so-nice&version=0.0.1');
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'No such release' });
+  });
+});

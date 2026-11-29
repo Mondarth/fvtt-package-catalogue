@@ -15,7 +15,7 @@ import {
  * End-to-end tests of the built server and worker (`pnpm build`) against PostgreSQL (`pnpm e2e:db`), with the accounts
  * served beside them (`pnpm build` in apps/accounts), as a deployment has them, which users' tokens and signing in go
  * through. The API's tests make HTTP requests, so they run once; the website's run in each browser. The worker's run
- * after the API's, as what it crawls changes what they expect.
+ * after the API's, and locally after the website's, as what it crawls changes what they expect.
  */
 export default defineConfig({
   testDir: '.',
@@ -66,7 +66,9 @@ export default defineConfig({
     {
       name: 'worker',
       testMatch: 'worker/**/*.spec.ts',
-      dependencies: ['api'],
+      // After the API's, and, run together on one database as locally, after the website's: its index replaces the
+      // listing the home page is browsed by. CI runs each project apart, on a database of its own.
+      dependencies: process.env.CI ? ['api'] : ['api', 'chromium', 'firefox', 'webkit'],
       use: { extraHTTPHeaders: { 'X-API-Key': E2E_API_KEY } },
     },
     {

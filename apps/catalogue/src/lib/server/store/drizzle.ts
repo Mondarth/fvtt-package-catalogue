@@ -522,6 +522,44 @@ export function drizzleStore(db: Database): CatalogueStore {
       }));
     },
 
+    async browseReleases() {
+      const rows = await db
+        .select({
+          id: releases.id,
+          type: packages.type,
+          packageId: packages.packageId,
+          version: releases.version,
+          minimum: releases.minimum,
+          verified: releases.verified,
+          maximum: releases.maximum,
+          detail: releases.detail,
+        })
+        .from(releases)
+        .innerJoin(packages, eq(packages.id, releases.packageRef))
+        .where(isNull(packages.unavailable))
+        .orderBy(asc(releases.id));
+      const systems = await db
+        .select({
+          releaseRef: relationships.releaseRef,
+          id: relationships.targetId,
+          minimum: relationships.minimum,
+          maximum: relationships.maximum,
+        })
+        .from(relationships)
+        .where(eq(relationships.kind, 'systems'))
+        .orderBy(asc(relationships.releaseRef), asc(relationships.position));
+      const systemsOf = Map.groupBy(systems, system => system.releaseRef);
+      return rows.map(row => ({
+        package: { type: row.type, id: row.packageId },
+        version: row.version,
+        minimum: row.minimum,
+        verified: row.verified,
+        maximum: row.maximum,
+        loaded: row.detail === 'loaded',
+        systems: (systemsOf.get(row.id) ?? []).map(({ id, minimum, maximum }) => ({ id, minimum, maximum })),
+      }));
+    },
+
     async listingStamp(type) {
       const [row] = await db
         .select({ changedAt: max(listings.updatedAt) })

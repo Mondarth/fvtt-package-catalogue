@@ -1,8 +1,12 @@
 <!--
   A release of a package in full, in its entry's details: which versions of Foundry VTT and which game systems it
-  works with, what it needs, and where its manifest, its download, its notes and its project are.
+  works with, what it needs, and where its manifest, its download, its notes and its project are. Until the catalogue
+  has read its manifest, it is as Foundry VTT's listing gives it, which says what is not known yet; while the catalogue
+  reads it, a badge says so, and goes when its details come.
 -->
 <script lang="ts">
+  import { Badge } from '@mondarth/ui';
+
   import { compatibilityText } from '#lib/browse.js';
   import { m } from '#lib/paraglide/messages.js';
 
@@ -24,7 +28,7 @@
   );
 </script>
 
-{#snippet requirements(list: readonly Requirement[], none: string)}
+{#snippet requirements(list: readonly Requirement[], none: string, versionsKnown: boolean)}
   {#if list.length === 0}
     <dd>{none}</dd>
   {:else}
@@ -32,19 +36,29 @@
       <dd>
         <span class="name">{requirement.title ?? requirement.id}</span>
         {#if requirement.title !== null}<code>{requirement.id}</code>{/if}
-        <span class="range">{compatibilityText(requirement)}</span>
+        <span class="range">{versionsKnown ? compatibilityText(requirement) : m.details_versions_unknown()}</span>
       </dd>
     {/each}
   {/if}
 {/snippet}
 
+{#if details.crawling}
+  <p class="crawling" role="status">
+    <Badge tone="info">{m.details_crawling_badge()}</Badge>
+    <span>{m.details_crawling()}</span>
+  </p>
+{/if}
 <dl class="details">
   <dt>{m.details_foundry()}</dt>
   <dd>{compatibilityText(details.compatibility)}</dd>
   <dt>{m.details_systems()}</dt>
-  {@render requirements(details.systems, m.details_any_system())}
+  {@render requirements(details.systems, m.details_any_system(), details.declared)}
   <dt>{m.details_requires()}</dt>
-  {@render requirements(details.requires, m.details_requires_none())}
+  {@render requirements(
+    details.requires,
+    details.declared ? m.details_requires_none() : m.details_requires_unknown(),
+    details.declared,
+  )}
   {#if links.length > 0}
     <dt>{m.details_links()}</dt>
     <dd>
@@ -58,6 +72,15 @@
 </dl>
 
 <style>
+  .crawling {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mdr-space-2);
+    align-items: center;
+    margin: 0 0 var(--mdr-space-3);
+    color: var(--mdr-color-text-muted);
+  }
+
   .details {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);

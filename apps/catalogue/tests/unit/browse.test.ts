@@ -6,6 +6,7 @@ import {
   filtersQuery,
   NO_FILTERS,
   readFilters,
+  readPage,
   tagName,
 } from '../../src/lib/browse.js';
 
@@ -58,6 +59,14 @@ describe('the search and filters in the URL', () => {
     expect(filtersQuery(filters)).toBe('q=a+b&type=system&core-min=12.343&tag=dice&tag=sheets');
     expect(readFilters(new URLSearchParams(filtersQuery(filters)))).toEqual(filters);
     expect(filtersQuery(NO_FILTERS)).toBe('');
+  });
+});
+
+describe('the page of the results in the URL', () => {
+  it('is a page from 1, or else the first', () => {
+    expect(readPage(new URLSearchParams('page=3'))).toBe(3);
+    for (const page of ['', 'page=0', 'page=-1', 'page=two', 'page=1234567'])
+      expect(readPage(new URLSearchParams(page))).toBe(1);
   });
 });
 
