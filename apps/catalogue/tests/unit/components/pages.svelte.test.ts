@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
+import manifest from '../../../package.json';
 import { NO_FILTERS } from '../../../src/lib/browse.js';
 import { ENDPOINTS } from '../../../src/lib/endpoints.js';
 import Error from '../../../src/routes/+error.svelte';
@@ -183,12 +184,12 @@ describe('the layout', () => {
     expect(screen.queryByRole('button', { name: en.browse_drawer_label })).not.toBeInTheDocument();
   });
 
-  it('links the API, for developers, at the foot of every page', () => {
+  it("links the API, for developers, at the foot of every page, with the catalogue's version", () => {
     layout(null);
-    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: en.developers_link })).toHaveAttribute(
-      'href',
-      '/developers',
-    );
+    const foot = screen.getByRole('contentinfo');
+    expect(within(foot).getByRole('link', { name: en.developers_link })).toHaveAttribute('href', '/developers');
+    expect(within(foot).getByText(`v${manifest.version}`)).toBeInTheDocument();
+    expect(within(foot).getByText(en.footer_version.replace('{version}', manifest.version))).toBeInTheDocument();
   });
 
   it('says a machine translated page was translated by machine', () => {

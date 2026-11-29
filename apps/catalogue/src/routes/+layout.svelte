@@ -60,7 +60,8 @@
         { href: resolve('/developers'), label: m.developers_link() },
         { href: `${data.accountsSite}/terms${back}`, label: m.terms_link() },
         { href: `${data.accountsSite}/privacy${back}`, label: m.privacy_link() },
-      ]} />
+      ]}
+      version={{ number: __CATALOGUE_VERSION__, label: m.footer_version({ version: __CATALOGUE_VERSION__ }) }} />
   {/snippet}
 </AppShell>
 

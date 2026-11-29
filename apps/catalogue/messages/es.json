@@ -126,5 +126,6 @@
   "sign_in_banner_note": "El mes gratis es para una cuenta que nunca ha tenido una suscripción, una vez por persona.",
   "sign_in_banner_claim": "Inicia sesión y reclama tu mes gratis",
   "browse_tags_more": "Mostrar las {count} etiquetas",
-  "browse_tags_less": "Mostrar menos etiquetas"
+  "browse_tags_less": "Mostrar menos etiquetas",
+  "footer_version": "Versión {version}"
 }

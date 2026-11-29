@@ -126,5 +126,6 @@
   "sign_in_banner_note": "The free month is for an account that has never had a subscription, once a person.",
   "sign_in_banner_claim": "Sign in and claim your free month",
   "browse_tags_more": "Show all {count} tags",
-  "browse_tags_less": "Show fewer tags"
+  "browse_tags_less": "Show fewer tags",
+  "footer_version": "Version {version}"
 }
