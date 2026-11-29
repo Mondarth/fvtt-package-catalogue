@@ -1,0 +1,117 @@
+<script module lang="ts">
+  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { expect, userEvent } from 'storybook/test';
+
+  import { NO_FILTERS } from '#lib/browse.js';
+  import { OPTIONS } from '../../../../tests/support/browse-samples.js';
+  import SearchFilters from './SearchFilters.svelte';
+
+  /**
+   * The search and filters, in the catalogue's drawer: words to find, Foundry VTT's generations, a game system and its
+   * versions, and the listing's tags. A plain form, sent by GET, its fields named as the page's URL names them, so a
+   * search can be linked to and works without JavaScript.
+   */
+  const { Story } = defineMeta({
+    title: 'Browse/SearchFilters',
+    component: SearchFilters,
+    tags: ['autodocs'],
+    args: { filters: NO_FILTERS, options: OPTIONS },
+  });
+
+  /**
+   * What the form would send, as the page's query.
+   * @param form - The form
+   */
+  const sent = (form: HTMLFormElement) =>
+    new URLSearchParams(
+      [...new FormData(form)].map(([key, value]) => [key, typeof value === 'string' ? value : value.name]),
+    ).toString();
+</script>
+
+<Story
+  name="Nothing chosen"
+  play={async ({ canvas }) => {
+    const form = canvas.getByRole('search', { name: 'Search the catalogue' });
+    if (!(form instanceof HTMLFormElement)) throw new Error('No form');
+    await expect(form).toHaveAttribute('method', 'get');
+    await expect(sent(form)).toBe('q=&type=all&core-min=&core-max=&system=&system-min=&system-max=&tag-match=any');
+    // Each filter, chosen, is sent as the URL names it.
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Search' }), 'dice');
+    await userEvent.click(canvas.getByRole('radio', { name: 'Modules' }));
+    // A generation is offered; a build of one may be typed instead.
+    const coreMin = canvas.getByRole('combobox', { name: 'From' });
+    await expect(coreMin).toHaveAttribute('placeholder', 'Any');
+    const offered = document.getElementById(coreMin.getAttribute('list') ?? '')?.querySelectorAll('option');
+    await expect([...(offered ?? [])].map(option => option.value)).toEqual(['14', '13', '12', '11', '10']);
+    await userEvent.type(coreMin, '12.343');
+    await userEvent.type(canvas.getByRole('combobox', { name: 'System' }), 'dnd5e');
+    await userEvent.click(canvas.getByRole('checkbox', { name: /Dice/ }));
+    await userEvent.click(canvas.getByRole('checkbox', { name: /Sheets/ }));
+    await userEvent.click(canvas.getByRole('radio', { name: 'All of them' }));
+    await expect(sent(form)).toBe(
+      'q=dice&type=module&core-min=12.343&core-max=&system=dnd5e&system-min=&system-max=&tag-match=all&tag=sheets&tag=dice',
+    );
+    await expect(canvas.getByRole('link', { name: 'Clear all' })).toHaveAttribute('href', '/');
+  }} />
+
+<Story
+  name="Filters set"
+  args={{
+    filters: {
+      query: 'sheet',
+      type: 'system',
+      coreMin: '12',
+      coreMax: '13',
+      system: 'dnd5e',
+      systemMin: '5.0.0',
+      systemMax: '5.2.4',
+      tags: ['sheets'],
+      tagMatch: 'all',
+    },
+  }}
+  play={async ({ canvas }) => {
+    await expect(canvas.getByRole('searchbox', { name: 'Search' })).toHaveValue('sheet');
+    await expect(canvas.getByRole('radio', { name: 'Game systems' })).toBeChecked();
+    const [coreMin, coreMax] = canvas.getAllByRole('combobox', { name: /From|To/ });
+    await expect(coreMin).toHaveValue('12');
+    await expect(coreMax).toHaveValue('13');
+    await expect(canvas.getByRole('checkbox', { name: /Sheets/ })).toBeChecked();
+    await expect(canvas.getByRole('checkbox', { name: /Dice/ })).not.toBeChecked();
+    await expect(canvas.getByRole('group', { name: 'Match' })).toBeVisible();
+    await expect(canvas.getByRole('radio', { name: 'All of them' })).toBeChecked();
+    await expect(canvas.getByRole('button', { name: 'Apply' })).toBeEnabled();
+  }} />
+
+<Story
+  name="Versions not right"
+  play={async ({ canvas }) => {
+    // "To" older than "From" says so at "To", and the form cannot be sent until it is put right.
+    const coreMin = canvas.getByRole('combobox', { name: 'From' });
+    const coreMax = canvas.getByRole('combobox', { name: 'To' });
+    const apply = canvas.getByRole('button', { name: 'Apply' });
+    await userEvent.type(coreMin, '13.351');
+    await userEvent.type(coreMax, '13.300');
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Make it no older than “From”.');
+    await expect(coreMax).toHaveAttribute('aria-invalid', 'true');
+    await expect(apply).toBeDisabled();
+    // A generation is all its builds: 13.351 to 13 is a range.
+    await userEvent.clear(coreMax);
+    await userEvent.type(coreMax, '13');
+    await expect(canvas.queryByRole('alert')).toBeNull();
+    await expect(apply).toBeEnabled();
+    // What is no version says so where it was entered.
+    await userEvent.clear(coreMin);
+    await userEvent.type(coreMin, 'v13');
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'Enter a generation, such as 13, or a build, such as 13.351.',
+    );
+    await expect(coreMin).toHaveAttribute('aria-invalid', 'true');
+    await expect(apply).toBeDisabled();
+  }} />
+
+<Story
+  name="No tags"
+  args={{ options: { ...OPTIONS, tags: [] } }}
+  play={async ({ canvas }) => {
+    await expect(canvas.queryByRole('group', { name: 'Tags' })).toBeNull();
+  }} />

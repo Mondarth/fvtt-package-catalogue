@@ -15,7 +15,8 @@
     },
     "./dates": "./src/dates.ts",
     "./language": "./src/language.ts",
-    "./theme.css": "./src/theme.css"
+    "./theme.css": "./src/theme.css",
+    "./storybook": "./storybook/preview.ts"
   },
   "sideEffects": [
     "**/*.css"
