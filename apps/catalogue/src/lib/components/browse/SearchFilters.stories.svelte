@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from '@storybook/addon-svelte-csf';
-  import { expect, userEvent } from 'storybook/test';
+  import { expect, fn, userEvent } from 'storybook/test';
 
   import { NO_FILTERS } from '#lib/browse.js';
   import { OPTIONS } from '../../../../tests/support/browse-samples.js';
@@ -128,4 +128,29 @@
   args={{ options: { ...OPTIONS, tags: [] } }}
   play={async ({ canvas }) => {
     await expect(canvas.queryByRole('group', { name: 'Tags' })).toBeNull();
+  }} />
+
+<Story
+  name="Saving, signed out"
+  play={async ({ canvas }) => {
+    // Saving is for someone signed in, and says so.
+    const save = canvas.getByRole('button', { name: 'Save' });
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAccessibleDescription('Sign in to save filters.');
+  }} />
+
+<Story
+  name="Saving what is entered"
+  args={{ onSave: fn() }}
+  play={async ({ canvas, args }) => {
+    // What is entered is saved, applied or not, as the page writes its URL.
+    await expect(canvas.queryByText('Sign in to save filters.')).toBeNull();
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Search' }), 'dice');
+    await userEvent.click(canvas.getByRole('radio', { name: 'Modules' }));
+    await userEvent.click(canvas.getByRole('checkbox', { name: /Sheets/ }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.onSave).toHaveBeenCalledWith('q=dice&type=module&tag=sheets');
+    // As Apply, not while a version entered is wrong.
+    await userEvent.type(canvas.getByRole('combobox', { name: 'From' }), 'v13');
+    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
   }} />

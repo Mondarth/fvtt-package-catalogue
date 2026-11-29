@@ -11,13 +11,16 @@ describe('every page', () => {
     const userOfSession = vi.fn<Accounts['userOfSession']>(() =>
       Promise.resolve({ id: 'u1', handle: 'h', nickname: 'Ulenar', role: 'user', impersonated: false }),
     );
-    const accounts = { userOfSession } as unknown as Accounts;
+    const entitlement = vi.fn<Accounts['entitlement']>(() =>
+      Promise.resolve({ service: 'catalogue', paidUntil: null, active: false, patreon: false, entitled: false }),
+    );
+    const accounts = { userOfSession, entitlement } as unknown as Accounts;
     const event = fakeEvent<LayoutServerLoadEvent>({
       headers: { Cookie: 'session=c1' },
       locals: { accounts, accountsSite: 'https://accounts.example.org' },
     });
     expect(await load(event)).toEqual({
-      signedIn: { name: 'Ulenar', admin: false, impersonated: false },
+      signedIn: { name: 'Ulenar', admin: false, impersonated: false, subscription: 'none' },
       accountsSite: 'https://accounts.example.org',
     });
     expect(userOfSession).toHaveBeenCalledWith('session=c1');

@@ -108,6 +108,17 @@ An entry opened asks `/browse/details` for its release: its manifest's, if read;
 catalogue holds nothing of the package, it is queued to be crawled (`request`), the details say so, and the page asks
 again, less often each time, until the crawl brings them.
 
+### Saved filters
+
+Someone signed in has their own part of the catalogue above the filters (`YourCatalogue`): their projects, to come,
+and the filters they saved. **Save**, beside **Apply**, keeps what is entered in the filters as the home page's URL
+query, named "Saved Filter <n>", n the least not in use (`lib/server/saved-filters.ts`); a saved filter's menu applies
+it, renames it in place, or deletes it, with **Undo**. They are kept in `saved_filters`, by the accounts' user id, a
+deleted one marked, so that it can be restored, and forgotten a day after. The endpoints under `/saved-filters` are the
+website's, for the user the session cookie names, and refuse an admin viewing the site as someone. Where the user stands
+with the catalogue's subscription (`signedInBy`, from the accounts' entitlement) says whether their projects are theirs
+to change, read-only, or a subscriber's.
+
 ### Responses
 
 Every endpoint answers through `respond(schema, body)`, which validates the body against the contract's schema before

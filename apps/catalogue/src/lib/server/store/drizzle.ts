@@ -30,6 +30,7 @@ import {
   packages,
   relationships,
   releases,
+  savedFilters,
   sourceGaps,
   syncRuns,
 } from '../db/schema.js';
@@ -520,6 +521,60 @@ export function drizzleStore(db: Database): CatalogueStore {
         latest: row.latestVersion,
         versions: row.versions,
       }));
+    },
+
+    async savedFilters(userId) {
+      return db
+        .select({ id: savedFilters.id, name: savedFilters.name, query: savedFilters.query })
+        .from(savedFilters)
+        .where(and(eq(savedFilters.userId, userId), isNull(savedFilters.deletedAt)))
+        .orderBy(asc(savedFilters.id));
+    },
+
+    async saveFilter(userId, { name, query }) {
+      const [saved] = await db
+        .insert(savedFilters)
+        .values({ userId, name, query })
+        .returning({ id: savedFilters.id, name: savedFilters.name, query: savedFilters.query });
+      /* v8 ignore next -- an insert of one row returns one */
+      if (saved === undefined) throw new Error('The filter was not saved');
+      return saved;
+    },
+
+    async renameFilter(userId, id, name) {
+      const renamed = await db
+        .update(savedFilters)
+        .set({ name })
+        .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId), isNull(savedFilters.deletedAt)))
+        .returning({ id: savedFilters.id });
+      return renamed.length > 0;
+    },
+
+    async deleteFilter(userId, id, at) {
+      // Those deleted more than a day ago can be undone no more.
+      await db
+        .delete(savedFilters)
+        .where(
+          and(
+            eq(savedFilters.userId, userId),
+            lt(savedFilters.deletedAt, new Date(at.getTime() - 24 * 60 * 60 * 1000)),
+          ),
+        );
+      const deleted = await db
+        .update(savedFilters)
+        .set({ deletedAt: at })
+        .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId), isNull(savedFilters.deletedAt)))
+        .returning({ id: savedFilters.id });
+      return deleted.length > 0;
+    },
+
+    async restoreFilter(userId, id) {
+      const restored = await db
+        .update(savedFilters)
+        .set({ deletedAt: null })
+        .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId), isNotNull(savedFilters.deletedAt)))
+        .returning({ id: savedFilters.id });
+      return restored.length > 0;
     },
 
     async browseReleases() {

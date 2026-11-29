@@ -317,3 +317,20 @@ export function compatibilityText({ minimum, verified, maximum }: Compatibility)
           : m.details_range_any();
   return verified === null ? range : m.details_range_verified({ range, verified });
 }
+
+/** A filter a user saved: its name, and the search and filters, as the home page's URL query. */
+export interface SavedFilter {
+  readonly id: number;
+  readonly name: string;
+  readonly query: string;
+}
+
+/** What invalidating reloads a user's saved filters by. */
+export const SAVED_FILTERS = 'catalogue:saved-filters';
+
+/**
+ * Where a signed-in user stands with the catalogue's subscription: `active`, as a subscriber, a Patreon member or an
+ * admin; `lapsed`, having had time on it that has run out; `none`, never having had any; `null` if the accounts could
+ * not say.
+ */
+export type Subscription = 'active' | 'lapsed' | 'none' | null;

@@ -176,6 +176,13 @@
       "when": 1795434214576,
       "tag": "0024_last-session-address",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795983862886,
+      "tag": "0025_saved-filters",
+      "breakpoints": true
     }
   ]
 }

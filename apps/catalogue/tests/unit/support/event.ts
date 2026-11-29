@@ -28,6 +28,8 @@ export function fakeEvent<E extends RequestEvent = RequestEvent>({
 }: FakeEventOptions<E['params']> = {}): E {
   const event = {
     params: params ?? {},
+    // What a load depends on, which a test does not invalidate.
+    depends: () => undefined,
     url: new URL(url),
     request: new Request(url, { method, headers, ...(body !== undefined && { body }) }),
     locals: {
