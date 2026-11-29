@@ -45,6 +45,9 @@
     await expect([...(offered ?? [])].map(option => option.value)).toEqual(['14', '13', '12', '11', '10']);
     await userEvent.type(coreMin, '12.343');
     await userEvent.type(canvas.getByRole('combobox', { name: 'System' }), 'dnd5e');
+    // The list is as tall as five tags, scrolling to the rest; the bar below it shows more at once.
+    await expect(canvas.getAllByRole('checkbox')).toHaveLength(8);
+    await userEvent.click(canvas.getByRole('button', { name: 'Show all 8 tags' }));
     await userEvent.click(canvas.getByRole('checkbox', { name: /Dice/ }));
     await userEvent.click(canvas.getByRole('checkbox', { name: /Sheets/ }));
     await userEvent.click(canvas.getByRole('radio', { name: 'All of them' }));
@@ -76,7 +79,9 @@
     await expect(coreMin).toHaveValue('12');
     await expect(coreMax).toHaveValue('13');
     await expect(canvas.getByRole('checkbox', { name: /Sheets/ })).toBeChecked();
-    await expect(canvas.getByRole('checkbox', { name: /Dice/ })).not.toBeChecked();
+    await expect(canvas.getByRole('checkbox', { name: /Content/ })).not.toBeChecked();
+    // Those chosen show without asking: the list is collapsed.
+    await expect(canvas.getByRole('button', { name: 'Show all 8 tags' })).toHaveAttribute('aria-expanded', 'false');
     await expect(canvas.getByRole('group', { name: 'Match' })).toBeVisible();
     await expect(canvas.getByRole('radio', { name: 'All of them' })).toBeChecked();
     await expect(canvas.getByRole('button', { name: 'Apply' })).toBeEnabled();
@@ -107,6 +112,15 @@
     );
     await expect(coreMin).toHaveAttribute('aria-invalid', 'true');
     await expect(apply).toBeDisabled();
+  }} />
+
+<Story
+  name="A tag chosen past those shown"
+  args={{ filters: { ...NO_FILTERS, tags: ['dice'] } }}
+  play={async ({ canvas }) => {
+    // Chosen, it would be hidden: the whole list shows, so that it is seen.
+    await expect(canvas.getByRole('checkbox', { name: /Dice/ })).toBeChecked();
+    await expect(canvas.getByRole('button', { name: 'Show fewer tags' })).toHaveAttribute('aria-expanded', 'true');
   }} />
 
 <Story

@@ -2,10 +2,11 @@
   The catalogue's search and filters, in its drawer: words to find, which versions of Foundry VTT and of a game system
   the packages' releases must work with, and the listing's tags. It is a plain form, its fields named as the page's URL
   names the filters (`PARAMS`), sent by GET to the home page, where the catalogue is browsed, so that a search can be linked to and works without
-  JavaScript; "Clear all" goes back to the page without them.
+  JavaScript; "Clear all" goes back to the page without them. The tags show five at first, scrolling to the rest,
+  and more at once on asking; the buttons stay along the drawer's foot as the filters scroll.
 -->
 <script lang="ts">
-  import { Button, Field } from '@mondarth/ui';
+  import { Button, ExpandableList, Field } from '@mondarth/ui';
 
   import { resolve } from '$app/paths';
 
@@ -28,6 +29,14 @@
   let coreMin = $derived(filters.coreMin);
   let coreMax = $derived(filters.coreMax);
   const problems = $derived(filterProblems({ coreMin, coreMax }));
+
+  /** A tag, as the filters offer it. */
+  type Tag = FilterOptions['tags'][number];
+
+  /** How many tags show until all are asked for, so that the button to apply the filters stays in sight. */
+  const TAGS_SHOWN = 5;
+  /** Whether every tag shows: from the start, if one chosen is past those that show. */
+  let allTags = $derived(options.tags.slice(TAGS_SHOWN).some(tag => filters.tags.includes(tag.id)));
 </script>
 
 <form class="filters" role="search" aria-label={m.browse_form_label()} method="get" action={resolve('/')}>
@@ -127,17 +136,25 @@
           </label>
         {/each}
       </fieldset>
-      <ul class="tags">
-        {#each options.tags as tag (tag.id)}
-          <li>
+      <div class="tags">
+        <ExpandableList
+          items={options.tags}
+          key={(tag: Tag) => tag.id}
+          shown={TAGS_SHOWN}
+          bind:open={allTags}
+          scrollable
+          maxHeight="14rem"
+          moreLabel={m.browse_tags_more({ count: String(options.tags.length) })}
+          lessLabel={m.browse_tags_less()}>
+          {#snippet item(tag: Tag)}
             <label>
               <input type="checkbox" name={PARAMS.tags} value={tag.id} checked={filters.tags.includes(tag.id)} />
               <span>{tagName(tag.id)}</span>
               <span class="count">{tag.count}</span>
             </label>
-          </li>
-        {/each}
-      </ul>
+          {/snippet}
+        </ExpandableList>
+      </div>
     </fieldset>
   {/if}
 
@@ -215,14 +232,6 @@
     cursor: pointer;
   }
 
-  .tags {
-    display: grid;
-    gap: var(--mdr-space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
   .tags label {
     display: flex;
     gap: var(--mdr-space-2);
@@ -237,9 +246,16 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Along the drawer's foot while the filters scroll above it, so that applying them is always in sight. */
   .actions {
+    position: sticky;
+    bottom: 0;
     display: flex;
     gap: var(--mdr-space-4);
     align-items: center;
+    margin: 0 calc(-1 * var(--mdr-space-4)) calc(-1 * var(--mdr-space-4));
+    padding: var(--mdr-space-3) var(--mdr-space-4);
+    border-top: var(--mdr-border-width-thin) solid var(--mdr-color-border);
+    background: var(--mdr-color-surface);
   }
 </style>

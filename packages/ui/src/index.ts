@@ -19,6 +19,7 @@ export { default as ContextMenu } from './ContextMenu.svelte';
 export { default as Dialog } from './Dialog.svelte';
 export { default as DrawerLayout } from './DrawerLayout.svelte';
 export { default as DrawerToggle } from './DrawerToggle.svelte';
+export { default as ExpandableList } from './ExpandableList.svelte';
 export { default as Field } from './Field.svelte';
 export { default as FooterLinks } from './FooterLinks.svelte';
 export { default as LanguagePicker } from './LanguagePicker.svelte';
