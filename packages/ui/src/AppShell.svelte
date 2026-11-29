@@ -63,13 +63,16 @@
     flex: none;
   }
 
-  /* Its content in a column: what comes first, as a notice, at its own height, and a workspace, given \`flex: 1\`, the rest. */
+  /* Its content in a column: what comes first, as a notice, at its own height, and a workspace, given \`flex: 1\`, the rest.
+     What would run past it is clipped, so that nothing a page holds can paint over the footer: a workspace scrolls
+     within itself. */
   .fill main {
     display: flex;
     flex: 1;
     flex-direction: column;
     min-height: 0;
     padding: 0;
+    overflow: hidden;
     border-top: var(--mdr-border-width-thin) solid var(--mdr-color-border);
   }
 

@@ -79,3 +79,27 @@
     </AppShell>
   {/snippet}
 </Story>
+
+<Story
+  name="Filling the window, its content taller"
+  play={async ({ canvas }) => {
+    // Filling the window, what the page holds never paints over the footer, however tall it is: it is clipped at the
+    // main area's foot.
+    const main = canvas.getByRole('main');
+    const footer = canvas.getByRole('contentinfo');
+    await expect(Math.round(footer.getBoundingClientRect().bottom)).toBe(window.innerHeight);
+    await expect(Math.round(main.getBoundingClientRect().bottom)).toBe(Math.round(footer.getBoundingClientRect().top));
+    // The footer has no background of its own: unclipped, the page would show through it, behind its links.
+    await expect(getComputedStyle(main).overflow).toBe('hidden');
+  }}>
+  {#snippet template(args)}
+    <AppShell {...withoutChildren(args)} fill>
+      {#snippet header()}<Logo site="catalogue" height="2rem" alt="Catalogue" />{/snippet}
+      <!-- A page that does not size itself to the main area, as one should: far taller than the window. -->
+      <div style:height="3000px" style:background="var(--mdr-color-subtle)">A tall page</div>
+      {#snippet footer()}
+        <FooterLinks links={[{ href: '#terms', label: 'Terms' }]} />
+      {/snippet}
+    </AppShell>
+  {/snippet}
+</Story>

@@ -70,8 +70,11 @@
 </div>
 
 <style>
+  /* The rest of the main area, below what may come before it, such as a notice; its height given too, so that it fits
+     the area however the frame lays it out. */
   .browse {
     flex: 1;
     min-height: 0;
+    height: 100%;
   }
 </style>
