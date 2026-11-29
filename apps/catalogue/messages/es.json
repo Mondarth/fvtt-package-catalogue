@@ -123,6 +123,8 @@
   "sign_in_benefit_workspace": "Un espacio de trabajo propio aquí, con sus proyectos y avisos a medida que se añadan",
   "sign_in_banner_note": "El mes gratis es para una cuenta que nunca ha tenido una suscripción, una vez por persona.",
   "sign_in_banner_claim": "Inicia sesión y reclama tu mes gratis",
+  "browse_tags_more": "Mostrar las {count} etiquetas",
+  "browse_tags_less": "Mostrar menos etiquetas",
   "browse_more": "Más paquetes",
   "browse_loading_more": "Cargando más paquetes…",
   "browse_more_failed": "No se han podido cargar más paquetes."

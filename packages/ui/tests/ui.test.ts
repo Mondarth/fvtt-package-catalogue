@@ -22,6 +22,7 @@ describe('the package', () => {
       'Dialog',
       'DrawerLayout',
       'DrawerToggle',
+      'ExpandableList',
       'Field',
       'FooterLinks',
       'LanguagePicker',
