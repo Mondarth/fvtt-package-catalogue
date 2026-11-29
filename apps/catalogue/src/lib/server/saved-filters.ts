@@ -12,6 +12,8 @@ import type { RequestEvent } from '@sveltejs/kit';
 /** The most filters a user may keep. */
 export const MOST_SAVED = 100;
 
+export { restorableSince, UNDO_WINDOW } from './undo-window.js';
+
 /** The longest a filter's name may be. */
 export const LONGEST_NAME = 100;
 

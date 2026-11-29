@@ -24,7 +24,9 @@ async function choose(page: Page, name: string, choice: string): Promise<void> {
   await page.getByRole('menuitem', { name: choice }).click();
 }
 
-test('someone signed in saves a filter, renames it, applies it, and deletes it, undoably', async ({ page }, info) => {
+test('someone signed in saves a filter, renames it, applies it, deletes it, undoably, and restores it', async ({
+  page,
+}, info) => {
   const name = `filters-${info.project.name}-${String(info.workerIndex)}-${String(Date.now())}`;
   await page.goto(`${FAKE_PROVIDER_URL}/as/${name}`);
   await page.goto(`${ACCOUNTS_URL}/?next=${encodeURIComponent(`${E2E_URL}/`)}`);
@@ -67,6 +69,15 @@ test('someone signed in saves a filter, renames it, applies it, and deletes it, 
   await expect(page.getByRole('treeitem', { name: /^Mine/ })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('treeitem', { name: /^Saved filters/ })).toContainText(en.saved_filters_none);
+
+  // Deleted in the last day, it is offered to restore, from the saved filters' own menu.
+  await choose(page, 'Saved filters', en.saved_filters_restore);
+  const dialog = page.getByRole('dialog', { name: en.restore_heading });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: en.restore_button_label.replace('{name}', 'Mine') }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('treeitem', { name: /^Mine/ })).toBeVisible();
+  await expect(page.getByText(en.saved_filter_restored.replace('{name}', 'Mine'))).toBeVisible();
 });
 
 test('a visitor not signed in cannot save a filter, and is told why', async ({ page }) => {

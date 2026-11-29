@@ -99,7 +99,11 @@ describe('POST /saved-filters/:id/restore', () => {
   it('restores one of the user’s filters they deleted', async () => {
     const store = mockStore();
     expect((await invoke(restore, as(ADA, { store }))).status).toBe(204);
-    expect(store.restoreFilter).toHaveBeenCalledWith('user-ada', 7);
+    expect(store.restoreFilter).toHaveBeenCalledWith('user-ada', 7, expect.any(Date));
+    // Those deleted in the last day.
+    const since = store.restoreFilter.mock.calls[0]?.[2];
+    expect(Date.now() - (since?.getTime() ?? 0)).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+    expect(Date.now() - (since?.getTime() ?? 0)).toBeLessThan(24 * 60 * 60 * 1000 + 60_000);
     store.restoreFilter.mockResolvedValue(false);
     expect((await invoke(restore, as(ADA, { store }))).status).toBe(404);
     expect((await invoke(restore, as(undefined))).status).toBe(401);

@@ -151,5 +151,15 @@
   "saved_filter_failed": "No se ha podido hacer. Inténtalo de nuevo.",
   "toast_dismiss": "Cerrar",
   "browse_save": "Guardar",
-  "browse_save_sign_in": "Inicia sesión para guardar filtros."
+  "browse_save_sign_in": "Inicia sesión para guardar filtros.",
+  "saved_filters_restore": "Restaurar…",
+  "restore_heading": "Restaurar un filtro eliminado",
+  "restore_lede": "Los filtros eliminados en el último día pueden restaurarse.",
+  "restore_none": "No se ha eliminado ningún filtro en el último día.",
+  "restore_deleted_at": "Eliminado el {when}",
+  "restore_button": "Restaurar",
+  "restore_button_label": "Restaurar {name}",
+  "restore_close": "Cerrar",
+  "saved_filter_restored": "{name} restaurado.",
+  "saved_filters_actions": "Acciones de tus filtros guardados"
 }

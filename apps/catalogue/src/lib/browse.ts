@@ -325,6 +325,12 @@ export interface SavedFilter {
   readonly query: string;
 }
 
+/** A saved filter its user deleted, which can be restored for a while. */
+export interface DeletedFilter extends SavedFilter {
+  /** When it was deleted, as an ISO time. */
+  readonly deletedAt: string;
+}
+
 /** What invalidating reloads a user's saved filters by. */
 export const SAVED_FILTERS = 'catalogue:saved-filters';
 

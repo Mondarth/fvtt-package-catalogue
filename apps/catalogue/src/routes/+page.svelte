@@ -19,9 +19,10 @@
   import SignInBanner from '#lib/components/browse/SignInBanner.svelte';
   import YourCatalogue from '#lib/components/browse/YourCatalogue.svelte';
   import { m } from '#lib/paraglide/messages.js';
+  import RestoreFilters from '#lib/components/browse/RestoreFilters.svelte';
   import { deleteFilter, renameFilter, restoreFilter, saveFilter } from '#lib/saved-filters.js';
 
-  import type { BrowseResults, LoadDetails, ReleaseDetails, SavedFilter } from '#lib/browse.js';
+  import type { BrowseResults, DeletedFilter, LoadDetails, ReleaseDetails, SavedFilter } from '#lib/browse.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -107,6 +108,21 @@
       });
     });
 
+  /** Whether the filters deleted in the last day are offered, to restore one. */
+  let restoreOpen = $state(false);
+
+  /**
+   * Restores a filter deleted, to the saved filters, and says so.
+   * @param filter - The filter
+   */
+  function restoreDeleted(filter: DeletedFilter): void {
+    restoreOpen = false;
+    void changing(async () => {
+      await restoreFilter(filter);
+      tell(m.saved_filter_restored({ name: filter.name }));
+    });
+  }
+
   /** A release's details, from the catalogue. */
   const loadDetails: LoadDetails = async (entry, version) => {
     const query = new URLSearchParams({ type: entry.type, id: entry.id, version });
@@ -138,7 +154,11 @@
               {subscribeHref}
               onApply={apply}
               onRename={(filter: SavedFilter, name: string) => void rename(filter, name)}
-              onDelete={(filter: SavedFilter) => void remove(filter)} />
+              onDelete={(filter: SavedFilter) => void remove(filter)}
+              restorable={data.deletedFilters?.length ?? 0}
+              onRestoreDeleted={() => {
+                restoreOpen = true;
+              }} />
           {/snippet}
           {#snippet second()}
             <SearchFilters filters={data.filters} options={data.options} onSave={(query: string) => void save(query)} />
@@ -162,6 +182,10 @@
     {/key}
   </DrawerLayout>
 </div>
+
+{#if data.deletedFilters !== null}
+  <RestoreFilters bind:open={restoreOpen} deleted={data.deletedFilters} onRestore={restoreDeleted} />
+{/if}
 
 <Toast bind:open={toastOpen} message={toast.message} action={toast.action} dismissLabel={m.toast_dismiss()} />
 

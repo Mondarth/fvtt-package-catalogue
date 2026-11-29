@@ -565,6 +565,7 @@ describe('drizzleStore, for saved filters', () => {
   });
 
   it('deletes a user’s filter, which can be restored, in its place, until a day has passed', async () => {
+    const dayBefore = new Date(at.getTime() - 24 * 60 * 60 * 1000);
     const first = await store.saveFilter(ADA, { name: 'Saved Filter 1', query: 'q=dice' });
     const second = await store.saveFilter(ADA, { name: 'Saved Filter 2', query: 'tag=sheets' });
     expect(await store.deleteFilter(BOB, first.id, at)).toBe(false);
@@ -572,15 +573,35 @@ describe('drizzleStore, for saved filters', () => {
     expect(await store.deleteFilter(ADA, first.id, at)).toBe(false);
     expect(await store.renameFilter(ADA, first.id, 'Gone')).toBe(false);
     expect(await store.savedFilters(ADA)).toEqual([second]);
-    expect(await store.restoreFilter(BOB, first.id)).toBe(false);
-    expect(await store.restoreFilter(ADA, first.id)).toBe(true);
-    expect(await store.restoreFilter(ADA, first.id)).toBe(false);
+    expect(await store.restoreFilter(BOB, first.id, dayBefore)).toBe(false);
+    // Deleted before the time given, it is past restoring.
+    expect(await store.restoreFilter(ADA, first.id, later)).toBe(false);
+    expect(await store.restoreFilter(ADA, first.id, dayBefore)).toBe(true);
+    expect(await store.restoreFilter(ADA, first.id, dayBefore)).toBe(false);
     expect(await store.savedFilters(ADA)).toEqual([first, second]);
     // Deleted, then another deleted more than a day later: the first is forgotten.
     await store.deleteFilter(ADA, first.id, at);
-    await store.deleteFilter(ADA, second.id, new Date(at.getTime() + 25 * 60 * 60 * 1000));
-    expect(await store.restoreFilter(ADA, first.id)).toBe(false);
-    expect(await store.restoreFilter(ADA, second.id)).toBe(true);
+    const dayAfter = new Date(at.getTime() + 25 * 60 * 60 * 1000);
+    await store.deleteFilter(ADA, second.id, dayAfter);
+    expect(await store.restoreFilter(ADA, first.id, dayBefore)).toBe(false);
+    expect(await store.restoreFilter(ADA, second.id, at)).toBe(true);
+  });
+
+  it('gives a user’s filters deleted since a time, the latest deleted first', async () => {
+    const first = await store.saveFilter(ADA, { name: 'Saved Filter 1', query: 'q=dice' });
+    const second = await store.saveFilter(ADA, { name: 'Saved Filter 2', query: 'tag=sheets' });
+    const third = await store.saveFilter(ADA, { name: 'Kept', query: '' });
+    const bobs = await store.saveFilter(BOB, { name: 'Bob’s', query: '' });
+    await store.deleteFilter(ADA, first.id, at);
+    await store.deleteFilter(ADA, second.id, later);
+    await store.deleteFilter(BOB, bobs.id, later);
+    expect(await store.deletedFilters(ADA, at)).toEqual([
+      { ...second, deletedAt: later.toISOString() },
+      { ...first, deletedAt: at.toISOString() },
+    ]);
+    // Since a time after the first was deleted, only the second.
+    expect((await store.deletedFilters(ADA, later)).map(filter => filter.id)).toEqual([second.id]);
+    expect((await store.savedFilters(ADA)).map(filter => filter.id)).toEqual([third.id]);
   });
 });
 

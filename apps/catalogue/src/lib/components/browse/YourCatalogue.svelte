@@ -1,7 +1,7 @@
 <!--
   The signed-in user's own part of the catalogue, above the search and filters: a tree of their projects and the
   filters they saved. A saved filter's menu applies it, as the filters' own Apply would, renames it, in place, or
-  deletes it. Projects are a subscriber's: someone without a subscription is told so, and someone whose subscription
+  deletes it; the saved filters' own menu offers those deleted in the last day, to restore one, while there is one. Projects are a subscriber's: someone without a subscription is told so, and someone whose subscription
   has lapsed that theirs are read-only, each with the way to the accounts' Subscription page.
 -->
 <script lang="ts">
@@ -25,9 +25,14 @@
     onRename: (filter: SavedFilter, name: string) => void;
     /** Deletes a saved filter. */
     onDelete: (filter: SavedFilter) => void;
+    /** How many filters they deleted in the last day, which can be restored. */
+    restorable: number;
+    /** Offers the filters deleted in the last day, to restore one. */
+    onRestoreDeleted: () => void;
   }
 
-  let { savedFilters, subscription, subscribeHref, onApply, onRename, onDelete }: Props = $props();
+  let { savedFilters, subscription, subscribeHref, onApply, onRename, onDelete, restorable, onRestoreDeleted }: Props =
+    $props();
 
   /** A saved filter's node's id. */
   const nodeId = (filter: SavedFilter) => `filter-${String(filter.id)}`;
@@ -52,6 +57,9 @@
    * @returns Its menu
    */
   function menu(node: TreeNode): MenuItem[] {
+    // The saved filters', to restore one deleted, while there is one.
+    if (node.id === 'saved-filters')
+      return [{ label: m.saved_filters_restore(), onSelect: onRestoreDeleted, disabled: restorable === 0 }];
     const filter = filterOf(node);
     if (filter === undefined) return [];
     return [
@@ -84,7 +92,8 @@
     bind:expanded
     bind:renaming
     {menu}
-    menuLabel={(node: TreeNode) => m.saved_filter_actions({ name: node.label })}
+    menuLabel={(node: TreeNode) =>
+      node.id === 'saved-filters' ? m.saved_filters_actions() : m.saved_filter_actions({ name: node.label })}
     renameLabel={(node: TreeNode) => m.saved_filter_rename_label({ name: node.label })}
     onRename={(node: TreeNode, name: string) => {
       const filter = filterOf(node);

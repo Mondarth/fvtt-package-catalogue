@@ -10,6 +10,7 @@ import {
   count,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -34,6 +35,7 @@ import {
   sourceGaps,
   syncRuns,
 } from '../db/schema.js';
+import { restorableSince } from '../undo-window.js';
 
 import type {
   Compatibility,
@@ -554,12 +556,7 @@ export function drizzleStore(db: Database): CatalogueStore {
       // Those deleted more than a day ago can be undone no more.
       await db
         .delete(savedFilters)
-        .where(
-          and(
-            eq(savedFilters.userId, userId),
-            lt(savedFilters.deletedAt, new Date(at.getTime() - 24 * 60 * 60 * 1000)),
-          ),
-        );
+        .where(and(eq(savedFilters.userId, userId), lt(savedFilters.deletedAt, restorableSince(at))));
       const deleted = await db
         .update(savedFilters)
         .set({ deletedAt: at })
@@ -568,11 +565,29 @@ export function drizzleStore(db: Database): CatalogueStore {
       return deleted.length > 0;
     },
 
-    async restoreFilter(userId, id) {
+    async deletedFilters(userId, since) {
+      const rows = await db
+        .select({
+          id: savedFilters.id,
+          name: savedFilters.name,
+          query: savedFilters.query,
+          deletedAt: savedFilters.deletedAt,
+        })
+        .from(savedFilters)
+        .where(and(eq(savedFilters.userId, userId), gte(savedFilters.deletedAt, since)))
+        .orderBy(desc(savedFilters.deletedAt), desc(savedFilters.id));
+      return rows.map(({ deletedAt, ...filter }) => ({
+        ...filter,
+        /* v8 ignore next -- every row the query gives was deleted, since the time given */
+        deletedAt: (deletedAt ?? since).toISOString(),
+      }));
+    },
+
+    async restoreFilter(userId, id, since) {
       const restored = await db
         .update(savedFilters)
         .set({ deletedAt: null })
-        .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId), isNotNull(savedFilters.deletedAt)))
+        .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId), gte(savedFilters.deletedAt, since)))
         .returning({ id: savedFilters.id });
       return restored.length > 0;
     },

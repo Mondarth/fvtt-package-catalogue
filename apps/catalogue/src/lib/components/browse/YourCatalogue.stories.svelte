@@ -23,6 +23,8 @@
       onApply: fn(),
       onRename: fn(),
       onDelete: fn(),
+      restorable: 2,
+      onRestoreDeleted: fn(),
     },
   });
 
@@ -70,7 +72,11 @@
       name: 'Sheets for dnd5e',
       query: 'system=dnd5e&tag=sheets',
     });
-    // The headings have no menu; a subscriber is told nothing.
+    // The saved filters' own menu offers those deleted, to restore one.
+    await choose(body, canvas.getByRole('treeitem', { name: /^Saved filters/ }), 'Restore…');
+    await expect(args.onRestoreDeleted).toHaveBeenCalledTimes(1);
+    await expect(canvas.getByRole('button', { name: 'Actions for your saved filters' })).toBeInTheDocument();
+    // Projects have no menu; a subscriber is told nothing.
     canvas.getByRole('treeitem', { name: /^Projects/ }).focus();
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
     await expect(body.querySelector('[role="menu"]')).toBeNull();
@@ -79,8 +85,19 @@
 
 <Story
   name="Nothing saved, no subscription"
-  args={{ savedFilters: [], subscription: 'none' }}
-  play={async ({ canvas }) => {
+  args={{ savedFilters: [], subscription: 'none', restorable: 0 }}
+  play={async ({ canvas, canvasElement, args }) => {
+    // Nothing deleted in the last day: nothing to restore.
+    canvas.getByRole('treeitem', { name: /^Saved filters/ }).focus();
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    const restore = await waitFor(() => {
+      const found = canvasElement.ownerDocument.body.querySelector('[role="menuitem"]');
+      if (!(found instanceof HTMLElement)) throw new Error('No menu');
+      return found;
+    });
+    await expect(restore).toBeDisabled();
+    await userEvent.keyboard('{Enter}{Escape}');
+    await expect(args.onRestoreDeleted).not.toHaveBeenCalled();
     await expect(canvas.getByRole('treeitem', { name: /^Saved filters/ })).toHaveTextContent('none yet');
     const note = canvas.getByRole('note');
     await expect(note).toHaveTextContent('Projects are for subscribers.');

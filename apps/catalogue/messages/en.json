@@ -151,5 +151,15 @@
   "saved_filter_failed": "That could not be done. Try again.",
   "toast_dismiss": "Dismiss",
   "browse_save": "Save",
-  "browse_save_sign_in": "Sign in to save filters."
+  "browse_save_sign_in": "Sign in to save filters.",
+  "saved_filters_restore": "Restore…",
+  "restore_heading": "Restore a deleted filter",
+  "restore_lede": "Filters deleted in the last day can be restored.",
+  "restore_none": "No filters were deleted in the last day.",
+  "restore_deleted_at": "Deleted {when}",
+  "restore_button": "Restore",
+  "restore_button_label": "Restore {name}",
+  "restore_close": "Close",
+  "saved_filter_restored": "{name} restored.",
+  "saved_filters_actions": "Actions for your saved filters"
 }

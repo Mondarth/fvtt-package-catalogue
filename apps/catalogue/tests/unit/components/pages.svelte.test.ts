@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import manifest from '../../../package.json';
 import { NO_FILTERS } from '../../../src/lib/browse.js';
-import type { SavedFilter } from '../../../src/lib/browse.js';
+import type { DeletedFilter, SavedFilter } from '../../../src/lib/browse.js';
 import type { SignedIn } from '../../../src/lib/server/signed-in.js';
 import { ENDPOINTS } from '../../../src/lib/endpoints.js';
 import Error from '../../../src/routes/+error.svelte';
@@ -42,11 +42,16 @@ describe('the home page', () => {
     premium: false,
     versions: ['5.2.1', '5.0.4'],
   } as const;
-  const home = (signedIn: SignedIn | null = null, savedFilters: SavedFilter[] = []) =>
+  const home = (
+    signedIn: SignedIn | null = null,
+    savedFilters: SavedFilter[] = [],
+    deletedFilters: DeletedFilter[] = [],
+  ) =>
     render(Home, {
       data: {
         signedIn,
         savedFilters: signedIn === null ? null : savedFilters,
+        deletedFilters: signedIn === null ? null : deletedFilters,
         accountsSite: SITE,
         filters: { ...NO_FILTERS, query: 'dice' },
         options: { generations: [13], systems: [], tags: [{ id: 'dice', count: 1 }] },
@@ -209,6 +214,31 @@ describe('the home page', () => {
       await userEvent.click(screen.getByRole('button', { name: en.saved_filter_undo }));
       expect(fetch).toHaveBeenLastCalledWith('/saved-filters/2/restore', { method: 'POST' });
       vi.unstubAllGlobals();
+    });
+
+    it('offers the filters deleted in the last day, and restores the one chosen', async () => {
+      const deletedOne = { id: 5, name: 'Old dice', query: 'q=dice', deletedAt: '2026-11-29T20:00:00.000Z' };
+      const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response(null, { status: 204 })));
+      vi.stubGlobal('fetch', fetch);
+      home(USER, SAVED, [deletedOne]);
+      await choose('Saved filters', en.saved_filters_restore);
+      const restore = await screen.findByRole('button', {
+        name: en.restore_button_label.replace('{name}', 'Old dice'),
+        hidden: true,
+      });
+      await userEvent.click(restore);
+      expect(fetch).toHaveBeenLastCalledWith('/saved-filters/5/restore', { method: 'POST' });
+      expect(await screen.findByText(en.saved_filter_restored.replace('{name}', 'Old dice'))).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
+
+    it('offers nothing to restore while no filter was deleted in the last day', async () => {
+      home(USER, SAVED);
+      screen.getByRole('treeitem', { name: /^Saved filters/, hidden: true }).focus();
+      await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+      expect(await screen.findByRole('menuitem', { name: en.saved_filters_restore, hidden: true })).toBeDisabled();
+      await userEvent.keyboard('{Escape}');
+      expect(screen.getByRole('dialog', { hidden: true })).not.toHaveAttribute('open');
     });
 
     it('tells someone whose subscription lapsed that their projects are read-only, with the way to renew', () => {

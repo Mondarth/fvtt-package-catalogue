@@ -59,12 +59,13 @@ describe('the home page', () => {
         pages: 1,
       },
       savedFilters: null,
+      deletedFilters: null,
     });
   });
 });
 
 describe('the home page, for someone signed in', () => {
-  it('is given the filters they saved too', async () => {
+  it('is given the filters they saved too, and those they deleted in the last day', async () => {
     const store = storeWithDice();
     store.savedFilters.mockResolvedValue([{ id: 3, name: 'Dice', query: 'q=dice' }]);
     const accounts = {
@@ -75,8 +76,10 @@ describe('the home page, for someone signed in', () => {
     const result = await load(
       fakeEvent<PageServerLoadEvent>({ headers: { Cookie: 'session=c1' }, locals: { store, accounts } }),
     );
-    expect(result).toMatchObject({ savedFilters: [{ id: 3, name: 'Dice', query: 'q=dice' }] });
+    expect(result).toMatchObject({ savedFilters: [{ id: 3, name: 'Dice', query: 'q=dice' }], deletedFilters: [] });
     expect(store.savedFilters).toHaveBeenCalledWith('user-ada');
+    // Those deleted in the last day.
+    expect(store.deletedFilters).toHaveBeenCalledWith('user-ada', expect.any(Date));
   });
 });
 
