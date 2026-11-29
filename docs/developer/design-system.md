@@ -149,6 +149,17 @@ CSF, `<Component>.stories.ts`. The release publishes the Storybook with this doc
 [`storybook/`][storybook], where an application's own Storybook can
 compose it.
 
+An application's own components, those only it uses, are designed in its own Storybook, which starts from the same
+preview: `@mondarth/ui/storybook` gives the toolbar's theme and site, the decorator that marks the page with them, and
+the accessibility gate, and its `.storybook/preview.ts` adds the theme's CSS and its own sorting. The catalogue's,
+with the components it is browsed with (search and filters, the list, a package's entry and a release's details, and
+the whole workspace) on sample data, uses SvelteKit's framework (`@storybook/sveltekit`), so its stories have the
+app's `#lib` imports and messages, and is published at [`catalogue-storybook/`][catalogue-storybook]:
+
+```shell
+pnpm --filter @mondarth/fvtt-package-catalogue storybook   # http://localhost:6007
+```
+
 ### Testing components
 
 Every story is a test (`@storybook/addon-vitest`), run by Vitest in Chromium:
@@ -170,6 +181,7 @@ components again: they test their own routes, the components in them as they are
 A new component comes with its stories, at least one with a play function, in light and dark.
 
 [storybook]: https://mondarth.github.io/fvtt-package-catalogue/storybook/
+[catalogue-storybook]: https://mondarth.github.io/fvtt-package-catalogue/catalogue-storybook/
 [foundations]: https://mondarth.github.io/fvtt-package-catalogue/storybook/?path=/docs/foundations-introduction--docs
 [colour]: https://mondarth.github.io/fvtt-package-catalogue/storybook/?path=/docs/foundations-colour--docs
 [type]: https://mondarth.github.io/fvtt-package-catalogue/storybook/?path=/docs/foundations-type--docs

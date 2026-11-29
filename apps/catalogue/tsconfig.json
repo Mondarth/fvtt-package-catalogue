@@ -8,5 +8,5 @@
     "noImplicitOverride": true,
     "customConditions": ["@mondarth/fvtt-package-catalogue/source"]
   },
-  "include": ["src", "tests", "*.config.ts", "project.inlang/*.ts"]
+  "include": ["src", "tests", ".storybook/**/*", "*.config.ts", "project.inlang/*.ts"]
 }
