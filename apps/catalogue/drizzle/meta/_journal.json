@@ -183,6 +183,13 @@
       "when": 1795983862886,
       "tag": "0025_saved-filters",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795992040272,
+      "tag": "0026_projects",
+      "breakpoints": true
     }
   ]
 }

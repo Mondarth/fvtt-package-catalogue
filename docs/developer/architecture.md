@@ -119,6 +119,15 @@ website's, for the user the session cookie names, and refuse an admin viewing th
 with the catalogue's subscription (`signedInBy`, from the accounts' entitlement) says whether their projects are theirs
 to change, read-only, or a subscriber's.
 
+### Projects
+
+A subscriber's projects are setups of Foundry VTT planned in the catalogue (`lib/projects.ts`): a **base**, a core
+version, a game system at a version and modules at versions, and **hypotheticals** it might become, each of which the
+catalogue plans the way to from the base. They are kept in `projects` and `hypotheticals`, by the accounts' user id, a
+deleted one marked as saved filters are, so that it can be restored for a day. The endpoints under `/projects` and
+`/hypotheticals` change them for a subscriber alone, by the accounts' entitlement to the catalogue (`projectEditor`),
+and refuse an admin viewing the site as someone; a user whose subscription lapsed still sees theirs, read-only.
+
 ### Responses
 
 Every endpoint answers through `respond(schema, body)`, which validates the body against the contract's schema before

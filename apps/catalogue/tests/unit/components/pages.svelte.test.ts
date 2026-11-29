@@ -52,6 +52,8 @@ describe('the home page', () => {
         signedIn,
         savedFilters: signedIn === null ? null : savedFilters,
         deletedFilters: signedIn === null ? null : deletedFilters,
+        projects: signedIn === null ? null : [],
+        deletedProjects: signedIn === null ? null : [],
         accountsSite: SITE,
         filters: { ...NO_FILTERS, query: 'dice' },
         options: { generations: [13], systems: [], tags: [{ id: 'dice', count: 1 }] },

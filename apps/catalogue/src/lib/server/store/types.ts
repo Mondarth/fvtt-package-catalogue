@@ -13,6 +13,14 @@ import type {
 import type { CheckedPackage, IndexedPackage } from '../consistency.js';
 import type { HeldPackage, IndexEntry, ListedVersion, Listing, OwnCheck } from '../refresh.js';
 import type { DeletedFilter, SavedFilter } from '../../browse.js';
+import type { Hypothetical, Project, ProjectSetup } from '../../projects.js';
+
+/** Something a user deleted, which can be restored for a while: its id, its name, and when, as an ISO time. */
+export interface Deleted {
+  readonly id: number;
+  readonly name: string;
+  readonly deletedAt: string;
+}
 
 /** What the catalogue holds, for the status endpoint. */
 export interface CatalogueStatus {
@@ -128,6 +136,43 @@ export interface CatalogueStore {
   deletedFilters(userId: string, since: Date): Promise<DeletedFilter[]>;
   /** Restores a user's saved filter they deleted since a time; false if they have no such filter deleted since. */
   restoreFilter(userId: string, id: number, since: Date): Promise<boolean>;
+  /** A user's projects, but those deleted, each with its hypotheticals but those deleted, in the order made. */
+  projects(userId: string): Promise<Project[]>;
+  /** Makes a project for a user. */
+  createProject(userId: string, project: { readonly name: string; readonly base: ProjectSetup }): Promise<Project>;
+  /** Changes a user's project's name or base; false if they have no such project. */
+  updateProject(
+    userId: string,
+    id: number,
+    change: { readonly name?: string; readonly base?: ProjectSetup },
+  ): Promise<boolean>;
+  /**
+   * Deletes a user's project, marked, so that it can be restored, and forgets their projects and hypotheticals deleted
+   * more than a day before; false if they have no such project.
+   */
+  deleteProject(userId: string, id: number, at: Date): Promise<boolean>;
+  /** Restores a user's project they deleted since a time; false if they have no such project deleted since. */
+  restoreProject(userId: string, id: number, since: Date): Promise<boolean>;
+  /** A user's projects they deleted since a time, the latest deleted first. */
+  deletedProjects(userId: string, since: Date): Promise<Deleted[]>;
+  /** Makes a hypothetical of a user's project; undefined if they have no such project. */
+  createHypothetical(
+    userId: string,
+    projectId: number,
+    hypothetical: { readonly name: string; readonly setup: ProjectSetup },
+  ): Promise<Hypothetical | undefined>;
+  /** Changes a hypothetical of a user's project, its name or setup; false if they have no such hypothetical. */
+  updateHypothetical(
+    userId: string,
+    id: number,
+    change: { readonly name?: string; readonly setup?: ProjectSetup },
+  ): Promise<boolean>;
+  /** Deletes a hypothetical of a user's project, marked, so that it can be restored; false if there is no such one. */
+  deleteHypothetical(userId: string, id: number, at: Date): Promise<boolean>;
+  /** Restores a hypothetical of a user's project, deleted since a time; false if there is no such one. */
+  restoreHypothetical(userId: string, id: number, since: Date): Promise<boolean>;
+  /** The hypotheticals of a user's project deleted since a time, the latest deleted first. */
+  deletedHypotheticals(userId: string, projectId: number, since: Date): Promise<Deleted[]>;
   /** Which of these packages the catalogue does not know, in the order given. */
   unknownOf(refs: readonly PackageRef[]): Promise<PackageRef[]>;
   /** Records that a run of a worker job started, and returns its id. */

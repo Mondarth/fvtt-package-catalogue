@@ -605,6 +605,108 @@ describe('drizzleStore, for saved filters', () => {
   });
 });
 
+describe('drizzleStore, for projects', () => {
+  const ADA = 'user-ada';
+  const BOB = 'user-bob';
+  const BASE = {
+    core: '13.351',
+    system: { id: 'dnd5e', version: '5.2.4' },
+    modules: [{ id: 'dice-so-nice', version: '5.2.1' }],
+  };
+  const NONE = { core: null, system: null, modules: [] };
+  const dayBefore = new Date(at.getTime() - 24 * 60 * 60 * 1000);
+
+  it('makes a user’s projects, with their hypotheticals, in the order made, theirs alone', async () => {
+    expect(await store.projects(ADA)).toEqual([]);
+    const first = await store.createProject(ADA, { name: 'Project 1', base: BASE });
+    const second = await store.createProject(ADA, { name: 'Project 2', base: NONE });
+    await store.createProject(BOB, { name: 'Bob’s', base: NONE });
+    expect(first).toEqual({ id: expect.any(Number) as unknown, name: 'Project 1', base: BASE, hypotheticals: [] });
+    const target = { ...BASE, core: '14.360' };
+    const hypothetical = await store.createHypothetical(ADA, first.id, { name: 'Hypothetical 1', setup: target });
+    expect(hypothetical).toEqual({ id: expect.any(Number) as unknown, name: 'Hypothetical 1', setup: target });
+    // Not of another’s project.
+    expect(await store.createHypothetical(BOB, first.id, { name: 'Mine', setup: NONE })).toBeUndefined();
+    expect(await store.projects(ADA)).toEqual([{ ...first, hypotheticals: [hypothetical] }, second]);
+    expect((await store.projects(BOB)).map(project => project.name)).toEqual(['Bob’s']);
+  });
+
+  it('changes a user’s project and its hypotheticals, and not another’s', async () => {
+    const project = await store.createProject(ADA, { name: 'Project 1', base: NONE });
+    const hypothetical = await store.createHypothetical(ADA, project.id, { name: 'Hypothetical 1', setup: NONE });
+    if (hypothetical === undefined) throw new Error('No hypothetical');
+    expect(await store.updateProject(BOB, project.id, { name: 'Mine' })).toBe(false);
+    expect(await store.updateProject(ADA, project.id, { name: 'Table', base: BASE })).toBe(true);
+    expect(await store.updateHypothetical(BOB, hypothetical.id, { name: 'Mine' })).toBe(false);
+    expect(await store.updateHypothetical(ADA, hypothetical.id, { setup: BASE })).toBe(true);
+    expect(await store.updateHypothetical(ADA, hypothetical.id, { name: 'Up to 14' })).toBe(true);
+    expect(await store.projects(ADA)).toEqual([
+      {
+        id: project.id,
+        name: 'Table',
+        base: BASE,
+        hypotheticals: [{ id: hypothetical.id, name: 'Up to 14', setup: BASE }],
+      },
+    ]);
+  });
+
+  it('deletes a user’s project, its hypotheticals with it, which can be restored until a day has passed', async () => {
+    const project = await store.createProject(ADA, { name: 'Project 1', base: NONE });
+    const hypothetical = await store.createHypothetical(ADA, project.id, { name: 'Hypothetical 1', setup: NONE });
+    if (hypothetical === undefined) throw new Error('No hypothetical');
+    expect(await store.deleteProject(BOB, project.id, at)).toBe(false);
+    expect(await store.deleteProject(ADA, project.id, at)).toBe(true);
+    expect(await store.deleteProject(ADA, project.id, at)).toBe(false);
+    expect(await store.projects(ADA)).toEqual([]);
+    // Its hypotheticals, with it, are no more to be changed.
+    expect(await store.updateHypothetical(ADA, hypothetical.id, { name: 'Gone' })).toBe(false);
+    expect(await store.createHypothetical(ADA, project.id, { name: 'Gone', setup: NONE })).toBeUndefined();
+    expect(await store.updateProject(ADA, project.id, { name: 'Gone' })).toBe(false);
+    expect(await store.deletedProjects(ADA, dayBefore)).toEqual([
+      { id: project.id, name: 'Project 1', deletedAt: at.toISOString() },
+    ]);
+    expect(await store.restoreProject(BOB, project.id, dayBefore)).toBe(false);
+    expect(await store.restoreProject(ADA, project.id, later)).toBe(false);
+    expect(await store.restoreProject(ADA, project.id, dayBefore)).toBe(true);
+    expect((await store.projects(ADA))[0]?.hypotheticals).toEqual([
+      { id: hypothetical.id, name: 'Hypothetical 1', setup: NONE },
+    ]);
+    // Deleted, then another deleted more than a day later: the first is forgotten, its hypotheticals with it.
+    const other = await store.createProject(ADA, { name: 'Project 2', base: NONE });
+    await store.deleteProject(ADA, project.id, at);
+    await store.deleteProject(ADA, other.id, new Date(at.getTime() + 25 * 60 * 60 * 1000));
+    expect(await store.restoreProject(ADA, project.id, dayBefore)).toBe(false);
+    expect((await store.deletedProjects(ADA, dayBefore)).map(deleted => deleted.id)).toEqual([other.id]);
+  });
+
+  it('deletes a hypothetical, which can be restored until a day has passed, then forgets it', async () => {
+    const project = await store.createProject(ADA, { name: 'Project 1', base: NONE });
+    const first = await store.createHypothetical(ADA, project.id, { name: 'Hypothetical 1', setup: NONE });
+    const second = await store.createHypothetical(ADA, project.id, { name: 'Hypothetical 2', setup: NONE });
+    if (first === undefined || second === undefined) throw new Error('No hypothetical');
+    expect(await store.deleteHypothetical(BOB, first.id, at)).toBe(false);
+    expect(await store.deleteHypothetical(ADA, first.id, at)).toBe(true);
+    expect(await store.deleteHypothetical(ADA, first.id, at)).toBe(false);
+    await store.deleteHypothetical(ADA, second.id, later);
+    expect(await store.deletedHypotheticals(ADA, project.id, dayBefore)).toEqual([
+      { id: second.id, name: 'Hypothetical 2', deletedAt: later.toISOString() },
+      { id: first.id, name: 'Hypothetical 1', deletedAt: at.toISOString() },
+    ]);
+    expect(await store.deletedHypotheticals(BOB, project.id, dayBefore)).toEqual([]);
+    expect(await store.restoreHypothetical(BOB, first.id, dayBefore)).toBe(false);
+    expect(await store.restoreHypothetical(ADA, first.id, later)).toBe(false);
+    expect(await store.restoreHypothetical(ADA, first.id, dayBefore)).toBe(true);
+    expect((await store.projects(ADA))[0]?.hypotheticals.map(kept => kept.id)).toEqual([first.id]);
+    // A day after, deleting a project forgets the hypothetical deleted before.
+    await store.deleteProject(
+      ADA,
+      (await store.createProject(ADA, { name: 'Other', base: NONE })).id,
+      new Date(later.getTime() + 25 * 60 * 60 * 1000),
+    );
+    expect(await store.restoreHypothetical(ADA, second.id, dayBefore)).toBe(false);
+  });
+});
+
 describe('drizzleStore, for browsing', () => {
   it('gives every release of every package available, with its game systems, loaded or only listed', async () => {
     expect(await store.browseReleases()).toEqual([]);

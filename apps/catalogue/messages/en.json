@@ -161,5 +161,7 @@
   "restore_button_label": "Restore {name}",
   "restore_close": "Close",
   "saved_filter_restored": "{name} restored.",
-  "saved_filters_actions": "Actions for your saved filters"
+  "saved_filters_actions": "Actions for your saved filters",
+  "project_name": "Project {number}",
+  "hypothetical_name": "Hypothetical {number}"
 }
