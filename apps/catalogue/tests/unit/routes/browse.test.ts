@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NO_FILTERS } from '../../../src/lib/browse.js';
 import { GET as details } from '../../../src/routes/browse/details/+server.js';
 import { GET as results } from '../../../src/routes/browse/results/+server.js';
+import { GET as versions } from '../../../src/routes/browse/versions/+server.js';
 import { load } from '../../../src/routes/+page.server.js';
 import { fakeEvent, invoke } from '../support/event.js';
 import { mockStore } from '../support/store.js';
@@ -62,6 +63,7 @@ describe('the home page', () => {
       deletedFilters: null,
       projects: null,
       deletedProjects: null,
+      coreVersions: null,
     });
   });
 });
@@ -70,6 +72,12 @@ describe('the home page, for someone signed in', () => {
   it('is given the filters they saved too, and those they deleted in the last day', async () => {
     const store = storeWithDice();
     store.savedFilters.mockResolvedValue([{ id: 3, name: 'Dice', query: 'q=dice' }]);
+    // Foundry VTT's builds, newest first, however the store gives them.
+    store.coreReleases.mockResolvedValue([
+      { version: '13.348', generation: 13, channel: 'stable' },
+      { version: '14.360', generation: 14, channel: 'stable' },
+      { version: '13.351', generation: 13, channel: 'stable' },
+    ]);
     const accounts = {
       userOfSession: vi.fn<Accounts['userOfSession']>(() =>
         Promise.resolve({ id: 'user-ada', handle: 'ada', nickname: null, role: 'user', impersonated: false }),
@@ -85,6 +93,7 @@ describe('the home page, for someone signed in', () => {
     expect(result).toMatchObject({ projects: [], deletedProjects: [] });
     expect(store.projects).toHaveBeenCalledWith('user-ada');
     expect(store.deletedProjects).toHaveBeenCalledWith('user-ada', expect.any(Date));
+    expect(result).toMatchObject({ coreVersions: ['14.360', '13.351', '13.348'] });
   });
 });
 
@@ -97,6 +106,21 @@ describe('GET /browse/results', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     // One page of them, and so the first, however far past it the query asks.
     expect(await response.json()).toMatchObject({ total: 1, page: 1, pages: 1, entries: [{ id: 'dice-so-nice' }] });
+  });
+});
+
+describe('GET /browse/versions', () => {
+  const get = (query: string, store = storeWithDice()) =>
+    invoke(versions, { url: `http://catalogue.test/browse/versions?${query}`, locals: { store } });
+
+  it('gives a package’s title and every version the catalogue knows of it', async () => {
+    const response = await get('type=module&id=dice-so-nice');
+    expect(await response.json()).toEqual({ title: 'Dice So Nice!', versions: ['5.2.1'] });
+  });
+
+  it('says what is missing, and when there is no such package', async () => {
+    expect((await get('type=world&id=x')).status).toBe(400);
+    expect((await get('type=module&id=nothing')).status).toBe(404);
   });
 });
 

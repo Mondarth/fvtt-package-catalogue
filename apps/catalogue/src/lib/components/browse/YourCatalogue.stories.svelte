@@ -2,7 +2,10 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
+  import { BASE } from '../../../../tests/support/project-samples.js';
   import YourCatalogue from './YourCatalogue.svelte';
+
+  import type { Project } from '#lib/projects.js';
 
   /**
    * The signed-in user's own part of the catalogue, above the search and filters: their projects and the filters they
@@ -34,6 +37,45 @@
    * @param item - The filter's node
    * @param choice - What to choose
    */
+  const PROJECTS: Project[] = [
+    {
+      id: 1,
+      name: 'Saturday table',
+      base: BASE,
+      hypotheticals: [{ id: 11, name: 'Up to 14', setup: { ...BASE, core: '14.360' } }],
+    },
+  ];
+
+  const projectActions = {
+    onNew: fn(),
+    onRestoreDeleted: fn(),
+    onOpen: fn(),
+    onNewHypothetical: fn(),
+    onRename: fn(),
+    onDelete: fn(),
+  };
+
+  /**
+   * The entries of a node's menu, from the keyboard: their names, and which are disabled.
+   * @param body - The page's body, where the menu opens
+   * @param item - The node
+   * @returns The entries
+   */
+  async function entriesOf(body: HTMLElement, item: HTMLElement): Promise<string[]> {
+    item.focus();
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    const menu = await waitFor(() => {
+      const found = body.querySelector('[role="menu"]');
+      if (!(found instanceof HTMLElement)) throw new Error('No menu');
+      return found;
+    });
+    const entries = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map(
+      entry => `${entry.textContent.trim()}${entry.disabled ? ' (disabled)' : ''}`,
+    );
+    await userEvent.keyboard('{Escape}');
+    return entries;
+  }
+
   async function choose(body: HTMLElement, item: HTMLElement, choice: string): Promise<void> {
     item.focus();
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
@@ -123,4 +165,78 @@
   play={async ({ canvas }) => {
     // Should the accounts not say, nothing is said.
     await expect(canvas.queryByRole('note')).toBeNull();
+  }} />
+
+<Story
+  name="A subscriber's projects"
+  args={{ projects: PROJECTS, restorableProjects: 1, open: 'hypothetical-11', projectActions }}
+  play={async ({ canvas, canvasElement }) => {
+    const body = canvasElement.ownerDocument.body;
+    const project = canvas.getByRole('treeitem', { name: /^Saturday table/ });
+    const hypothetical = canvas.getByRole('treeitem', { name: /^Up to 14/ });
+    // The one open is selected.
+    await expect(hypothetical).toHaveAttribute('aria-selected', 'true');
+    await expect(await entriesOf(body, canvas.getByRole('treeitem', { name: /^Projects/ }))).toEqual([
+      'New project',
+      'Restore…',
+    ]);
+    await expect(await entriesOf(body, project)).toEqual(['Open', 'New hypothetical', 'Rename', 'Delete']);
+    await expect(await entriesOf(body, hypothetical)).toEqual(['Open', 'Rename', 'Delete']);
+    // Selected, a project opens; so does a hypothetical, by its menu.
+    await userEvent.click(project.querySelector('.row') ?? project);
+    await expect(projectActions.onOpen).toHaveBeenLastCalledWith(PROJECTS[0], undefined);
+    await choose(body, hypothetical, 'Open');
+    await expect(projectActions.onOpen).toHaveBeenLastCalledWith(PROJECTS[0], PROJECTS[0]?.hypotheticals[0]);
+    await choose(body, canvas.getByRole('treeitem', { name: /^Projects/ }), 'New project');
+    await expect(projectActions.onNew).toHaveBeenCalledTimes(1);
+    await choose(body, canvas.getByRole('treeitem', { name: /^Projects/ }), 'Restore…');
+    await expect(projectActions.onRestoreDeleted).toHaveBeenCalledTimes(1);
+    await choose(body, project, 'New hypothetical');
+    await expect(projectActions.onNewHypothetical).toHaveBeenCalledWith(PROJECTS[0]);
+    // Renamed in place, project and hypothetical alike.
+    await choose(body, hypothetical, 'Rename');
+    await expect(await canvas.findByRole('textbox', { name: 'Name of Up to 14' })).toHaveFocus();
+    await userEvent.keyboard('Up to 14, dnd5e 5{Enter}');
+    await expect(projectActions.onRename).toHaveBeenLastCalledWith(
+      PROJECTS[0],
+      'Up to 14, dnd5e 5',
+      PROJECTS[0]?.hypotheticals[0],
+    );
+    await choose(body, project, 'Rename');
+    await userEvent.keyboard('Sunday table{Enter}');
+    await expect(projectActions.onRename).toHaveBeenLastCalledWith(PROJECTS[0], 'Sunday table', undefined);
+    await choose(body, project, 'Delete');
+    await expect(projectActions.onDelete).toHaveBeenLastCalledWith(PROJECTS[0], undefined);
+    await expect(canvas.getByRole('button', { name: 'Actions for your projects' })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Actions for Saturday table' })).toBeInTheDocument();
+  }} />
+
+<Story
+  name="A lapsed subscriber's projects"
+  args={{ projects: PROJECTS, subscription: 'lapsed', restorableProjects: 1, projectActions }}
+  play={async ({ canvas, canvasElement }) => {
+    const body = canvasElement.ownerDocument.body;
+    // Opened, but not changed.
+    await expect(await entriesOf(body, canvas.getByRole('treeitem', { name: /^Projects/ }))).toEqual([
+      'New project (disabled)',
+      'Restore… (disabled)',
+    ]);
+    await expect(await entriesOf(body, canvas.getByRole('treeitem', { name: /^Saturday table/ }))).toEqual([
+      'Open',
+      'New hypothetical (disabled)',
+      'Rename (disabled)',
+      'Delete (disabled)',
+    ]);
+  }} />
+
+<Story
+  name="Without projects to act on"
+  args={{ projects: PROJECTS }}
+  play={async ({ canvas, canvasElement }) => {
+    // Given nothing to do with projects, their menus are empty, and selecting one opens nothing.
+    const body = canvasElement.ownerDocument.body;
+    canvas.getByRole('treeitem', { name: /^Projects/ }).focus();
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await expect(body.querySelector('[role="menu"]')).toBeNull();
+    await userEvent.click(canvas.getByRole('treeitem', { name: /^Saturday table/ }).querySelector('.row') ?? body);
   }} />

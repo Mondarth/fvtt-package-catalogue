@@ -50,5 +50,44 @@ export interface Project {
 /** What a signed-in user may do with their projects: change them, as a subscriber, or only view them. */
 export type ProjectAccess = 'edit' | 'view';
 
+/** A package's title and every version the catalogue knows of it, newest first. */
+export interface PackageVersions {
+  readonly title: string;
+  readonly versions: readonly string[];
+}
+
+/**
+ * Asks the catalogue for a package's title and versions.
+ * @param type - Whether it is a module or a game system
+ * @param id - Its ID
+ * @returns They
+ */
+export type LookUpVersions = (type: 'module' | 'system', id: string) => Promise<PackageVersions>;
+
+/** What can be done with projects, from the tree of a user's own part of the catalogue. */
+export interface ProjectActions {
+  /** Makes a project. */
+  readonly onNew: () => void;
+  /** Offers the projects deleted in the last day, to restore one. */
+  readonly onRestoreDeleted: () => void;
+  /** Opens a project's base, or one of its hypotheticals. */
+  readonly onOpen: (project: Project, hypothetical?: Hypothetical) => void;
+  /** Makes a hypothetical of a project. */
+  readonly onNewHypothetical: (project: Project) => void;
+  /** Renames a project, or one of its hypotheticals. */
+  readonly onRename: (project: Project, name: string, hypothetical?: Hypothetical) => void;
+  /** Deletes a project, or one of its hypotheticals. */
+  readonly onDelete: (project: Project, hypothetical?: Hypothetical) => void;
+}
+
+/**
+ * The id of a project's node in the tree, or of one of its hypotheticals'.
+ * @param project - The project
+ * @param hypothetical - The hypothetical, if it is one
+ * @returns The id
+ */
+export const projectNodeId = (project: Pick<Project, 'id'>, hypothetical?: Pick<Hypothetical, 'id'>): string =>
+  hypothetical === undefined ? `project-${String(project.id)}` : `hypothetical-${String(hypothetical.id)}`;
+
 /** What invalidating reloads a user's projects by. */
 export const PROJECTS = 'catalogue:projects';

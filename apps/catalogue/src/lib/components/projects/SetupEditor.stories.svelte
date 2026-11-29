@@ -1,0 +1,128 @@
+<script module lang="ts">
+  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { expect, fn, userEvent, waitFor } from 'storybook/test';
+
+  import { BASE, CORE_VERSIONS, lookUpSample, SYSTEMS } from '../../../../tests/support/project-samples.js';
+  import SetupEditor from './SetupEditor.svelte';
+
+  /**
+   * A project's setup, to view or change: the Foundry VTT core version, from its builds; the game system and its
+   * version, from those the catalogue knows; and the modules, each at a version, added from the catalogue's list.
+   * Read-only, as for someone whose subscription lapsed, it shows the setup without the means to change it.
+   */
+  const { Story } = defineMeta({
+    title: 'Projects/SetupEditor',
+    component: SetupEditor,
+    tags: ['autodocs'],
+    args: {
+      setup: BASE,
+      coreVersions: CORE_VERSIONS,
+      systems: SYSTEMS,
+      lookUp: lookUpSample,
+      onChange: fn(),
+    },
+  });
+</script>
+
+<Story
+  name="A setup"
+  play={async ({ canvas, args }) => {
+    await expect(canvas.getByRole('combobox', { name: 'Foundry VTT' })).toHaveValue('13.351');
+    await expect(canvas.getByRole('combobox', { name: 'Game system' })).toHaveValue('dnd5e');
+    // Each package named by its title, once the catalogue gives it, at a version it offers.
+    const system = await canvas.findByRole('combobox', { name: 'Version of Dungeons & Dragons Fifth Edition' });
+    await expect(system).toHaveValue('5.1.10');
+    await expect(canvas.getByRole('heading', { name: 'Modules (2)' })).toBeVisible();
+    const dice = await canvas.findByRole('combobox', { name: 'Version of Dice So Nice!' });
+    await expect([...(dice as HTMLSelectElement).options].map(option => option.value)).toEqual([
+      '5.2.1',
+      '5.2.0',
+      '5.1.3',
+    ]);
+    // Each change is given back whole.
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Foundry VTT' }), '14.360');
+    await expect(args.onChange).toHaveBeenLastCalledWith({ ...BASE, core: '14.360' });
+    await userEvent.selectOptions(system, '5.2.4');
+    await expect(args.onChange).toHaveBeenLastCalledWith({ ...BASE, system: { id: 'dnd5e', version: '5.2.4' } });
+    await userEvent.selectOptions(dice, '5.2.1');
+    await expect(args.onChange).toHaveBeenLastCalledWith({
+      ...BASE,
+      modules: [
+        { id: 'dice-so-nice', version: '5.2.1' },
+        { id: 'tidy5e-sheet', version: '10.0.2' },
+      ],
+    });
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove Tidy 5e Sheets' }));
+    await expect(args.onChange).toHaveBeenLastCalledWith({
+      ...BASE,
+      modules: [{ id: 'dice-so-nice', version: '5.2.0' }],
+    });
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Foundry VTT' }), '');
+    await expect(args.onChange).toHaveBeenLastCalledWith({ ...BASE, core: null });
+  }} />
+
+<Story
+  name="Nothing chosen yet"
+  args={{ setup: { core: null, system: null, modules: [] } }}
+  play={async ({ canvas, args }) => {
+    await expect(canvas.getByRole('combobox', { name: 'Foundry VTT' })).toHaveValue('');
+    await expect(canvas.getByText(/None yet: add them from the catalogue/)).toBeVisible();
+    // A game system chosen by its ID is taken at its newest version.
+    const system = canvas.getByRole('combobox', { name: 'Game system' });
+    await userEvent.type(system, 'pf2e');
+    system.blur();
+    await waitFor(() =>
+      expect(args.onChange).toHaveBeenLastCalledWith({
+        core: null,
+        system: { id: 'pf2e', version: '7.4.0' },
+        modules: [],
+      }),
+    );
+    // One the catalogue does not know is not taken.
+    (args.onChange as unknown as ReturnType<typeof fn>).mockClear();
+    await userEvent.clear(system);
+    await userEvent.type(system, 'homebrew');
+    system.blur();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    await expect(args.onChange).not.toHaveBeenCalled();
+  }} />
+
+<Story
+  name="Changing or clearing the game system"
+  play={async ({ canvas, args }) => {
+    const system = canvas.getByRole('combobox', { name: 'Game system' });
+    // Unchanged, nothing is given back; cleared, there is none.
+    system.dispatchEvent(new Event('change', { bubbles: true }));
+    await expect(args.onChange).not.toHaveBeenCalled();
+    await userEvent.clear(system);
+    system.blur();
+    await waitFor(() => expect(args.onChange).toHaveBeenLastCalledWith({ ...BASE, system: null }));
+  }} />
+
+<Story
+  name="Read-only"
+  args={{ readonly: true, setup: { ...BASE, modules: [] } }}
+  play={async ({ canvas }) => {
+    // Shown, but not to be changed.
+    await expect(canvas.getByRole('combobox', { name: 'Foundry VTT' })).toBeDisabled();
+    await expect(canvas.getByRole('combobox', { name: 'Game system' })).toHaveAttribute('readonly');
+    await expect(await canvas.findByRole('combobox', { name: /^Version of Dungeons/ })).toBeDisabled();
+    await expect(canvas.getByText('None.')).toBeVisible();
+    await expect(canvas.queryByRole('button')).toBeNull();
+  }} />
+
+<Story
+  name="Unknown to the catalogue"
+  args={{
+    setup: {
+      core: '9.280',
+      system: { id: 'homebrew', version: '0.1' },
+      modules: [{ id: 'lost-module', version: '1.0.0' }],
+    },
+  }}
+  play={async ({ canvas }) => {
+    // What the catalogue does not know is named by its ID, at the version chosen; a build it lists no more, so too.
+    await expect(canvas.getByRole('combobox', { name: 'Foundry VTT' })).toHaveValue('9.280');
+    await expect(await canvas.findByRole('combobox', { name: 'Version of homebrew' })).toHaveValue('0.1');
+    await expect(canvas.getByRole('combobox', { name: 'Version of lost-module' })).toHaveValue('1.0.0');
+  }} />

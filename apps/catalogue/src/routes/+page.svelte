@@ -3,8 +3,8 @@
   the packages they find, a page at a time; a package's details are asked for as it is opened. The drawer's toggle is
   the layout's, at the top bar's start. A visitor not signed in is told, above the list, what signing in gives;
   someone signed in has their own part of the catalogue above the filters, and saves filters there, which, applied,
-  are entered and applied as the filters' own Apply does. What the catalogue is for developers is at the foot of
-  every page.
+  are entered and applied as the filters' own Apply does. A subscriber's project, opened from there, shows above the
+  list, which adds packages to it. What the catalogue is for developers is at the foot of every page.
 -->
 <script lang="ts">
   import { DrawerLayout, SplitPanes, Toast } from '@mondarth/ui';
@@ -20,9 +20,21 @@
   import YourCatalogue from '#lib/components/browse/YourCatalogue.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import RestoreFilters from '#lib/components/browse/RestoreFilters.svelte';
+  import ProjectPanel from '#lib/components/projects/ProjectPanel.svelte';
+  import { ProjectWorkspace } from '#lib/project-workspace.svelte.js';
+  import { PROJECTS } from '#lib/projects.js';
+  import { lookUpVersions } from '#lib/projects-client.js';
   import { deleteFilter, renameFilter, restoreFilter, saveFilter } from '#lib/saved-filters.js';
 
-  import type { BrowseResults, DeletedFilter, LoadDetails, ReleaseDetails, SavedFilter } from '#lib/browse.js';
+  import type {
+    BrowseEntry,
+    BrowseResults,
+    DeletedFilter,
+    LoadDetails,
+    ReleaseDetails,
+    SavedFilter,
+  } from '#lib/browse.js';
+  import type { ProjectSetup } from '#lib/projects.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -111,6 +123,20 @@
   /** Whether the filters deleted in the last day are offered, to restore one. */
   let restoreOpen = $state(false);
 
+  /** The project open, and what is done with projects. */
+  const workspace = new ProjectWorkspace({
+    projects: () => data.projects ?? [],
+    tell,
+    reload: () => invalidate(PROJECTS),
+  });
+  /** Whether the projects deleted in the last day are offered, to restore one. */
+  let restoreProjectsOpen = $state(false);
+  const projectActions = workspace.actions(() => {
+    restoreProjectsOpen = true;
+  });
+  /** Whether projects can be changed: a subscriber's. */
+  const editing = $derived(data.signedIn?.subscription === 'active');
+
   /**
    * Restores a filter deleted, to the saved filters, and says so.
    * @param filter - The filter
@@ -158,7 +184,11 @@
               restorable={data.deletedFilters?.length ?? 0}
               onRestoreDeleted={() => {
                 restoreOpen = true;
-              }} />
+              }}
+              projects={data.projects ?? []}
+              restorableProjects={data.deletedProjects?.length ?? 0}
+              open={workspace.node}
+              {projectActions} />
           {/snippet}
           {#snippet second()}
             <SearchFilters filters={data.filters} options={data.options} onSave={(query: string) => void save(query)} />
@@ -169,22 +199,76 @@
     <!-- Above the list, where the signed-in user's own workspace goes, what signing in gives, to a visitor; that pane, and
       SplitPanes, come with the signed-in parts. Each search starts its entries afresh, closed, at the newest version
       that meets it. -->
-    {#if data.signedIn === null}<SignInBanner href={claimHref} />{/if}
-    {#key data.results}
-      <PackageList
-        entries={data.results.entries}
-        total={data.results.total}
-        page={data.results.page}
-        pages={data.results.pages}
-        query={filtersQuery(data.filters)}
-        {loadDetails}
-        {loadPage} />
-    {/key}
+    <!-- A project open shows above the list, the share between them theirs to set, and kept. -->
+    <SplitPanes
+      direction="rows"
+      share={0.45}
+      label={m.project_panel_resize()}
+      storageKey="catalogue:workspace-panes"
+      first={workspace.saved === undefined ? undefined : projectPane}>
+      {#snippet second()}
+        {#if data.signedIn === null}<SignInBanner href={claimHref} />{/if}
+        {#key data.results}
+          <PackageList
+            entries={data.results.entries}
+            total={data.results.total}
+            page={data.results.page}
+            pages={data.results.pages}
+            query={filtersQuery(data.filters)}
+            {loadDetails}
+            {loadPage}
+            addTo={workspace.project !== undefined && editing
+              ? {
+                  name: workspace.hypothetical?.name ?? workspace.project.name,
+                  onAdd: (entry: BrowseEntry, version: string) => {
+                    workspace.add(entry, version);
+                  },
+                }
+              : undefined} />
+        {/key}
+      {/snippet}
+    </SplitPanes>
   </DrawerLayout>
 </div>
 
 {#if data.deletedFilters !== null}
   <RestoreFilters bind:open={restoreOpen} deleted={data.deletedFilters} onRestore={restoreDeleted} />
+{/if}
+
+{#snippet projectPane()}
+  {@const project = workspace.project}
+  {@const saved = workspace.saved}
+  {#if project !== undefined && saved !== undefined}
+    <ProjectPanel
+      name={project.name}
+      hypothetical={workspace.hypothetical?.name}
+      {saved}
+      draft={workspace.draft}
+      readonly={!editing}
+      coreVersions={data.coreVersions ?? []}
+      systems={data.options.systems}
+      lookUp={lookUpVersions}
+      onChange={(setup: ProjectSetup) => {
+        workspace.draft = setup;
+      }}
+      onSave={(setup: ProjectSetup) => void workspace.save(setup)}
+      onClose={() => {
+        workspace.close();
+      }} />
+  {/if}
+{/snippet}
+
+{#if data.deletedProjects !== null}
+  <RestoreFilters
+    bind:open={restoreProjectsOpen}
+    deleted={data.deletedProjects}
+    onRestore={(deleted: { id: number; name: string }) => {
+      restoreProjectsOpen = false;
+      void workspace.restore(deleted);
+    }}
+    heading={m.projects_restore_heading()}
+    lede={m.projects_restore_lede()}
+    none={m.projects_restore_none()} />
 {/if}
 
 <Toast bind:open={toastOpen} message={toast.message} action={toast.action} dismissLabel={m.toast_dismiss()} />

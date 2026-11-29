@@ -126,7 +126,7 @@ version, a game system at a version and modules at versions, and **hypotheticals
 catalogue plans the way to from the base. They are kept in `projects` and `hypotheticals`, by the accounts' user id, a
 deleted one marked as saved filters are, so that it can be restored for a day. The endpoints under `/projects` and
 `/hypotheticals` change them for a subscriber alone, by the accounts' entitlement to the catalogue (`projectEditor`),
-and refuse an admin viewing the site as someone; a user whose subscription lapsed still sees theirs, read-only.
+and refuse an admin viewing the site as someone; a user whose subscription lapsed still sees theirs, read-only. On the home page, the tree of the user's own part of the catalogue lists them, each with its hypotheticals, and makes, renames, deletes and restores them (`YourCatalogue`); one opened shows above the list (`ProjectPanel`, `SetupEditor`), the setup being changed kept in `ProjectWorkspace` (`lib/project-workspace.svelte.ts`), which the list's **Add to project** adds to, at the version chosen, a game system as its system.
 
 ### Responses
 

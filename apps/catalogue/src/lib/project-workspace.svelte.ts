@@ -1,0 +1,223 @@
+/**
+ * The project open on the home page, and what is done with a subscriber's projects there: which project, and which of
+ * its setups, the base or a hypothetical, is open; the setup being changed, which packages are added to from the
+ * catalogue's list; and making, saving, renaming, deleting and restoring projects and hypotheticals, each saying, in
+ * the page's toast, what was done, or that it could not be.
+ */
+import { m } from './paraglide/messages.js';
+import { EMPTY_SETUP, projectNodeId } from './projects.js';
+import {
+  createHypothetical,
+  createProject,
+  deleteHypothetical,
+  deleteProject,
+  restoreHypothetical,
+  restoreProject,
+  updateHypothetical,
+  updateProject,
+} from './projects-client.js';
+
+import type { BrowseEntry } from './browse.js';
+import type { Hypothetical, Project, ProjectActions, ProjectSetup } from './projects.js';
+
+/** What the workspace needs of the page. */
+export interface WorkspaceHost {
+  /** The user's projects, as the page has them now. */
+  readonly projects: () => readonly Project[];
+  /** Says something in the page's toast, with something to do about it, if anything. */
+  readonly tell: (message: string, action?: { readonly label: string; readonly onAction: () => void }) => void;
+  /** Has the projects again, after a change. */
+  readonly reload: () => Promise<void>;
+}
+
+/** The project open on the home page, and what is done with projects there. */
+export class ProjectWorkspace {
+  readonly #host: WorkspaceHost;
+  /** Which project, and which of its hypotheticals, if one, is open. */
+  #open: { readonly project: number; readonly hypothetical: number | null } | null = $state(null);
+  /** The setup open, as it is being changed. */
+  draft: ProjectSetup = $state(EMPTY_SETUP);
+
+  /** @param host - What the workspace needs of the page */
+  constructor(host: WorkspaceHost) {
+    this.#host = host;
+  }
+
+  /** The project open, if one is, and is still there. */
+  get project(): Project | undefined {
+    const open = this.#open;
+    return open === null ? undefined : this.#host.projects().find(project => project.id === open.project);
+  }
+
+  /** The hypothetical open, if one is. */
+  get hypothetical(): Hypothetical | undefined {
+    const hypothetical = this.#open?.hypothetical;
+    return this.project?.hypotheticals.find(kept => kept.id === hypothetical);
+  }
+
+  /** The setup open, as it is kept, if one is open. */
+  get saved(): ProjectSetup | undefined {
+    const project = this.project;
+    if (project === undefined) return undefined;
+    if (this.#open?.hypothetical === null) return project.base;
+    return this.hypothetical?.setup;
+  }
+
+  /** The node in the tree of what is open, if anything. */
+  get node(): string | null {
+    const project = this.project;
+    if (project === undefined) return null;
+    return projectNodeId(project, this.hypothetical);
+  }
+
+  /**
+   * Opens a project's base, or one of its hypotheticals: its setup is the one changed, from as it is kept.
+   * @param project - The project
+   * @param hypothetical - The hypothetical, if one
+   */
+  open(project: Project, hypothetical?: Hypothetical): void {
+    this.#open = { project: project.id, hypothetical: hypothetical?.id ?? null };
+    this.draft = hypothetical?.setup ?? project.base;
+  }
+
+  /** Closes the project open. */
+  close(): void {
+    this.#open = null;
+  }
+
+  /**
+   * Adds a package to the setup open, at a version: a module to its modules, or in place of the version it had; a game
+   * system as its system.
+   * @param entry - The package
+   * @param version - The version
+   */
+  add(entry: BrowseEntry, version: string): void {
+    const name = this.hypothetical?.name ?? this.project?.name ?? '';
+    if (entry.type === 'system') {
+      this.draft = { ...this.draft, system: { id: entry.id, version } };
+      this.#host.tell(m.project_system_set({ title: entry.title, name }));
+      return;
+    }
+    const others = this.draft.modules.filter(module => module.id !== entry.id);
+    this.draft = { ...this.draft, modules: [...others, { id: entry.id, version }] };
+    this.#host.tell(m.project_added({ title: entry.title, name }));
+  }
+
+  /**
+   * Does something with the projects, then has them again, or says it could not be done.
+   * @param change - What
+   */
+  async #changing(change: () => Promise<void>): Promise<void> {
+    try {
+      await change();
+    } catch {
+      this.#host.tell(m.saved_filter_failed());
+    }
+    await this.#host.reload();
+  }
+
+  /**
+   * Keeps the setup open, as changed.
+   * @param setup - The setup
+   */
+  save(setup: ProjectSetup): Promise<void> {
+    const project = this.project;
+    const hypothetical = this.hypothetical;
+    return this.#changing(async () => {
+      if (project === undefined) return;
+      if (hypothetical === undefined) await updateProject(project, { base: setup });
+      else await updateHypothetical(hypothetical, { setup });
+      this.#host.tell(m.project_saved({ name: hypothetical?.name ?? project.name }));
+    });
+  }
+
+  /** Makes a project, and opens it. */
+  create(): Promise<void> {
+    return this.#changing(async () => {
+      const made = await createProject();
+      await this.#host.reload();
+      this.open(made);
+    });
+  }
+
+  /**
+   * Makes a hypothetical of a project, and opens it.
+   * @param project - The project
+   */
+  createHypothetical(project: Project): Promise<void> {
+    return this.#changing(async () => {
+      const made = await createHypothetical(project);
+      await this.#host.reload();
+      this.open(project, made);
+    });
+  }
+
+  /**
+   * Renames a project, or one of its hypotheticals.
+   * @param project - The project
+   * @param name - Its new name
+   * @param hypothetical - The hypothetical, if one
+   */
+  rename(project: Project, name: string, hypothetical?: Hypothetical): Promise<void> {
+    return this.#changing(() =>
+      hypothetical === undefined ? updateProject(project, { name }) : updateHypothetical(hypothetical, { name }),
+    );
+  }
+
+  /**
+   * Deletes a project, or one of its hypotheticals, closing it if open, and offers to undo it.
+   * @param project - The project
+   * @param hypothetical - The hypothetical, if one
+   */
+  remove(project: Project, hypothetical?: Hypothetical): Promise<void> {
+    return this.#changing(async () => {
+      if (hypothetical === undefined) await deleteProject(project);
+      else await deleteHypothetical(hypothetical);
+      const open = this.#open;
+      if (
+        open !== null &&
+        open.project === project.id &&
+        (hypothetical === undefined || open.hypothetical === hypothetical.id)
+      )
+        this.close();
+      this.#host.tell(m.project_deleted({ name: hypothetical?.name ?? project.name }), {
+        label: m.saved_filter_undo(),
+        onAction: () =>
+          void this.#changing(() =>
+            hypothetical === undefined ? restoreProject(project) : restoreHypothetical(hypothetical),
+          ),
+      });
+    });
+  }
+
+  /**
+   * Restores a project deleted, and says so.
+   * @param project - The project
+   * @param project.id - Its id
+   * @param project.name - Its name
+   */
+  restore(project: { readonly id: number; readonly name: string }): Promise<void> {
+    return this.#changing(async () => {
+      await restoreProject(project);
+      this.#host.tell(m.project_restored({ name: project.name }));
+    });
+  }
+
+  /**
+   * What can be done with projects from the tree, opening the restore dialog by the page's own means.
+   * @param offerDeleted - Opens the dialog of projects deleted
+   * @returns The actions
+   */
+  actions(offerDeleted: () => void): ProjectActions {
+    return {
+      onNew: () => void this.create(),
+      onRestoreDeleted: offerDeleted,
+      onOpen: (project, hypothetical) => {
+        this.open(project, hypothetical);
+      },
+      onNewHypothetical: project => void this.createHypothetical(project),
+      onRename: (project, name, hypothetical) => void this.rename(project, name, hypothetical),
+      onDelete: (project, hypothetical) => void this.remove(project, hypothetical),
+    };
+  }
+}

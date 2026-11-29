@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import manifest from '../../../package.json';
 import { NO_FILTERS } from '../../../src/lib/browse.js';
 import type { DeletedFilter, SavedFilter } from '../../../src/lib/browse.js';
+import type { Project } from '../../../src/lib/projects.js';
 import type { SignedIn } from '../../../src/lib/server/signed-in.js';
 import { ENDPOINTS } from '../../../src/lib/endpoints.js';
 import Error from '../../../src/routes/+error.svelte';
@@ -42,29 +43,34 @@ describe('the home page', () => {
     premium: false,
     versions: ['5.2.1', '5.0.4'],
   } as const;
+  const homeData = (
+    signedIn: SignedIn | null = null,
+    savedFilters: SavedFilter[] = [],
+    deletedFilters: DeletedFilter[] = [],
+    projects: Project[] = [],
+  ) => ({
+    signedIn,
+    savedFilters: signedIn === null ? null : savedFilters,
+    deletedFilters: signedIn === null ? null : deletedFilters,
+    projects: signedIn === null ? null : projects,
+    deletedProjects: signedIn === null ? null : [],
+    coreVersions: signedIn === null ? null : ['14.360', '13.351'],
+    accountsSite: SITE,
+    filters: { ...NO_FILTERS, query: 'dice' },
+    options: { generations: [13], systems: [], tags: [{ id: 'dice', count: 1 }] },
+    results: {
+      entries: [DICE, { ...DICE, id: 'unversioned', title: 'Unversioned', versions: [] }],
+      total: 26,
+      page: 1,
+      pages: 2,
+    },
+  });
   const home = (
     signedIn: SignedIn | null = null,
     savedFilters: SavedFilter[] = [],
     deletedFilters: DeletedFilter[] = [],
-  ) =>
-    render(Home, {
-      data: {
-        signedIn,
-        savedFilters: signedIn === null ? null : savedFilters,
-        deletedFilters: signedIn === null ? null : deletedFilters,
-        projects: signedIn === null ? null : [],
-        deletedProjects: signedIn === null ? null : [],
-        accountsSite: SITE,
-        filters: { ...NO_FILTERS, query: 'dice' },
-        options: { generations: [13], systems: [], tags: [{ id: 'dice', count: 1 }] },
-        results: {
-          entries: [DICE, { ...DICE, id: 'unversioned', title: 'Unversioned', versions: [] }],
-          total: 26,
-          page: 1,
-          pages: 2,
-        },
-      },
-    });
+    projects: Project[] = [],
+  ) => render(Home, { data: homeData(signedIn, savedFilters, deletedFilters, projects) });
 
   it('is the catalogue, browsed: its search and filters in the drawer, and the packages they find', () => {
     home();
@@ -240,7 +246,158 @@ describe('the home page', () => {
       await userEvent.keyboard('{Shift>}{F10}{/Shift}');
       expect(await screen.findByRole('menuitem', { name: en.saved_filters_restore, hidden: true })).toBeDisabled();
       await userEvent.keyboard('{Escape}');
-      expect(screen.getByRole('dialog', { hidden: true })).not.toHaveAttribute('open');
+      // No dialog opened.
+      for (const dialog of screen.getAllByRole('dialog', { hidden: true })) expect(dialog).not.toHaveAttribute('open');
+    });
+
+    describe('with projects', () => {
+      const BASE = { core: '13.351', system: { id: 'dnd5e', version: '5.2.4' }, modules: [] };
+      const PROJECT: Project = {
+        id: 1,
+        name: 'Saturday table',
+        base: BASE,
+        hypotheticals: [{ id: 11, name: 'Up to 14', setup: { ...BASE, core: '14.360' } }],
+      };
+
+      /** A fetch that answers each request as the catalogue would, by its method and path. */
+      function catalogue() {
+        return vi.fn<typeof globalThis.fetch>((url, init) => {
+          const path = url instanceof Request ? url.url : url.toString();
+          if (path.startsWith('/browse/versions'))
+            return Promise.resolve(Response.json({ title: 'D&D', versions: ['5.2.4'] }));
+          if (path === '/projects' && init?.method === 'POST')
+            return Promise.resolve(Response.json(PROJECT, { status: 201 }));
+          if (path === '/projects/1/hypotheticals')
+            return Promise.resolve(Response.json(PROJECT.hypotheticals[0], { status: 201 }));
+          return Promise.resolve(new Response(null, { status: 204 }));
+        });
+      }
+
+      const workspace = () => screen.getByRole('region', { name: /^Saturday table/, hidden: true });
+
+      it('opens a project, keeps its base changed, and adds packages to it from the list', async () => {
+        const fetch = catalogue();
+        vi.stubGlobal('fetch', fetch);
+        home(USER, SAVED, [], [PROJECT]);
+        await choose('Saturday table', en.project_open);
+        expect(workspace()).toHaveTextContent('Saturday table · Base');
+        // Changed in the panel itself.
+        await userEvent.selectOptions(
+          within(workspace()).getByRole('combobox', { name: en.setup_core, hidden: true }),
+          '14.360',
+        );
+        // A module from the list, at the version chosen.
+        await userEvent.click(
+          screen.getByRole('button', { name: /^Add to project.*Dice So Nice! 5\.2\.1/, hidden: true }),
+        );
+        expect(
+          await screen.findByText(
+            en.project_added.replace('{title}', 'Dice So Nice!').replace('{name}', 'Saturday table'),
+          ),
+        ).toBeInTheDocument();
+        await userEvent.click(within(workspace()).getByRole('button', { name: en.project_save, hidden: true }));
+        expect(fetch).toHaveBeenLastCalledWith('/projects/1', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            base: { ...BASE, core: '14.360', modules: [{ id: 'dice-so-nice', version: '5.2.1' }] },
+          }),
+        });
+        expect(await screen.findByText(en.project_saved.replace('{name}', 'Saturday table'))).toBeInTheDocument();
+        await userEvent.click(within(workspace()).getByRole('button', { name: en.project_close, hidden: true }));
+        expect(screen.queryByRole('region', { name: /^Saturday table/, hidden: true })).not.toBeInTheDocument();
+        vi.unstubAllGlobals();
+      });
+
+      it('makes projects and hypotheticals, opening them, and keeps a hypothetical changed', async () => {
+        const fetch = catalogue();
+        vi.stubGlobal('fetch', fetch);
+        home(USER, SAVED, [], [PROJECT]);
+        await choose('Projects', en.projects_new);
+        expect(fetch).toHaveBeenCalledWith('/projects', { method: 'POST' });
+        expect(await screen.findByRole('region', { name: /^Saturday table/, hidden: true })).toHaveTextContent(
+          '· Base',
+        );
+        await choose('Saturday table', en.project_new_hypothetical);
+        expect(fetch).toHaveBeenCalledWith('/projects/1/hypotheticals', { method: 'POST' });
+        await waitFor(() => {
+          expect(workspace()).toHaveTextContent('Saturday table · Up to 14');
+        });
+        // A game system, from the list, is the hypothetical's.
+        await userEvent.click(screen.getByRole('button', { name: /^Add to project.*Dice/, hidden: true }));
+        await userEvent.click(within(workspace()).getByRole('button', { name: en.project_save, hidden: true }));
+        expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/11', expect.objectContaining({ method: 'PATCH' }));
+        vi.unstubAllGlobals();
+      });
+
+      it('renames, deletes and restores projects and their hypotheticals', async () => {
+        const fetch = catalogue();
+        vi.stubGlobal('fetch', fetch);
+        home(USER, SAVED, [], [PROJECT]);
+        await choose('Up to 14', en.project_open);
+        await choose('Up to 14', en.project_rename);
+        await userEvent.keyboard('Up to 14, soon{Enter}');
+        expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/11', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Up to 14, soon' }),
+        });
+        await choose('Saturday table', en.project_rename);
+        await userEvent.keyboard('Table{Enter}');
+        expect(fetch).toHaveBeenLastCalledWith('/projects/1', expect.objectContaining({ method: 'PATCH' }));
+        // Deleting what is open closes it, and offers to undo it.
+        await choose('Up to 14', en.project_delete);
+        expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/11', { method: 'DELETE' });
+        await userEvent.click(await screen.findByRole('button', { name: en.saved_filter_undo }));
+        expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/11/restore', { method: 'POST' });
+        await choose('Saturday table', en.project_delete);
+        expect(fetch).toHaveBeenLastCalledWith('/projects/1', { method: 'DELETE' });
+        await userEvent.click(await screen.findByRole('button', { name: en.saved_filter_undo }));
+        expect(fetch).toHaveBeenLastCalledWith('/projects/1/restore', { method: 'POST' });
+        vi.unstubAllGlobals();
+      });
+
+      it('restores a project deleted in the last day, from the dialog', async () => {
+        const fetch = catalogue();
+        vi.stubGlobal('fetch', fetch);
+        render(Home, {
+          data: {
+            ...homeData(USER),
+            projects: [],
+            deletedProjects: [{ id: 4, name: 'Old table', deletedAt: '2026-11-29T20:00:00.000Z' }],
+          },
+        });
+        await choose('Projects', en.projects_restore);
+        await userEvent.click(
+          await screen.findByRole('button', {
+            name: en.restore_button_label.replace('{name}', 'Old table'),
+            hidden: true,
+          }),
+        );
+        expect(fetch).toHaveBeenLastCalledWith('/projects/4/restore', { method: 'POST' });
+        expect(await screen.findByText(en.project_restored.replace('{name}', 'Old table'))).toBeInTheDocument();
+        vi.unstubAllGlobals();
+      });
+
+      it('shows a lapsed subscriber’s projects, read-only, adding nothing to them', async () => {
+        vi.stubGlobal('fetch', catalogue());
+        home({ ...USER, subscription: 'lapsed' }, SAVED, [], [PROJECT]);
+        await choose('Saturday table', en.project_open);
+        expect(within(workspace()).getByText(en.project_readonly)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Add to project/, hidden: true })).not.toBeInTheDocument();
+        vi.unstubAllGlobals();
+      });
+
+      it('says when that could not be done', async () => {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response(null, { status: 500 }))),
+        );
+        home(USER, SAVED, [], [PROJECT]);
+        await choose('Projects', en.projects_new);
+        expect(await screen.findByText(en.saved_filter_failed)).toBeInTheDocument();
+        vi.unstubAllGlobals();
+      });
     });
 
     it('tells someone whose subscription lapsed that their projects are read-only, with the way to renew', () => {
