@@ -502,5 +502,6 @@
   "privacy_invoices": "Invoice details may be maintained by payment processors for legal compliance: each processor keeps its invoices, and what it needs to make them, under its own privacy policy, as below.",
   "privacy_processor_patreon_what": "your Patreon account, your pledges and their payments, for your membership of Mondarth's Patreon and its billing.",
   "privacy_processor_stripe_what": "your payments for subscription time, your billing address and payment details, and the receipts and invoices it sends you, as the merchant of record.",
-  "privacy_processor_policy": "Its privacy policy"
+  "privacy_processor_policy": "Its privacy policy",
+  "footer_version": "Version {version}"
 }
