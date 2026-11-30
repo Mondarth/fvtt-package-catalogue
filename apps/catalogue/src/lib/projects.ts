@@ -117,6 +117,14 @@ export const PlanStep = z.object({
   by: z.string().max(300).optional(),
   /** The manifest URL of the version planned alone, if the catalogue knows one. */
   manifest: z.string().max(2048).nullable(),
+  /** Whether the version planned is older than the base's: the plan goes back, which it warns of. */
+  older: z.boolean().optional(),
+  /**
+   * For a version older than the base's, why the base's cannot be kept, in the resolver's words, one sentence to a line,
+   * from what is pinned or required to the version; none if it could be, and the plan goes back only to have newer
+   * versions of the rest.
+   */
+  because: z.array(z.string().max(2000)).max(200).optional(),
 });
 export type PlanStep = z.infer<typeof PlanStep>;
 

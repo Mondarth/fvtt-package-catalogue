@@ -2,11 +2,12 @@
  * Plans: the way from a project's base to one of its hypotheticals. The hypothetical's game system and modules are each
  * required, at the versions it pins, if it pins them, and at the newest that work with those and one another if not;
  * the way is each change from the base to the setup found, in the order to make it: Foundry VTT first, the game system
- * next, then the modules, each after those it requires, then what goes. Where there is no such setup, the resolver says
+ * next, then the modules, each after those it requires, then what goes; one that goes back to an older version than the
+ * base's is marked. Where there is no such setup, the resolver says
  * why; where the answer depends on releases whose manifests the catalogue has not read, it is pending until it has.
  */
 import { packageKey } from '@mondarth/fvtt-package-catalogue-contract';
-import { CORE, englishMessages, explain, explanationText, resolve } from '@mondarth/fvtt-resolver';
+import { CORE, englishMessages, explain, explanationText, foundryOrder, resolve } from '@mondarth/fvtt-resolver';
 
 import { PIN_CORE, PIN_SYSTEM, pinModule } from '../projects.js';
 import { browseIndex } from './browse.js';
@@ -88,6 +89,10 @@ export async function planHypothetical(
     require: [systemRef, ...moduleRefs].map(ref => ({ package: packageKey(ref) })),
     pins,
   };
+  const messages = { ...englishMessages, name: titleOf };
+  /** Why there is no setup, in the resolver's words, by the packages' titles, one sentence to a line. */
+  const explanationOf = (failure: Parameters<typeof explain>[0]): string[] =>
+    explanationText(explain(failure, messages)).split('\n').filter(Boolean);
   const resolution = resolve(gathered.universe, requirements);
   if (!resolution.ok) {
     if ('needs' in resolution)
@@ -95,12 +100,7 @@ export async function planHypothetical(
         kind: 'pending',
         packages: [...new Set(resolution.needs.map(need => `${titleOf(need.package)} ${need.version}`))],
       });
-    const messages = { ...englishMessages, name: titleOf };
-    return made({
-      kind: 'impossible',
-      noSystem: false,
-      explanation: explanationText(explain(resolution.failure, messages)).split('\n').filter(Boolean),
-    });
+    return made({ kind: 'impossible', noSystem: false, explanation: explanationOf(resolution.failure) });
   }
 
   const found = resolution.setup;
@@ -167,7 +167,22 @@ export async function planHypothetical(
     steps.push({ key, title: titleOf(key), base: module.version, planned: null, why: 'removed', manifest: null });
   }
 
+  // A version planned older than the base's goes back: it is marked, to be warned of, with why the base's cannot be
+  // kept, as the resolver explains a setup with it pinned too.
+  const marked = steps.map(step => {
+    if (step.base === null || step.planned === null || foundryOrder.compare(step.planned, step.base) >= 0) return step;
+    const keeping = resolve(gathered.universe, {
+      ...requirements,
+      pins: [...pins.filter(pin => pin.package !== step.key), { package: step.key, version: step.base }],
+    });
+    return {
+      ...step,
+      older: true,
+      because: keeping.ok || 'needs' in keeping ? [] : explanationOf(keeping.failure),
+    };
+  });
+
   const versions: Record<string, string> = { [PIN_CORE]: found.core, [PIN_SYSTEM]: found.system.version };
   for (const module of found.modules) versions[pinModule(module.package.id)] = module.version;
-  return made({ kind: 'ready', steps, versions });
+  return made({ kind: 'ready', steps: marked, versions });
 }

@@ -131,3 +131,57 @@
     await expect(canvas.getByRole('table')).toBeVisible();
     await expect(canvas.queryByRole('button')).toBeNull();
   }} />
+
+<Story
+  name="Going back"
+  args={{
+    plan: {
+      ...PLAN,
+      outcome: {
+        kind: 'ready',
+        versions: {},
+        steps: [
+          {
+            key: 'module:lib-wrapper',
+            title: 'libWrapper',
+            base: '1.12.0',
+            planned: '1.11.0',
+            why: 'required',
+            by: 'Midi QOL',
+            manifest: null,
+            older: true,
+            because: [
+              'Midi QOL 12.0.0 is pinned. (1)',
+              'Midi QOL 12.0.0 needs libWrapper 1.11.0 or older, so libWrapper 1.12.0 cannot be kept. (1)',
+            ],
+          },
+          {
+            key: 'module:beta',
+            title: 'Beta',
+            base: '2.0.0',
+            planned: '1.0.0',
+            why: 'newest',
+            manifest: null,
+            older: true,
+            because: [],
+          },
+        ],
+      },
+    },
+  }}
+  play={async ({ canvas }) => {
+    // Going back is warned of: above the table, in the row, and beside the version.
+    await expect(canvas.getByText(/moves back to an older version than the base has: 2\./)).toBeVisible();
+    const row = canvas.getByRole('row', { name: /libWrapper/ });
+    await expect(row).toHaveTextContent('Older than in the base');
+    await expect(canvas.getAllByRole('button', { name: 'Warning' })[0]).toHaveAccessibleDescription(
+      'libWrapper goes back from 1.12.0 in the base to 1.11.0.',
+    );
+    // Why, opened: the chain from what holds it back.
+    const why = canvas.getAllByText('Why it goes back');
+    await userEvent.click(why[0] ?? row);
+    await expect(canvas.getByText(/needs libWrapper 1\.11\.0 or older/)).toBeVisible();
+    // Nothing holds the other back: it goes back for newer versions of the rest.
+    await userEvent.click(why[1] ?? row);
+    await expect(canvas.getByText(/2\.0\.0 could be kept, but only with older versions/)).toBeVisible();
+  }} />

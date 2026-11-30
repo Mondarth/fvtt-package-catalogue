@@ -242,5 +242,10 @@
   "plan_made": "{name} planificada.",
   "plan_reset": "{name} restablecida.",
   "setup_planned": "cambiado por el plan",
-  "setup_module_other_version": "{title} {version} está hecho para otras versiones de {system} distintas de {systemVersion}. Foundry VTT lo ejecuta igualmente, pero un plan prefiere una versión hecha para ella."
+  "setup_module_other_version": "{title} {version} está hecho para otras versiones de {system} distintas de {systemVersion}. Foundry VTT lo ejecuta igualmente, pero un plan prefiere una versión hecha para ella.",
+  "plan_why_older": "Más antigua que en la base",
+  "plan_older": "Paquetes que este plan lleva a una versión más antigua que la de la base: {count}. Cada fila marcada dice por qué retrocede.",
+  "plan_older_callout": "{title} vuelve de {base} en la base a {planned}.",
+  "plan_older_why": "Por qué retrocede",
+  "plan_older_preferred": "{base} podría conservarse, pero solo con versiones más antiguas de otros paquetes: el plan prefiere las más recientes del resto."
 }

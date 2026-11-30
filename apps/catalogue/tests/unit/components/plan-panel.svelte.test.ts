@@ -24,6 +24,36 @@ describe('a hypothetical’s plan, as its panel shows it', () => {
     expect(screen.getByText(en.plan_remove)).toBeInTheDocument();
   });
 
+  it('warns of a version older than the base’s', () => {
+    const step = {
+      key: 'module:x',
+      title: 'X',
+      base: '2.0.0',
+      planned: '1.0.0',
+      why: 'newest' as const,
+      manifest: null,
+    };
+    panel({
+      ...PLAN,
+      outcome: {
+        kind: 'ready',
+        versions: {},
+        steps: [
+          { ...step, older: true, because: ['Y is pinned.'] },
+          { ...step, key: 'module:z', older: true },
+        ],
+      },
+    });
+    expect(screen.getByText('Y is pinned.')).toBeInTheDocument();
+    expect(screen.getByText(en.plan_older_preferred.replace('{base}', '2.0.0'))).toBeInTheDocument();
+    expect(screen.getAllByText(en.plan_why_older)).toHaveLength(2);
+    expect(
+      screen.getAllByText(
+        en.plan_older_callout.replace('{title}', 'X').replace('{base}', '2.0.0').replace('{planned}', '1.0.0'),
+      ),
+    ).toHaveLength(2);
+  });
+
   it('is none, nothing to change, no setup, or waiting, as the plan is', () => {
     const { unmount } = panel(null);
     expect(screen.getByRole('button', { name: en.plan_find })).toBeInTheDocument();

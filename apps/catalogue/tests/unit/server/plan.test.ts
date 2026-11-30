@@ -23,22 +23,22 @@ function release(
     manifest = true,
   }: {
     core?: string;
-    requires?: readonly { id: string; minimum?: string }[];
+    requires?: readonly { id: string; minimum?: string; maximum?: string }[];
     systems?: readonly { id: string; minimum?: string }[];
     detail?: 'loaded' | 'listed';
     manifest?: boolean;
   } = {},
 ): Release {
-  const relationship = (ref: PackageRef, minimum?: string) => ({
+  const relationship = (ref: PackageRef, minimum?: string, maximum?: string) => ({
     package: ref,
-    compatibility: minimum === undefined ? {} : { minimum },
+    compatibility: { ...(minimum !== undefined && { minimum }), ...(maximum !== undefined && { maximum }) },
   });
   return {
     package: { type, id },
     version,
     compatibility: { minimum: core },
     relationships: {
-      requires: requires.map(need => relationship({ type: 'module', id: need.id }, need.minimum)),
+      requires: requires.map(need => relationship({ type: 'module', id: need.id }, need.minimum, need.maximum)),
       systems: systems.map(need => relationship({ type: 'system', id: need.id }, need.minimum)),
       conflicts: [],
       recommends: [],
@@ -247,6 +247,61 @@ describe('a plan', () => {
     const plan = await planHypothetical(catalogue(RELEASES, TITLES), BASE, setup, AT);
     if (plan.outcome.kind !== 'impossible') throw new Error(`Planned: ${JSON.stringify(plan.outcome)}`);
     expect(plan.outcome.explanation.join('\n')).toContain('Foundry VTT');
+  });
+
+  it('marks a version planned older than the base’s, as going back', async () => {
+    // Midi QOL 12, pinned, needs libWrapper 1.11 at most; the base has 1.12.0.
+    const releases = [
+      ...RELEASES,
+      release('module', 'lib-wrapper', '1.11.0'),
+      release('module', 'midi-qol', '12.0.0', { requires: [{ id: 'lib-wrapper', maximum: '1.11.0' }] }),
+    ];
+    const base: ProjectSetup = { ...BASE, modules: [{ id: 'lib-wrapper', version: '1.12.0' }] };
+    const setup: ProjectSetup = {
+      ...base,
+      modules: [...base.modules, { id: 'midi-qol', version: '12.0.0' }],
+      pinned: ['module:midi-qol'],
+      removed: [],
+    };
+    const plan = await planHypothetical(catalogue(releases, TITLES), base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    expect(plan.outcome.steps.find(step => step.key === 'module:lib-wrapper')).toMatchObject({
+      base: '1.12.0',
+      planned: '1.11.0',
+      older: true,
+    });
+    // Why: the chain from what is pinned to it.
+    const because = plan.outcome.steps.find(step => step.key === 'module:lib-wrapper')?.because ?? [];
+    expect(because.join('\n')).toContain('Midi QOL');
+    expect(because.join('\n')).toContain('libWrapper');
+    // Newer, or new, is not.
+    expect(plan.outcome.steps.find(step => step.key === 'core')?.older).toBeUndefined();
+    expect(plan.outcome.steps.find(step => step.key === 'module:midi-qol')?.older).toBeUndefined();
+  });
+
+  it('says nothing holds a version back that goes back only to have newer versions of the rest', async () => {
+    // Alpha 2, the newest, needs Beta 1 at most; Alpha 1 works with Beta 2, the base's. Beta listed first, the
+    // resolver settles Alpha first, at its newest, and Beta goes back, though it could be kept.
+    const releases = [
+      ...RELEASES,
+      release('module', 'alpha', '1.0.0'),
+      release('module', 'alpha', '2.0.0', { requires: [{ id: 'beta', maximum: '1.0.0' }] }),
+      release('module', 'beta', '1.0.0'),
+      release('module', 'beta', '2.0.0'),
+    ];
+    const base: ProjectSetup = {
+      ...BASE,
+      modules: [
+        { id: 'beta', version: '2.0.0' },
+        { id: 'alpha', version: '1.0.0' },
+      ],
+    };
+    const plan = await planHypothetical(catalogue(releases, TITLES), base, { ...base, pinned: [], removed: [] }, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    const back = plan.outcome.steps.filter(step => step.older === true);
+    expect(back.map(step => [step.key, step.base, step.planned])).toEqual([['module:beta', '2.0.0', '1.0.0']]);
+    // Kept at 2.0.0, there is a setup, with Alpha 1: nothing holds it back.
+    expect(back[0]?.because).toEqual([]);
   });
 
   it('prefers, but does not require, the versions of the game system a module declares', async () => {

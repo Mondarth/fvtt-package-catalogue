@@ -1,13 +1,14 @@
 <!--
   A hypothetical's plan, below it: the way from its project's base to it. With none, it offers to find the best
   available fit. A plan made shows each change in the order to make it, as a table: the package, with why it changes,
-  its version in the base and planned, and the manifest URL that installs the version planned; or why there is no such
+  its version in the base and planned, and the manifest URL that installs the version planned, one older than the base's
+  warned of; or why there is no such
   setup; or what the catalogue is still reading, which it needs to plan. A plan of the hypothetical, or its base, as they
   were says so, and offers to plan again. Reset puts the hypothetical back, its plan gone. For someone whose
   subscription lapsed, the plan is shown, but not made again.
 -->
 <script lang="ts">
-  import { Button, Notice, Table } from '@mondarth/ui';
+  import { Button, Notice, Table, WarningMark } from '@mondarth/ui';
 
   import { m } from '#lib/paraglide/messages.js';
 
@@ -62,6 +63,10 @@
       <Notice type="note" icon>{m.plan_stale()}</Notice>
     {/if}
     {#if plan.outcome.kind === 'ready'}
+      {@const older = plan.outcome.steps.filter(step => step.older === true).length}
+      {#if older > 0}
+        <Notice type="warning" icon>{m.plan_older({ count: String(older) })}</Notice>
+      {/if}
       {#if plan.outcome.steps.length === 0}
         <p>{m.plan_no_changes()}</p>
       {:else}
@@ -80,15 +85,34 @@
                 <th scope="row">
                   <span class="name">{step.title}</span>
                   <span class="why">{why(step)}</span>
+                  {#if step.older === true}
+                    <span class="older">{m.plan_why_older()}</span>
+                    <!-- Why the base's version cannot be kept: the resolver's chain, from what holds it back. -->
+                    <details class="because">
+                      <summary>{m.plan_older_why()}</summary>
+                      {#if step.because !== undefined && step.because.length > 0}
+                        <ul>
+                          {#each step.because as line, at (at)}<li>{line}</li>{/each}
+                        </ul>
+                      {:else}
+                        <p>{m.plan_older_preferred({ base: step.base ?? '' })}</p>
+                      {/if}
+                    </details>
+                  {/if}
                 </th>
                 <td>
                   {#if step.base === null}<span class="note">{m.plan_not_in_base()}</span>{:else}{step.base}{/if}
                 </td>
-                <td>
+                <td class="planned-cell">
                   {#if step.planned === null}
                     <span class="remove">{m.plan_remove()}</span>
                   {:else}
                     <span class="planned">{step.planned}</span>
+                    {#if step.older === true && step.base !== null}
+                      <WarningMark label={m.setup_warning()}>
+                        {m.plan_older_callout({ title: step.title, base: step.base, planned: step.planned })}
+                      </WarningMark>
+                    {/if}
                   {/if}
                 </td>
                 <td class="manifest">
@@ -174,6 +198,35 @@
   .why {
     color: var(--mdr-color-text-muted);
     font-weight: var(--mdr-font-weight-regular);
+  }
+
+  /* Going back, warned of: in the warning's colour. */
+  .older {
+    display: block;
+    color: var(--mdr-color-warning);
+    font-weight: var(--mdr-font-weight-strong);
+  }
+
+  .because {
+    font-weight: var(--mdr-font-weight-regular);
+  }
+
+  .because summary {
+    color: var(--mdr-color-text-muted);
+    cursor: pointer;
+  }
+
+  .because ul {
+    display: grid;
+    gap: var(--mdr-space-1);
+    margin: var(--mdr-space-1) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The version planned, and its warning beside it, on one line. */
+  .planned-cell {
+    white-space: nowrap;
   }
 
   .planned {
