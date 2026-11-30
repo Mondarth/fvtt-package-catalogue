@@ -210,8 +210,8 @@ const ops = rangeOps(foundryOrder);
  * How a version of a module fits a game system, at a version:
  * - `fits`: it is for no system in particular, or for that one, at versions that admit it; or what it is for is not
  *   known;
- * - `other-version`: it is for that system, but at other versions, which a plan prefers but does not require, as
- *   Foundry VTT runs it all the same;
+ * - `other-version`: it is for that system, but at other versions, which no plan takes: pinned, there is no plan;
+ *   otherwise a plan takes a version made for the system's;
  * - `other-system`: it is for other systems alone, which no plan can include.
  * @param needs - The game systems it is for, if known
  * @param system - The game system

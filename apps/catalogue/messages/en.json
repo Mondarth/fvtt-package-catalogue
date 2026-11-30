@@ -242,7 +242,7 @@
   "plan_made": "{name} planned.",
   "plan_reset": "{name} reset.",
   "setup_planned": "changed by the plan",
-  "setup_module_other_version": "{title} {version} is made for other versions of {system} than {systemVersion}. Foundry VTT runs it all the same, but a plan prefers a version made for it.",
+  "setup_module_other_version": "{title} {version} is made for other versions of {system} than {systemVersion}, so no plan takes it: pinned, there is no plan; otherwise the plan takes a version made for {systemVersion}, if there is one.",
   "plan_why_older": "Older than in the base",
   "plan_older": "Packages this plan moves back to an older version than the base has: {count}. Each marked row says why it goes back.",
   "plan_older_callout": "{title} goes back from {base} in the base to {planned}.",
