@@ -1,0 +1,1 @@
+ALTER TABLE "hypotheticals" ADD COLUMN "plan" jsonb;

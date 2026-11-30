@@ -13,7 +13,7 @@ import type {
 import type { CheckedPackage, IndexedPackage } from '../consistency.js';
 import type { HeldPackage, IndexEntry, ListedVersion, Listing, OwnCheck } from '../refresh.js';
 import type { DeletedFilter, SavedFilter } from '../../browse.js';
-import type { Hypothetical, Project, ProjectSetup } from '../../projects.js';
+import type { Hypothetical, Plan, Project, ProjectSetup } from '../../projects.js';
 
 /** Something a user deleted, which can be restored for a while: its id, its name, and when, as an ISO time. */
 export interface Deleted {
@@ -170,7 +170,7 @@ export interface CatalogueStore {
   updateHypothetical(
     userId: string,
     id: number,
-    change: { readonly name?: string; readonly setup?: ProjectSetup },
+    change: { readonly name?: string; readonly setup?: ProjectSetup; readonly plan?: Plan | null },
   ): Promise<boolean>;
   /** Deletes a hypothetical of a user's project, marked, so that it can be restored; false if there is no such one. */
   deleteHypothetical(userId: string, id: number, at: Date): Promise<boolean>;

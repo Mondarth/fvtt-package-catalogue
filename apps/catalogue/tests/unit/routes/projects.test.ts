@@ -9,6 +9,7 @@ import {
   PATCH as changeHypothetical,
 } from '../../../src/routes/hypotheticals/[id=id]/+server.js';
 import { POST as restoreHypothetical } from '../../../src/routes/hypotheticals/[id=id]/restore/+server.js';
+import { DELETE as resetPlan, POST as makePlan } from '../../../src/routes/hypotheticals/[id=id]/plan/+server.js';
 import { EMPTY_SETUP } from '../../../src/lib/projects.js';
 import { invoke } from '../support/event.js';
 import { mockStore } from '../support/store.js';
@@ -71,6 +72,7 @@ const project = (id: number, name: string, hypotheticals = 0): Project => ({
     id: 100 + n,
     name: `Hypothetical ${String(n + 1)}`,
     setup: BASE,
+    plan: null,
   })),
 });
 
@@ -208,5 +210,38 @@ describe('hypotheticals', () => {
     );
     expect((await invoke(deleteHypothetical, as(undefined, { method: 'DELETE' }))).status).toBe(401);
     expect((await invoke(restoreHypothetical, as(undefined))).status).toBe(401);
+  });
+});
+
+describe('POST and DELETE /hypotheticals/{id}/plan', () => {
+  it('plans a hypothetical of the subscriber’s, as kept, and keeps the plan', async () => {
+    const store = mockStore();
+    const mine = {
+      ...project(1, 'Saturday table'),
+      hypotheticals: [{ id: 7, name: 'Up to 14', setup: BASE, plan: null }],
+    };
+    store.projects.mockResolvedValue([project(2, 'Another'), mine]);
+    const response = await invoke(makePlan, as(ADA, { store }));
+    expect(response.status).toBe(200);
+    const plan = (await response.json()) as { outcome: { kind: string } };
+    // What the catalogue does not hold, it waits for.
+    expect(plan.outcome.kind).toBe('pending');
+    expect(store.updateHypothetical).toHaveBeenCalledWith('user-ada', 7, { plan });
+  });
+
+  it('says when there is no such hypothetical, or who may not plan', async () => {
+    const store = mockStore();
+    store.projects.mockResolvedValue([project(1, 'Saturday table', 1)]);
+    expect((await invoke(makePlan, as(ADA, { store }))).status).toBe(404);
+    expect((await invoke(makePlan, as(undefined))).status).toBe(401);
+  });
+
+  it('resets a hypothetical, its plan gone', async () => {
+    const store = mockStore();
+    expect((await invoke(resetPlan, as(ADA, { method: 'DELETE', store }))).status).toBe(204);
+    expect(store.updateHypothetical).toHaveBeenCalledWith('user-ada', 7, { plan: null });
+    store.updateHypothetical.mockResolvedValue(false);
+    expect((await invoke(resetPlan, as(ADA, { method: 'DELETE', store }))).status).toBe(404);
+    expect((await invoke(resetPlan, as(undefined, { method: 'DELETE' }))).status).toBe(401);
   });
 });

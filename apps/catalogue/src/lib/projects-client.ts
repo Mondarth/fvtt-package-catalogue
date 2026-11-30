@@ -5,7 +5,7 @@
  */
 import { resolve } from '$app/paths';
 
-import type { Hypothetical, PackageVersions, Project, ProjectSetup, RequiredModule } from './projects.js';
+import type { Hypothetical, PackageVersions, Plan, Project, ProjectSetup, RequiredModule } from './projects.js';
 
 /**
  * Asks the catalogue for something.
@@ -124,4 +124,21 @@ export async function requiredModules(
 ): Promise<RequiredModule[]> {
   const query = new URLSearchParams({ type, id, version });
   return (await (await ask(`${resolve('/browse/requires')}?${query.toString()}`, 'GET')).json()) as RequiredModule[];
+}
+
+/**
+ * Plans the way from a project's base to one of its hypotheticals, as both are kept, and keeps the plan.
+ * @param hypothetical - The hypothetical
+ * @returns The plan
+ */
+export async function planHypothetical(hypothetical: Pick<Hypothetical, 'id'>): Promise<Plan> {
+  return (await (await ask(resolve('/hypotheticals/[id=id]/plan', { id: hypothetical.id }), 'POST')).json()) as Plan;
+}
+
+/**
+ * Resets a hypothetical: its plan is gone.
+ * @param hypothetical - The hypothetical
+ */
+export async function resetHypothetical(hypothetical: Pick<Hypothetical, 'id'>): Promise<void> {
+  await ask(resolve('/hypotheticals/[id=id]/plan', { id: hypothetical.id }), 'DELETE');
 }

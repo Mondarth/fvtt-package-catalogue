@@ -200,9 +200,9 @@
   name="Not made for the system's version"
   args={{ setup: { ...BASE, modules: [{ id: 'tidy5e-sheet', version: '10.1.0' }] } }}
   play={async ({ canvas }) => {
-    // Its newest is for D&D 5e from 5.2: not 5.1.10.
+    // Its newest is for D&D 5e from 5.2: not 5.1.10, which Foundry VTT runs it with all the same.
     await expect(await canvas.findByRole('button', { name: 'Warning' })).toHaveAccessibleDescription(
-      'Tidy 5e Sheets 10.1.0 is not made for Dungeons & Dragons Fifth Edition 5.1.10, so no plan could include it.',
+      'Tidy 5e Sheets 10.1.0 is made for other versions of Dungeons & Dragons Fifth Edition than 5.1.10. Foundry VTT runs it all the same, but a plan prefers a version made for it.',
     );
   }} />
 
@@ -216,4 +216,20 @@
       'No game system is chosen. A Foundry VTT world has a game system, so a setup with modules needs one before it can be planned.',
     );
     await expect(warning.closest('li')).toBeNull();
+  }} />
+
+<Story
+  name="Changed by a plan"
+  args={{
+    pinnable: true,
+    setup: { ...BASE, system: { id: 'dnd5e', version: '5.2.4' }, pinned: ['core'] },
+    planned: ['system'],
+  }}
+  play={async ({ canvas }) => {
+    // What the plan changes from the base, of what is not pinned, stands apart, and is said to.
+    const system = canvas.getByRole('combobox', { name: 'Version of Dungeons & Dragons Fifth Edition' });
+    await expect(system).toHaveAccessibleDescription('changed by the plan');
+    const core = canvas.getByRole('combobox', { name: 'Foundry VTT' });
+    await expect(core).not.toHaveAccessibleDescription('changed by the plan');
+    await expect(getComputedStyle(system).color).not.toBe(getComputedStyle(core).color);
   }} />

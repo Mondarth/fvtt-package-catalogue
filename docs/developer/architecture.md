@@ -128,6 +128,18 @@ deleted one marked as saved filters are, so that it can be restored for a day. T
 `/hypotheticals` change them for a subscriber alone, by the accounts' entitlement to the catalogue (`projectEditor`),
 and refuse an admin viewing the site as someone; a user whose subscription lapsed still sees theirs, read-only. On the home page, the tree of the user's own part of the catalogue lists them, each with its hypotheticals, and makes, renames, deletes and restores them (`YourCatalogue`); one opened shows above the list (`ProjectPanel`, `SetupEditor`), the setup being changed kept in `ProjectWorkspace` (`lib/project-workspace.svelte.ts`), which the list's **Add to project** adds to, at the version chosen, a game system as its system.
 
+A hypothetical is kept as an overlay on its base (`hypotheticalSetup`): what it pins, at the versions pinned, the base's
+modules it removed and those it added; whatever it does not pin follows the base. **Planning** (`lib/server/plan.ts`,
+`POST /hypotheticals/{id}/plan`) gathers the universe of its game system and modules as a lookup does and resolves it
+with `@mondarth/fvtt-resolver`: each of its packages required, its pins pinned, and the rest at the newest versions that
+work with them. The plan is each change from the base to the setup found, in the order to make it (Foundry VTT, the
+game system, the modules each after those it requires, then what goes), with why, and the manifest URL of each version;
+or the resolver's explanation, by the packages' titles, where there is no such setup; or, while the catalogue holds a
+package not yet, or the answer depends on manifests it has not read, what it is waiting for. A plan is kept with the
+hypothetical (`hypotheticals.plan`), with the base and hypothetical it was made of, so that it is known to be out of
+date once either changes; `DELETE` resets it. While current and ready, the hypothetical shows what it does not pin at
+the versions planned, apart (`PlanPanel` below it shows the plan).
+
 ### Responses
 
 Every endpoint answers through `respond(schema, body)`, which validates the body against the contract's schema before

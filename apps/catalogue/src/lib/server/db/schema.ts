@@ -290,6 +290,8 @@ export const hypotheticals = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     setup: jsonb().$type<ProjectSetup>().notNull(),
+    /** Its plan, the last made, if one was and it was not reset: read through `Plan`, as it may be of an older shape. */
+    plan: jsonb().$type<unknown>(),
     createdAt,
     deletedAt: timestamp({ withTimezone: true }),
   },

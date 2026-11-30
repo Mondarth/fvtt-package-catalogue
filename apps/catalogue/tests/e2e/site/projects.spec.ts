@@ -70,6 +70,16 @@ test('a subscriber makes a project, sets up its base from the catalogue, and kee
   await expect(project).toContainText(/· Hypothetical \d+/);
   await expect(project.getByRole('combobox', { name: en.setup_core })).toHaveValue('14.368');
 
+  // Planned: the best available fit found, whatever the catalogue holds, then reset.
+  const hypothetical =
+    (await project.getByRole('heading', { level: 2 }).textContent())?.replace(/.*·/, '').trim() ?? '';
+  await project.getByRole('button', { name: en.plan_find }).click();
+  await expect(page.getByText(en.plan_made.replace('{name}', hypothetical))).toBeVisible();
+  await expect(project.getByRole('button', { name: en.plan_again })).toBeVisible();
+  await project.getByRole('button', { name: en.plan_reset_button }).click();
+  await expect(page.getByText(en.plan_reset.replace('{name}', hypothetical))).toBeVisible();
+  await expect(project.getByRole('button', { name: en.plan_find })).toBeVisible();
+
   // Deleted, it is gone, and back again on Undo.
   await choose(page, name, en.project_delete);
   await expect(page.getByRole('treeitem', { name: new RegExp(`^${name}`) })).toHaveCount(0);

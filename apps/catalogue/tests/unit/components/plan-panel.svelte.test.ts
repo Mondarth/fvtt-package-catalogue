@@ -1,0 +1,38 @@
+import { render, screen } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
+
+import PlanPanel from '../../../src/lib/components/projects/PlanPanel.svelte';
+import { PLAN } from '../../support/project-samples.js';
+import { messagesOf } from '../support/messages.js';
+
+import type { Plan } from '../../../src/lib/projects.js';
+
+const en = messagesOf('en');
+
+/** The panel of a plan. */
+const panel = (plan: Plan | null, current = true) =>
+  render(PlanPanel, { plan, current, onPlan: vi.fn(), onReset: vi.fn() });
+
+describe('a hypothetical’s plan, as its panel shows it', () => {
+  it('is each change, with why, its versions, and what installs it', () => {
+    panel(PLAN);
+    expect(screen.getAllByRole('row')).toHaveLength(6);
+    expect(screen.getByText(en.plan_why_required.replace('{by}', 'Midi QOL'))).toBeInTheDocument();
+    expect(screen.getByText(en.plan_why_required_any)).toBeInTheDocument();
+    expect(screen.getByText(en.plan_why_removed)).toBeInTheDocument();
+    expect(screen.getAllByText(en.plan_not_in_base)).toHaveLength(2);
+    expect(screen.getByText(en.plan_remove)).toBeInTheDocument();
+  });
+
+  it('is none, nothing to change, no setup, or waiting, as the plan is', () => {
+    const { unmount } = panel(null);
+    expect(screen.getByRole('button', { name: en.plan_find })).toBeInTheDocument();
+    unmount();
+    panel({ ...PLAN, outcome: { kind: 'ready', steps: [], versions: {} } }, false).unmount();
+    panel({ ...PLAN, outcome: { kind: 'impossible', noSystem: true, explanation: [] } }).unmount();
+    panel({ ...PLAN, outcome: { kind: 'impossible', noSystem: false, explanation: ['Why.'] } });
+    expect(screen.getByText('Why.')).toBeInTheDocument();
+    panel({ ...PLAN, outcome: { kind: 'pending', packages: ['libWrapper'] } });
+    expect(screen.getByText(/libWrapper/)).toBeInTheDocument();
+  });
+});
