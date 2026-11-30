@@ -3,6 +3,7 @@
  * as it is to be: a Foundry VTT core version, a game system at a version, and modules at versions. Its **hypotheticals**
  * are setups it might become, each of which the catalogue plans the way to, from the base.
  */
+import { foundryOrder, rangeOps, relationshipRange } from '@mondarth/fvtt-resolver';
 import { z } from 'zod';
 
 /** The most modules a setup may have. */
@@ -114,6 +115,44 @@ export interface RequiredModule {
 export interface PackageVersions {
   readonly title: string;
   readonly versions: readonly string[];
+  /** The game systems each version is for, by version, each with the versions of it declared; none, and it is for any. */
+  readonly systems?: Readonly<Record<string, readonly SystemNeed[]>>;
+}
+
+/** A game system a version of a module is for, with the versions of it declared. */
+export interface SystemNeed {
+  readonly id: string;
+  readonly minimum: string | null;
+  readonly maximum: string | null;
+}
+
+const ops = rangeOps(foundryOrder);
+
+/**
+ * Whether a version of a module works with a game system, at a version: so it does if it is for no system in
+ * particular, or is for that one, at versions that admit it; and so it is taken to, if what it is for is not known.
+ * @param needs - The game systems it is for, if known
+ * @param system - The game system
+ * @param system.id - Its ID
+ * @param system.version - Its version
+ * @returns Whether it does
+ */
+export function worksWith(
+  needs: readonly SystemNeed[] | undefined,
+  system: { readonly id: string; readonly version: string },
+): boolean {
+  if (needs === undefined || needs.length === 0) return true;
+  const need = needs.find(kept => kept.id === system.id);
+  if (need === undefined) return false;
+  const range = relationshipRange(
+    foundryOrder,
+    {
+      ...(need.minimum !== null && need.minimum !== '' && { minimum: need.minimum }),
+      ...(need.maximum !== null && need.maximum !== '' && { maximum: need.maximum }),
+    },
+    'foundry',
+  );
+  return range === undefined || ops.contains(range, system.version);
 }
 
 /**

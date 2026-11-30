@@ -211,5 +211,8 @@
   "hypotheticals_restore_heading": "Restore a deleted hypothetical of {name}",
   "hypotheticals_restore_lede": "Hypotheticals deleted in the last day can be restored.",
   "hypotheticals_restore_none": "No hypotheticals of this project were deleted in the last day.",
-  "hypothetical_add": "Add to hypothetical"
+  "hypothetical_add": "Add to hypothetical",
+  "setup_warning": "Warning",
+  "setup_system_missing": "No game system is chosen. A Foundry VTT world has a game system, so a setup with modules needs one before it can be planned.",
+  "setup_module_incompatible": "{title} {version} is not made for {system} {systemVersion}, so no plan could include it."
 }

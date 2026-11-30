@@ -7,11 +7,11 @@
   for someone whose subscription lapsed, it shows the setup without the means to change it.
 -->
 <script lang="ts">
-  import { Button, Field } from '@mondarth/ui';
+  import { Button, Field, WarningMark } from '@mondarth/ui';
 
   import { m } from '#lib/paraglide/messages.js';
 
-  import { PIN_CORE, PIN_SYSTEM, pinModule } from '#lib/projects.js';
+  import { PIN_CORE, PIN_SYSTEM, pinModule, worksWith } from '#lib/projects.js';
 
   import type { LookUpVersions, PackageVersions, ProjectSetup } from '#lib/projects.js';
 
@@ -116,6 +116,20 @@
     return found === undefined || found === 'failed' ? packageId : found.title;
   }
 
+  /**
+   * Whether a module, at its version, works with the game system chosen: so it is taken to, with none chosen, or while
+   * what it is for is not known.
+   * @param module - The module
+   * @param module.id - Its ID
+   * @param module.version - Its version
+   * @returns Whether it does
+   */
+  function fits(module: { readonly id: string; readonly version: string }): boolean {
+    const found = known[`module:${module.id}`];
+    const needs = found === undefined || found === 'failed' ? undefined : found.systems?.[module.version];
+    return setup.system === null || worksWith(needs, setup.system);
+  }
+
   /** The system typed: its ID, as entered, until it is a system's. */
   let systemTyped = $derived(setup.system?.id ?? '');
 
@@ -190,14 +204,20 @@
   <div class="system">
     <Field id="{id}-system" label={m.setup_system()} hint={m.setup_system_hint()}>
       {#snippet children(field)}
-        <input
-          {...field}
-          bind:value={systemTyped}
-          list="{id}-systems"
-          autocomplete="off"
-          spellcheck="false"
-          {readonly}
-          onchange={event => void chooseSystem(event.currentTarget.value)} />
+        <span class="choice">
+          <input
+            {...field}
+            bind:value={systemTyped}
+            list="{id}-systems"
+            autocomplete="off"
+            spellcheck="false"
+            {readonly}
+            onchange={event => void chooseSystem(event.currentTarget.value)} />
+          <!-- A world has a game system: modules without one cannot be planned. -->
+          {#if setup.system === null && setup.modules.length > 0}
+            <WarningMark label={m.setup_warning()}>{m.setup_system_missing()}</WarningMark>
+          {/if}
+        </span>
       {/snippet}
     </Field>
     <datalist id="{id}-systems">
@@ -239,6 +259,16 @@
         {#each setup.modules as module (module.id)}
           <li class={{ required: required.includes(module.id) }}>
             <span class="title">{titleOf('module', module.id)}</span>
+            {#if setup.system !== null && !fits(module)}
+              <WarningMark label={m.setup_warning()}>
+                {m.setup_module_incompatible({
+                  title: titleOf('module', module.id),
+                  version: module.version,
+                  system: titleOf('system', setup.system.id),
+                  systemVersion: setup.system.version,
+                })}
+              </WarningMark>
+            {/if}
             {#if required.includes(module.id)}<span class="mdr-visually-hidden">({m.setup_module_needed()})</span>{/if}
             <code>{module.id}</code>
             <select

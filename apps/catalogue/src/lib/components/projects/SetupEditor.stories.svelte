@@ -182,3 +182,38 @@
     await expect(canvas.getByRole('button', { name: 'Pin Foundry VTT' })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: 'Pin Foundry VTT' })).toHaveAttribute('aria-pressed', 'true');
   }} />
+
+<Story
+  name="Not made for the game system"
+  args={{ setup: { ...BASE, system: { id: 'pf2e', version: '7.4.0' } } }}
+  play={async ({ canvas }) => {
+    // Tidy 5e Sheets is for D&D 5e alone: it is warned of; Dice So Nice!, for any, is not.
+    const warning = await canvas.findByRole('button', { name: 'Warning' });
+    await expect(warning).toHaveAccessibleDescription(
+      'Tidy 5e Sheets 10.0.2 is not made for Pathfinder Second Edition 7.4.0, so no plan could include it.',
+    );
+    await expect(warning.closest('li')).toHaveTextContent('Tidy 5e Sheets');
+    await expect(canvas.getAllByRole('button', { name: 'Warning' })).toHaveLength(1);
+  }} />
+
+<Story
+  name="Not made for the system's version"
+  args={{ setup: { ...BASE, modules: [{ id: 'tidy5e-sheet', version: '10.1.0' }] } }}
+  play={async ({ canvas }) => {
+    // Its newest is for D&D 5e from 5.2: not 5.1.10.
+    await expect(await canvas.findByRole('button', { name: 'Warning' })).toHaveAccessibleDescription(
+      'Tidy 5e Sheets 10.1.0 is not made for Dungeons & Dragons Fifth Edition 5.1.10, so no plan could include it.',
+    );
+  }} />
+
+<Story
+  name="Modules without a game system"
+  args={{ setup: { ...BASE, system: null } }}
+  play={async ({ canvas }) => {
+    // A world has a game system: the game system is warned of, not the modules.
+    const warning = canvas.getByRole('button', { name: 'Warning' });
+    await expect(warning).toHaveAccessibleDescription(
+      'No game system is chosen. A Foundry VTT world has a game system, so a setup with modules needs one before it can be planned.',
+    );
+    await expect(warning.closest('li')).toBeNull();
+  }} />

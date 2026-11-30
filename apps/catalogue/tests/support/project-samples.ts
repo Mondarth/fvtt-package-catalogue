@@ -15,7 +15,16 @@ const KNOWN: Readonly<Record<string, PackageVersions>> = {
   'system:dnd5e': { title: 'Dungeons & Dragons Fifth Edition', versions: ['5.2.4', '5.1.10', '4.4.4'] },
   'system:pf2e': { title: 'Pathfinder Second Edition', versions: ['7.4.0', '6.12.2'] },
   'module:dice-so-nice': { title: 'Dice So Nice!', versions: ['5.2.1', '5.2.0', '5.1.3'] },
-  'module:tidy5e-sheet': { title: 'Tidy 5e Sheets', versions: ['10.1.0', '10.0.2', '9.4.1'] },
+  'module:tidy5e-sheet': {
+    title: 'Tidy 5e Sheets',
+    versions: ['10.1.0', '10.0.2', '9.4.1'],
+    // For D&D 5e alone; its newest, for its newest versions.
+    systems: {
+      '10.1.0': [{ id: 'dnd5e', minimum: '5.2', maximum: null }],
+      '10.0.2': [{ id: 'dnd5e', minimum: null, maximum: null }],
+      '9.4.1': [{ id: 'dnd5e', minimum: null, maximum: null }],
+    },
+  },
 };
 
 /** The catalogue's versions of the samples; a package it does not know, it cannot find. */

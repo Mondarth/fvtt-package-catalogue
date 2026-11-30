@@ -38,8 +38,16 @@ interface IndexedVersion {
   readonly core: Range;
   /** Whether it was read from its manifest: only then are its game systems' versions known. */
   readonly loaded: boolean;
-  /** The game systems it declares, if it was read, each with the versions it admits (`undefined` if unreadable). */
-  readonly systems: readonly { readonly id: string; readonly range: Range | undefined }[];
+  /**
+   * The game systems it declares, if it was read, each with the versions it admits (`undefined` if unreadable), and
+   * those versions as declared.
+   */
+  readonly systems: readonly {
+    readonly id: string;
+    readonly range: Range | undefined;
+    readonly minimum: string | null;
+    readonly maximum: string | null;
+  }[];
   /** What the listing gives of it, for its details while its manifest has not been read. */
   readonly listed: {
     readonly minimum: string | null;
@@ -142,6 +150,8 @@ function versionsOf(entry: ListedEntry, held: readonly BrowseRelease[]): Indexed
       systems: release.systems.map(({ id, minimum, maximum }) => ({
         id,
         range: relationshipRange(foundryOrder, bounds(minimum, maximum), 'foundry'),
+        minimum,
+        maximum,
       })),
       listed: known?.listed ?? { minimum: release.minimum, verified: release.verified, maximum: release.maximum },
       manifest: known?.manifest ?? null,
