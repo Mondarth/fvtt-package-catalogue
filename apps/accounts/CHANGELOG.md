@@ -1,3 +1,15 @@
+## [@mondarth/accounts-v0.7.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.6.0...@mondarth/accounts-v0.7.0) (2026-11-30)
+
+### Features
+
+* **accounts:** show the accounts' version in the footer ([c96af95](https://github.com/Mondarth/fvtt-package-catalogue/commit/c96af951d23c28639825bd39b6d17362be3f1be8))
+
+### Build System
+
+* **deps-dev:** Bump @types/node from 24.19.2 to 24.19.4 ([81019fd](https://github.com/Mondarth/fvtt-package-catalogue/commit/81019fd5f29e7e9f9fa1282631b856207b5b738c))
+* **deps-dev:** Bump better-auth from 1.7.20 to 1.7.28 ([f875d47](https://github.com/Mondarth/fvtt-package-catalogue/commit/f875d4775d3137c6211538b095505a0e77f2848f))
+* **repo:** take Dependabot's updates, with what each needs ([f78f446](https://github.com/Mondarth/fvtt-package-catalogue/commit/f78f44660c64a1e19c64940aafebc26ab1753599)), closes [#166](https://github.com/Mondarth/fvtt-package-catalogue/issues/166) [#167](https://github.com/Mondarth/fvtt-package-catalogue/issues/167) [#168](https://github.com/Mondarth/fvtt-package-catalogue/issues/168) [#169](https://github.com/Mondarth/fvtt-package-catalogue/issues/169) [#172](https://github.com/Mondarth/fvtt-package-catalogue/issues/172)
+
 ## [@mondarth/accounts-v0.6.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.5.0...@mondarth/accounts-v0.6.0) (2026-11-28)
 
 ### Features
