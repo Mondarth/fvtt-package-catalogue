@@ -4,7 +4,9 @@
 #
 # Everything the server uses is bundled into build/, so the image holds no node_modules.
 
-FROM node:24-alpine AS build
+# The build runs on the builder's own platform: what it makes is JavaScript, the same for every platform, so an arm64
+# image's build is not emulated, which is slow and can stall.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /repo
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -26,13 +28,16 @@ RUN DATABASE_URL=postgres://build:build@localhost:5432/build AUTH_SECRET=build-o
     SITE_URL=http://build.invalid INTERNAL_API_KEYS=build-only-placeholder-not-a-key-000000 \
     pnpm --filter @mondarth/accounts build
 
+# The runtime's package.json, written here so that the image's own stage runs nothing, and needs no emulation.
+RUN echo '{ "type": "module" }' > /repo/runtime-package.json
+
 FROM node:24-alpine
 ENV NODE_ENV=production \
     PORT=3000 \
     MIGRATIONS_DIR=/app/drizzle
 WORKDIR /app
 # The bundles are ES modules.
-RUN echo '{ "type": "module" }' > package.json
+COPY --from=build /repo/runtime-package.json ./package.json
 COPY --from=build /repo/apps/accounts/build ./build
 COPY --from=build /repo/apps/accounts/drizzle ./drizzle
 # The image's own unprivileged user; the server writes nothing to the file system.

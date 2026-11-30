@@ -3,7 +3,9 @@
 #
 # Everything the processes use is bundled into build/, so the image holds no node_modules.
 
-FROM node:24-alpine AS build
+# The build runs on the builder's own platform: what it makes is JavaScript, the same for every platform, so an arm64
+# image's build is not emulated, which is slow and can stall.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /repo
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -28,6 +30,9 @@ RUN DATABASE_URL=postgres://build:build@localhost:5432/build API_KEYS=build-only
     ACCOUNTS_KEY=build-only-placeholder-not-a-key-000000 \
     pnpm --filter @mondarth/fvtt-package-catalogue build
 
+# The runtime's package.json, written here so that the image's own stage runs nothing, and needs no emulation.
+RUN echo '{ "type": "module" }' > /repo/runtime-package.json
+
 FROM node:24-alpine
 ENV NODE_ENV=production \
     PORT=3000 \
@@ -35,7 +40,7 @@ ENV NODE_ENV=production \
     PACKAGE_OVERRIDES_FILE=/app/overrides.json
 WORKDIR /app
 # The bundles are ES modules.
-RUN echo '{ "type": "module" }' > package.json
+COPY --from=build /repo/runtime-package.json ./package.json
 COPY --from=build /repo/apps/catalogue/build ./build
 COPY --from=build /repo/apps/catalogue/drizzle ./drizzle
 COPY --from=build /repo/apps/catalogue/overrides.json ./overrides.json
