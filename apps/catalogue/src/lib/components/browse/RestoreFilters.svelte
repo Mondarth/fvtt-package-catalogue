@@ -1,27 +1,36 @@
 <!--
-  The filters the user deleted in the last day, which can still be restored, in a dialog: each with when it was
-  deleted, and a button that restores it to their saved filters, five showing, the list scrolling to the rest. With
-  none, it says so.
+  What the user deleted in the last day, which can still be restored, in a dialog: their saved filters, or, in the
+  words given, their projects. Each with when it was deleted, and a button that restores it, five showing, the list
+  scrolling to the rest. With none, it says so.
 -->
-<script lang="ts">
+<script lang="ts" generics="T extends { readonly id: number; readonly name: string; readonly deletedAt: string }">
   import { Button, Dialog } from '@mondarth/ui';
   import { useDates } from '@mondarth/ui/dates';
 
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
 
-  import type { DeletedFilter } from '#lib/browse.js';
-
   interface Props {
     /** Whether it is open. */
     open?: boolean;
-    /** The filters deleted, latest first. */
-    deleted: readonly DeletedFilter[];
-    /** Restores a filter deleted. */
-    onRestore: (filter: DeletedFilter) => void;
+    /** What was deleted, latest first: each with its id, its name, and when, as an ISO time. */
+    deleted: readonly T[];
+    /** Restores something deleted. */
+    onRestore: (deleted: T) => void;
+    /** Its title, introduction, and what it says with none, if not the saved filters'. */
+    heading?: string;
+    lede?: string;
+    none?: string;
   }
 
-  let { open = $bindable(false), deleted, onRestore }: Props = $props();
+  let {
+    open = $bindable(false),
+    deleted,
+    onRestore,
+    heading = m.restore_heading(),
+    lede = m.restore_lede(),
+    none = m.restore_none(),
+  }: Props = $props();
 
   const dates = useDates(getLocale);
 
@@ -52,11 +61,11 @@
   });
 </script>
 
-<Dialog bind:open title={m.restore_heading()}>
+<Dialog bind:open title={heading}>
   {#if deleted.length === 0}
-    <p>{m.restore_none()}</p>
+    <p>{none}</p>
   {:else}
-    <p class="lede">{m.restore_lede()}</p>
+    <p class="lede">{lede}</p>
     <ul class="deleted" bind:this={list} style:max-height={height === undefined ? undefined : `${String(height)}px`}>
       {#each deleted as filter (filter.id)}
         <li>

@@ -35,6 +35,7 @@ export { default as Toast } from './Toast.svelte';
 export { default as TopBar } from './TopBar.svelte';
 export { default as Tree } from './Tree.svelte';
 export { default as UserMenu } from './UserMenu.svelte';
+export { default as WarningMark } from './WarningMark.svelte';
 export type { FieldControl } from './Field.svelte';
 export type { ProfileMenuItem, TopBarAccount, TopBarLink } from './top-bar.js';
 export type { TreeNode, TreeRow } from './tree.js';

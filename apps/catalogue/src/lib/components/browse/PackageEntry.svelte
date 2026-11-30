@@ -2,7 +2,8 @@
   A package in the catalogue's list: its title, which opens and closes its details, what kind it is, who made it, what
   it is and its tags, and a choice of its versions that meet the filters, the newest first. Opened, its details are
   the chosen version's, asked for as they are first needed (`loadDetails`) and kept: choosing another version shows
-  that one's. If they cannot be had, it says so, and offers to try again. While the catalogue crawls the package, it
+  that one's. If they cannot be had, it says so, and offers to try again. With a project open, it adds the package to
+  it, at the version chosen, or, a game system, makes it the project's. While the catalogue crawls the package, it
   asks again, less often each time, until they come, for as long as they are showing.
 -->
 <script lang="ts">
@@ -24,9 +25,18 @@
     expanded?: boolean;
     /** How long it first waits to ask again while the package is crawled, in milliseconds. */
     pollEvery?: number;
+    /** The project open, to add the package to at the version chosen: its name, and how; none while none is open. */
+    addTo?:
+      | {
+          readonly name: string;
+          /** Whether it is a hypothetical, not a project's base, that is added to. */
+          readonly hypothetical?: boolean;
+          readonly onAdd: (entry: BrowseEntry, version: string) => void;
+        }
+      | undefined;
   }
 
-  let { entry, loadDetails, expanded = $bindable(false), pollEvery = 5000 }: Props = $props();
+  let { entry, loadDetails, expanded = $bindable(false), pollEvery = 5000, addTo }: Props = $props();
 
   /** The longest it waits between asks, and how long it goes on asking, in milliseconds. */
   const POLL_MOST = 30_000;
@@ -135,6 +145,24 @@
           <option value={option}>{option}</option>
         {/each}
       </select>
+      <!-- With a project open, the package, at the version chosen, is added to it: a game system, as its system. -->
+      {#if addTo !== undefined && version !== undefined}
+        {@const add = addTo}
+        {@const chosen = version}
+        {@const system = entry.type === 'system'}
+        <!-- Named by what it shows, then what, and to which project, for a screen reader. -->
+        <Button
+          onclick={() => {
+            add.onAdd(entry, chosen);
+          }}>
+          {system ? m.project_use_system() : add.hypothetical === true ? m.hypothetical_add() : m.project_add()}<span
+            class="mdr-visually-hidden">
+            : {system
+              ? m.project_use_system_label({ title: entry.title, version: chosen, name: add.name })
+              : m.project_add_label({ title: entry.title, version: chosen, name: add.name })}
+          </span>
+        </Button>
+      {/if}
     {/if}
   </header>
 

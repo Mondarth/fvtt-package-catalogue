@@ -14,6 +14,9 @@
    * A package in the catalogue's list. Its title opens and closes its details; its versions that meet the filters are
    * offered newest first, and choosing one shows that release's details, asked for as they are first needed.
    */
+  /** Told of each package added to a project. */
+  const added = fn();
+
   const { Story } = defineMeta({
     title: 'Browse/PackageEntry',
     component: PackageEntry,
@@ -146,4 +149,37 @@
     await userEvent.click(canvas.getByRole('button', { name: 'Dice So Nice!' }));
     await expect(canvas.getByText('No version meets the filters.')).toBeVisible();
     await expect(args.loadDetails).not.toHaveBeenCalled();
+  }} />
+
+<Story
+  name="Added to a project"
+  args={{ addTo: { name: 'Saturday table', onAdd: added } }}
+  play={async ({ canvas }) => {
+    // With a project open, at the version chosen.
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Version of Dice So Nice!' }), '5.0.4');
+    await userEvent.click(canvas.getByRole('button', { name: /Dice So Nice! 5\.0\.4 to Saturday table$/ }));
+    await expect(added).toHaveBeenCalledWith(dice, '5.0.4');
+  }} />
+
+<Story
+  name="Added to a hypothetical"
+  args={{ addTo: { name: 'Up to 14', hypothetical: true, onAdd: added } }}
+  play={async ({ canvas }) => {
+    // Named for what it is added to.
+    await expect(
+      canvas.getByRole('button', { name: /^Add to hypothetical.*Dice So Nice!.* to Up to 14$/ }),
+    ).toBeVisible();
+  }} />
+
+<Story
+  name="A game system, for a project"
+  args={{ entry: sample('dnd5e'), addTo: { name: 'Saturday table', onAdd: added } }}
+  play={async ({ canvas }) => {
+    // A game system is the project's system.
+    const use = canvas.getByRole('button', {
+      name: /Dungeons & Dragons Fifth Edition 5\.2\.4 for Saturday table$/,
+    });
+    await expect(use).toHaveTextContent(/^Use as game system/);
+    await userEvent.click(use);
+    await expect(added).toHaveBeenLastCalledWith(sample('dnd5e'), '5.2.4');
   }} />

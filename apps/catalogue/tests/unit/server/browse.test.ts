@@ -8,6 +8,7 @@ import {
   PAGE_SIZE,
   plainText,
   releaseDetails,
+  requiredModules,
   searchIndex,
 } from '../../../src/lib/server/browse.js';
 import { mockStore } from '../support/store.js';
@@ -448,5 +449,101 @@ describe('a release’s details', () => {
     expect(await releaseDetails(store, index, { type: 'module', id: 'nothing' }, '1.0.0')).toBeUndefined();
     expect(await releaseDetails(store, index, MIDI, '0.0.1')).toBeUndefined();
     expect(store.releasesOf).not.toHaveBeenCalled();
+  });
+});
+
+describe('the modules a release needs', () => {
+  /** A release, read from its manifest, needing these. */
+  const needing = (id: string, version: string, requires: Release['relationships']['requires']): Release => ({
+    package: { type: 'module', id },
+    version,
+    compatibility: {},
+    relationships: { requires, systems: [], conflicts: [], recommends: [] },
+    protected: false,
+    origin: 'https://example.com/module.json',
+    detail: 'loaded',
+  });
+  const need = (id: string, minimum?: string, type: 'module' | 'system' = 'module') => ({
+    package: { type, id },
+    compatibility: minimum === undefined ? {} : { minimum },
+  });
+
+  const needs = buildIndex(
+    [
+      listed('midi-qol', { versions: [listedVersion('13.0.53', '13')] }),
+      listed('lib-wrapper', {
+        title: 'libWrapper',
+        versions: [listedVersion('1.12.0', '12'), listedVersion('1.11.0', '12')],
+      }),
+      listed('socketlib', { versions: [listedVersion('1.1.0', '12')] }),
+      listed('dae', { versions: [listedVersion('13.0.10', '13')] }),
+    ],
+    [],
+    [],
+  );
+
+  it('are those it declares, and those they declare, each at the newest version the need admits', async () => {
+    const store = mockStore();
+    store.releasesOf.mockImplementation(ref =>
+      Promise.resolve(
+        ref.id === 'midi-qol'
+          ? {
+              releases: [
+                needing('midi-qol', '13.0.53', [
+                  need('lib-wrapper', '1.12.0'),
+                  need('dae'),
+                  need('dnd5e', undefined, 'system'),
+                ]),
+              ],
+              asOf: null,
+              unavailable: null,
+            }
+          : ref.id === 'dae'
+            ? {
+                releases: [needing('dae', '13.0.10', [need('socketlib'), need('lib-wrapper'), need('unlisted')])],
+                asOf: null,
+                unavailable: null,
+              }
+            : undefined,
+      ),
+    );
+    expect(await requiredModules(store, needs, { type: 'module', id: 'midi-qol' }, '13.0.53')).toEqual([
+      { id: 'lib-wrapper', title: 'libWrapper', version: '1.12.0' },
+      { id: 'dae', title: 'dae', version: '13.0.10' },
+      { id: 'socketlib', title: 'socketlib', version: '1.1.0' },
+    ]);
+  });
+
+  it('are none of a release not read from its manifest, and none of no version the need admits', async () => {
+    const store = mockStore();
+    expect(await requiredModules(store, needs, { type: 'module', id: 'midi-qol' }, '13.0.53')).toEqual([]);
+    store.releasesOf.mockResolvedValue({
+      releases: [needing('midi-qol', '13.0.53', [need('lib-wrapper', '9.0.0')])],
+      asOf: null,
+      unavailable: null,
+    });
+    expect(await requiredModules(store, needs, { type: 'module', id: 'midi-qol' }, '13.0.53')).toEqual([]);
+  });
+
+  it('are no more than its most', async () => {
+    const many = Array.from({ length: 60 }, (_, n) => `module-${String(n)}`);
+    const index = buildIndex(
+      many.map(id => listed(id)),
+      [],
+      [],
+    );
+    const store = mockStore();
+    store.releasesOf.mockResolvedValue({
+      releases: [
+        needing(
+          'module-0',
+          '1.0.0',
+          many.slice(1).map(id => need(id)),
+        ),
+      ],
+      asOf: null,
+      unavailable: null,
+    });
+    expect(await requiredModules(store, index, { type: 'module', id: 'module-0' }, '1.0.0')).toHaveLength(50);
   });
 });

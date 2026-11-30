@@ -38,6 +38,7 @@ describe('the package', () => {
       'TopBar',
       'Tree',
       'UserMenu',
+      'WarningMark',
       'closeContextMenu',
       'contextMenu',
       'openContextMenu',

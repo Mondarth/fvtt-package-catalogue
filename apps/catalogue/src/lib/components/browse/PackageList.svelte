@@ -32,9 +32,17 @@
     query?: string;
     /** Asks for a page of the results, to add as the list scrolls on; none, and the list goes page by page. */
     loadPage?: ((page: number) => Promise<BrowseResults>) | undefined;
+    /** The project open, which each package can be added to; none while none is open. */
+    addTo?:
+      | {
+          readonly name: string;
+          readonly hypothetical?: boolean;
+          readonly onAdd: (entry: BrowseEntry, version: string) => void;
+        }
+      | undefined;
   }
 
-  let { entries, total, loadDetails, page = 1, pages = 1, query = '', loadPage }: Props = $props();
+  let { entries, total, loadDetails, page = 1, pages = 1, query = '', loadPage, addTo }: Props = $props();
 
   /** The pages added as the list scrolled on, and the last of them. */
   let added: BrowseEntry[] = $state([]);
@@ -137,7 +145,7 @@
   {:else}
     <ul class="entries">
       {#each shownEntries as entry (keyOf(entry))}
-        <li><PackageEntry {entry} {loadDetails} /></li>
+        <li><PackageEntry {entry} {loadDetails} {addTo} /></li>
       {/each}
     </ul>
     {#if page > 1 || last < pages}

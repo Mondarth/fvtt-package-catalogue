@@ -688,11 +688,11 @@ describe('drizzleStore, for projects', () => {
     expect(await store.deleteHypothetical(ADA, first.id, at)).toBe(true);
     expect(await store.deleteHypothetical(ADA, first.id, at)).toBe(false);
     await store.deleteHypothetical(ADA, second.id, later);
-    expect(await store.deletedHypotheticals(ADA, project.id, dayBefore)).toEqual([
-      { id: second.id, name: 'Hypothetical 2', deletedAt: later.toISOString() },
-      { id: first.id, name: 'Hypothetical 1', deletedAt: at.toISOString() },
+    expect(await store.deletedHypotheticals(ADA, dayBefore)).toEqual([
+      { id: second.id, name: 'Hypothetical 2', deletedAt: later.toISOString(), projectId: project.id },
+      { id: first.id, name: 'Hypothetical 1', deletedAt: at.toISOString(), projectId: project.id },
     ]);
-    expect(await store.deletedHypotheticals(BOB, project.id, dayBefore)).toEqual([]);
+    expect(await store.deletedHypotheticals(BOB, dayBefore)).toEqual([]);
     expect(await store.restoreHypothetical(BOB, first.id, dayBefore)).toBe(false);
     expect(await store.restoreHypothetical(ADA, first.id, later)).toBe(false);
     expect(await store.restoreHypothetical(ADA, first.id, dayBefore)).toBe(true);
