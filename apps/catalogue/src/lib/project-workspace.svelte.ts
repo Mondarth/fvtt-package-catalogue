@@ -254,14 +254,29 @@ export class ProjectWorkspace {
   }
 
   /**
-   * What can be done with projects from the tree, opening the restore dialog by the page's own means.
+   * Restores a hypothetical deleted, and says so.
+   * @param hypothetical - The hypothetical
+   * @param hypothetical.id - Its id
+   * @param hypothetical.name - Its name
+   */
+  restoreHypothetical(hypothetical: { readonly id: number; readonly name: string }): Promise<void> {
+    return this.#changing(async () => {
+      await restoreHypothetical(hypothetical);
+      this.#host.tell(m.project_restored({ name: hypothetical.name }));
+    });
+  }
+
+  /**
+   * What can be done with projects from the tree, opening the restore dialogs by the page's own means.
    * @param offerDeleted - Opens the dialog of projects deleted
+   * @param offerDeletedHypotheticals - Opens the dialog of a project's hypotheticals deleted
    * @returns The actions
    */
-  actions(offerDeleted: () => void): ProjectActions {
+  actions(offerDeleted: () => void, offerDeletedHypotheticals: (project: Project) => void): ProjectActions {
     return {
       onNew: () => void this.create(),
       onRestoreDeleted: offerDeleted,
+      onRestoreHypotheticals: offerDeletedHypotheticals,
       onOpen: (project, hypothetical) => {
         this.open(project, hypothetical);
       },

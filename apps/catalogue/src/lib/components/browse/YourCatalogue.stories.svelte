@@ -51,6 +51,7 @@
     onRestoreDeleted: fn(),
     onOpen: fn(),
     onNewHypothetical: fn(),
+    onRestoreHypotheticals: fn(),
     onRename: fn(),
     onDelete: fn(),
   };
@@ -169,7 +170,13 @@
 
 <Story
   name="A subscriber's projects"
-  args={{ projects: PROJECTS, restorableProjects: 1, open: 'hypothetical-11', projectActions }}
+  args={{
+    projects: PROJECTS,
+    restorableProjects: 1,
+    restorableHypotheticals: [PROJECTS[0]?.id ?? 0],
+    open: 'hypothetical-11',
+    projectActions,
+  }}
   play={async ({ canvas, canvasElement }) => {
     const body = canvasElement.ownerDocument.body;
     const project = canvas.getByRole('treeitem', { name: /^Saturday table/ });
@@ -180,7 +187,13 @@
       'New project',
       'Restore…',
     ]);
-    await expect(await entriesOf(body, project)).toEqual(['Open', 'New hypothetical', 'Rename', 'Delete']);
+    await expect(await entriesOf(body, project)).toEqual([
+      'Open',
+      'New hypothetical',
+      'Restore hypothetical…',
+      'Rename',
+      'Delete',
+    ]);
     await expect(await entriesOf(body, hypothetical)).toEqual(['Open', 'Rename', 'Delete']);
     // Selected, a project opens; so does a hypothetical, by its menu.
     await userEvent.click(project.querySelector('.row') ?? project);
@@ -193,6 +206,9 @@
     await expect(projectActions.onRestoreDeleted).toHaveBeenCalledTimes(1);
     await choose(body, project, 'New hypothetical');
     await expect(projectActions.onNewHypothetical).toHaveBeenCalledWith(PROJECTS[0]);
+    // A hypothetical of it deleted in the last day can be restored.
+    await choose(body, project, 'Restore hypothetical…');
+    await expect(projectActions.onRestoreHypotheticals).toHaveBeenCalledWith(PROJECTS[0]);
     // Renamed in place, project and hypothetical alike.
     await choose(body, hypothetical, 'Rename');
     await expect(await canvas.findByRole('textbox', { name: 'Name of Up to 14' })).toHaveFocus();
@@ -224,6 +240,7 @@
     await expect(await entriesOf(body, canvas.getByRole('treeitem', { name: /^Saturday table/ }))).toEqual([
       'Open',
       'New hypothetical (disabled)',
+      'Restore hypothetical… (disabled)',
       'Rename (disabled)',
       'Delete (disabled)',
     ]);

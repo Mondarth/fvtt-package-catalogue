@@ -206,5 +206,9 @@
   "projects_restore_none": "No projects were deleted in the last day.",
   "project_added_with": "{title} added to {name}, with {count} more it needs.",
   "setup_module_needed": "added as needed",
-  "setup_pin": "Pin {what}"
+  "setup_pin": "Pin {what}",
+  "project_restore_hypothetical": "Restore hypothetical…",
+  "hypotheticals_restore_heading": "Restore a deleted hypothetical of {name}",
+  "hypotheticals_restore_lede": "Hypotheticals deleted in the last day can be restored.",
+  "hypotheticals_restore_none": "No hypotheticals of this project were deleted in the last day."
 }

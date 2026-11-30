@@ -34,7 +34,7 @@
     ReleaseDetails,
     SavedFilter,
   } from '#lib/browse.js';
-  import type { ProjectSetup } from '#lib/projects.js';
+  import type { Project, ProjectSetup } from '#lib/projects.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
@@ -131,9 +131,18 @@
   });
   /** Whether the projects deleted in the last day are offered, to restore one. */
   let restoreProjectsOpen = $state(false);
-  const projectActions = workspace.actions(() => {
-    restoreProjectsOpen = true;
-  });
+  /** The project whose hypotheticals deleted are offered, to restore one, if any. */
+  let restoringOf: Project | undefined = $state();
+  let restoreHypotheticalsOpen = $state(false);
+  const projectActions = workspace.actions(
+    () => {
+      restoreProjectsOpen = true;
+    },
+    project => {
+      restoringOf = project;
+      restoreHypotheticalsOpen = true;
+    },
+  );
   /** Whether projects can be changed: a subscriber's. */
   const editing = $derived(data.signedIn?.subscription === 'active');
 
@@ -187,6 +196,7 @@
               }}
               projects={data.projects ?? []}
               restorableProjects={data.deletedProjects?.length ?? 0}
+              restorableHypotheticals={(data.deletedHypotheticals ?? []).map(deleted => deleted.projectId)}
               open={workspace.node}
               {projectActions} />
           {/snippet}
@@ -268,6 +278,19 @@
     heading={m.projects_restore_heading()}
     lede={m.projects_restore_lede()}
     none={m.projects_restore_none()} />
+{/if}
+
+{#if data.deletedHypotheticals !== null}
+  <RestoreFilters
+    bind:open={restoreHypotheticalsOpen}
+    deleted={data.deletedHypotheticals.filter(deleted => deleted.projectId === restoringOf?.id)}
+    onRestore={(deleted: { id: number; name: string }) => {
+      restoreHypotheticalsOpen = false;
+      void workspace.restoreHypothetical(deleted);
+    }}
+    heading={m.hypotheticals_restore_heading({ name: restoringOf?.name ?? '' })}
+    lede={m.hypotheticals_restore_lede()}
+    none={m.hypotheticals_restore_none()} />
 {/if}
 
 <Toast bind:open={toastOpen} message={toast.message} action={toast.action} dismissLabel={m.toast_dismiss()} />

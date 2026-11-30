@@ -751,17 +751,16 @@ export function drizzleStore(db: Database): CatalogueStore {
       return restored.length > 0;
     },
 
-    async deletedHypotheticals(userId, projectId, since) {
+    async deletedHypotheticals(userId, since) {
       const rows = await db
-        .select({ id: hypotheticals.id, name: hypotheticals.name, deletedAt: hypotheticals.deletedAt })
+        .select({
+          id: hypotheticals.id,
+          name: hypotheticals.name,
+          deletedAt: hypotheticals.deletedAt,
+          projectId: hypotheticals.projectRef,
+        })
         .from(hypotheticals)
-        .where(
-          and(
-            eq(hypotheticals.projectRef, projectId),
-            inArray(hypotheticals.projectRef, ownedBy(userId)),
-            gte(hypotheticals.deletedAt, since),
-          ),
-        )
+        .where(and(inArray(hypotheticals.projectRef, ownedBy(userId)), gte(hypotheticals.deletedAt, since)))
         .orderBy(desc(hypotheticals.deletedAt), desc(hypotheticals.id));
       return rows.map(({ deletedAt, ...hypothetical }) => ({
         ...hypothetical,

@@ -102,6 +102,8 @@ export interface ProjectActions {
   readonly onOpen: (project: Project, hypothetical?: Hypothetical) => void;
   /** Makes a hypothetical of a project. */
   readonly onNewHypothetical: (project: Project) => void;
+  /** Offers a project's hypotheticals deleted in the last day, to restore one. */
+  readonly onRestoreHypotheticals: (project: Project) => void;
   /** Renames a project, or one of its hypotheticals. */
   readonly onRename: (project: Project, name: string, hypothetical?: Hypothetical) => void;
   /** Deletes a project, or one of its hypotheticals. */

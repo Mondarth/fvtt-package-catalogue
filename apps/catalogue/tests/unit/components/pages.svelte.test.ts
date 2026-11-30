@@ -54,6 +54,7 @@ describe('the home page', () => {
     deletedFilters: signedIn === null ? null : deletedFilters,
     projects: signedIn === null ? null : projects,
     deletedProjects: signedIn === null ? null : [],
+    deletedHypotheticals: signedIn === null ? null : [],
     coreVersions: signedIn === null ? null : ['14.360', '13.351'],
     accountsSite: SITE,
     filters: { ...NO_FILTERS, query: 'dice' },
@@ -395,6 +396,34 @@ describe('the home page', () => {
         );
         expect(fetch).toHaveBeenLastCalledWith('/projects/4/restore', { method: 'POST' });
         expect(await screen.findByText(en.project_restored.replace('{name}', 'Old table'))).toBeInTheDocument();
+        vi.unstubAllGlobals();
+      });
+
+      it('restores a hypothetical deleted in the last day, from its project’s dialog', async () => {
+        const fetch = catalogue();
+        vi.stubGlobal('fetch', fetch);
+        render(Home, {
+          data: {
+            ...homeData(USER, SAVED, [], [PROJECT]),
+            deletedHypotheticals: [
+              { id: 12, name: 'Up to 15', deletedAt: '2026-11-29T20:00:00.000Z', projectId: 1 },
+              { id: 13, name: 'Another’s', deletedAt: '2026-11-29T20:00:00.000Z', projectId: 2 },
+            ],
+          },
+        });
+        await choose('Saturday table', en.project_restore_hypothetical);
+        // Only this project's are offered.
+        expect(
+          screen.queryByRole('button', { name: en.restore_button_label.replace('{name}', 'Another’s'), hidden: true }),
+        ).not.toBeInTheDocument();
+        await userEvent.click(
+          await screen.findByRole('button', {
+            name: en.restore_button_label.replace('{name}', 'Up to 15'),
+            hidden: true,
+          }),
+        );
+        expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/12/restore', { method: 'POST' });
+        expect(await screen.findByText(en.project_restored.replace('{name}', 'Up to 15'))).toBeInTheDocument();
         vi.unstubAllGlobals();
       });
 

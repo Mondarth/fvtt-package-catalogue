@@ -64,6 +64,7 @@ describe('the home page', () => {
       deletedFilters: null,
       projects: null,
       deletedProjects: null,
+      deletedHypotheticals: null,
       coreVersions: null,
     });
   });
@@ -91,9 +92,10 @@ describe('the home page, for someone signed in', () => {
     expect(store.savedFilters).toHaveBeenCalledWith('user-ada');
     // Those deleted in the last day.
     expect(store.deletedFilters).toHaveBeenCalledWith('user-ada', expect.any(Date));
-    expect(result).toMatchObject({ projects: [], deletedProjects: [] });
+    expect(result).toMatchObject({ projects: [], deletedProjects: [], deletedHypotheticals: [] });
     expect(store.projects).toHaveBeenCalledWith('user-ada');
     expect(store.deletedProjects).toHaveBeenCalledWith('user-ada', expect.any(Date));
+    expect(store.deletedHypotheticals).toHaveBeenCalledWith('user-ada', expect.any(Date));
     expect(result).toMatchObject({ coreVersions: ['14.360', '13.351', '13.348'] });
   });
 });

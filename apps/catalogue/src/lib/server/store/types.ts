@@ -22,6 +22,11 @@ export interface Deleted {
   readonly deletedAt: string;
 }
 
+/** A hypothetical deleted, which can be restored: with the project it is of. */
+export interface DeletedHypothetical extends Deleted {
+  readonly projectId: number;
+}
+
 /** What the catalogue holds, for the status endpoint. */
 export interface CatalogueStatus {
   readonly packages: number;
@@ -171,8 +176,8 @@ export interface CatalogueStore {
   deleteHypothetical(userId: string, id: number, at: Date): Promise<boolean>;
   /** Restores a hypothetical of a user's project, deleted since a time; false if there is no such one. */
   restoreHypothetical(userId: string, id: number, since: Date): Promise<boolean>;
-  /** The hypotheticals of a user's project deleted since a time, the latest deleted first. */
-  deletedHypotheticals(userId: string, projectId: number, since: Date): Promise<Deleted[]>;
+  /** The hypotheticals of a user's projects, those still there, deleted since a time, the latest deleted first. */
+  deletedHypotheticals(userId: string, since: Date): Promise<DeletedHypothetical[]>;
   /** Which of these packages the catalogue does not know, in the order given. */
   unknownOf(refs: readonly PackageRef[]): Promise<PackageRef[]>;
   /** Records that a run of a worker job started, and returns its id. */
