@@ -44,11 +44,16 @@
     await expect(rows[3]).toHaveTextContent('Needed by Midi QOL');
     await expect(cells(3).slice(1, 3)).toEqual(['Not in the base', '1.12.0']);
     await expect(rows[4]).toHaveTextContent('Needed by a module in the plan');
-    // One not on Foundry's listing carries a flask, its words in the tooltip and read out.
-    const flask = rows[4]?.querySelector('.unlisted');
-    await expect(flask).toHaveAttribute('title', expect.stringMatching(/^Not on Foundry's package listing/));
-    await expect(rows[4]).toHaveTextContent(/1\.0\.0\s*Not on Foundry's package listing/);
-    await expect(rows[3]?.querySelector('.unlisted')).toBeNull();
+    // One not on Foundry's listing carries a flask, its callout saying so as it is pressed, and read out.
+    const flasks = canvas.getAllByRole('button', { name: "Not on Foundry's listing" });
+    await expect(flasks).toHaveLength(1);
+    const flask = flasks[0];
+    if (flask === undefined) throw new Error('No flask');
+    await expect(rows[4]?.contains(flask)).toBe(true);
+    await expect(flask).toHaveAccessibleDescription(/^Not on Foundry's package listing: its author has published it/);
+    await userEvent.click(flask);
+    await expect(canvas.getByRole('tooltip')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(rows[5]).toHaveTextContent('Not in the hypothetical');
     await expect(cells(5).slice(1, 3)).toEqual(['1.0.0', 'Remove']);
     await expect(canvas.getByRole('link', { name: /dnd5e.*system\.json/ })).toHaveAttribute(
@@ -149,7 +154,8 @@
   play={async ({ canvas }) => {
     // A lapsed subscriber sees the plan, but makes none.
     await expect(canvas.getByRole('table')).toBeVisible();
-    await expect(canvas.queryByRole('button')).toBeNull();
+    for (const action of ['Plan again', 'Reset', 'Find the best available fit'])
+      await expect(canvas.queryByRole('button', { name: action })).toBeNull();
   }} />
 
 <Story

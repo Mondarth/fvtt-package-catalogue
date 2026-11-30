@@ -248,8 +248,11 @@
   play={async ({ canvas }) => {
     // A module at a version published ahead of Foundry's listing carries a flask, right of its ID, saying so.
     const tidy = (await canvas.findByRole('combobox', { name: 'Version of Tidy 5e Sheets' })).closest('li');
-    await waitFor(() => expect(tidy?.querySelector('code + .unlisted')).not.toBeNull());
-    await expect(tidy).toHaveTextContent(/tidy5e-sheet\s*Not on Foundry's package listing/);
-    const dice = canvas.getByRole('combobox', { name: 'Version of Dice So Nice!' }).closest('li');
-    await expect(dice?.querySelector('.unlisted')).toBeNull();
+    const flask = await canvas.findByRole('button', { name: "Not on Foundry's listing" });
+    await expect(tidy?.contains(flask)).toBe(true);
+    // Right of its ID.
+    await expect(flask.parentElement?.previousElementSibling).toHaveTextContent('tidy5e-sheet');
+    await expect(flask).toHaveAccessibleDescription(/^Not on Foundry's package listing/);
+    // The other, listed, carries none.
+    await expect(canvas.getAllByRole('button', { name: "Not on Foundry's listing" })).toHaveLength(1);
   }} />
