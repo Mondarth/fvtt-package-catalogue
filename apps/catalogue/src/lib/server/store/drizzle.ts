@@ -790,6 +790,7 @@ export function drizzleStore(db: Database): CatalogueStore {
           verified: releases.verified,
           maximum: releases.maximum,
           detail: releases.detail,
+          unlisted: releases.unlisted,
         })
         .from(releases)
         .innerJoin(packages, eq(packages.id, releases.packageRef))
@@ -813,6 +814,7 @@ export function drizzleStore(db: Database): CatalogueStore {
         verified: row.verified,
         maximum: row.maximum,
         loaded: row.detail === 'loaded',
+        unlisted: row.unlisted,
         systems: (systemsOf.get(row.id) ?? []).map(({ id, minimum, maximum }) => ({ id, minimum, maximum })),
       }));
     },

@@ -200,6 +200,8 @@ export interface PackageVersions {
   readonly versions: readonly string[];
   /** The game systems each version is for, by version, each with the versions of it declared; none, and it is for any. */
   readonly systems?: Readonly<Record<string, readonly SystemNeed[]>>;
+  /** The versions not on Foundry's package listing, their author having published them elsewhere ahead of it. */
+  readonly unlisted?: readonly string[];
 }
 
 /** A game system a version of a module is for, with the versions of it declared. */

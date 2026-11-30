@@ -742,6 +742,7 @@ describe('drizzleStore, for browsing', () => {
         verified: '13.351',
         maximum: '13',
         loaded: true,
+        unlisted: false,
         systems: [{ id: 'dnd5e', minimum: '4.0.0', maximum: null }],
       },
       {
@@ -751,6 +752,8 @@ describe('drizzleStore, for browsing', () => {
         verified: null,
         maximum: null,
         loaded: false,
+        // Published ahead of Foundry's listing.
+        unlisted: true,
         systems: [],
       },
     ]);

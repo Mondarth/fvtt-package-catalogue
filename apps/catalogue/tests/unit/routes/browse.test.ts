@@ -118,7 +118,12 @@ describe('GET /browse/versions', () => {
 
   it('gives a package’s title and every version the catalogue knows of it', async () => {
     const response = await get('type=module&id=dice-so-nice');
-    expect(await response.json()).toEqual({ title: 'Dice So Nice!', versions: ['5.2.1'], systems: { '5.2.1': [] } });
+    expect(await response.json()).toEqual({
+      title: 'Dice So Nice!',
+      versions: ['5.2.1'],
+      systems: { '5.2.1': [] },
+      unlisted: [],
+    });
   });
 
   it('gives the game systems each version is for: those declared, once read, else those the listing gives', async () => {
@@ -132,6 +137,8 @@ describe('GET /browse/versions', () => {
         verified: null,
         maximum: null,
         loaded: true,
+        // Published ahead of Foundry's listing.
+        unlisted: true,
         systems: [{ id: 'pf2e', minimum: '6', maximum: null }],
       },
     ]);
@@ -142,6 +149,7 @@ describe('GET /browse/versions', () => {
         '5.3.0': [{ id: 'pf2e', minimum: '6', maximum: null }],
         '5.2.1': [{ id: 'dnd5e', minimum: null, maximum: null }],
       },
+      unlisted: ['5.3.0'],
     });
   });
 

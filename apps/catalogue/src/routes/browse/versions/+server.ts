@@ -30,6 +30,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
           : pkg.listedSystems.map(id => ({ id, minimum: null, maximum: null })),
       ]),
     ),
+    unlisted: pkg.versions.filter(version => version.unlisted).map(version => version.version),
   };
   return Response.json(versions);
 };

@@ -233,3 +233,23 @@
     await expect(core).not.toHaveAccessibleDescription('changed by the plan');
     await expect(getComputedStyle(system).color).not.toBe(getComputedStyle(core).color);
   }} />
+
+<Story
+  name="Not on Foundry's listing"
+  args={{
+    setup: {
+      ...BASE,
+      modules: [
+        { id: 'tidy5e-sheet', version: '10.1.0' },
+        { id: 'dice-so-nice', version: '5.2.0' },
+      ],
+    },
+  }}
+  play={async ({ canvas }) => {
+    // A module at a version published ahead of Foundry's listing carries a flask, right of its ID, saying so.
+    const tidy = (await canvas.findByRole('combobox', { name: 'Version of Tidy 5e Sheets' })).closest('li');
+    await waitFor(() => expect(tidy?.querySelector('code + .unlisted')).not.toBeNull());
+    await expect(tidy).toHaveTextContent(/tidy5e-sheet\s*Not on Foundry's package listing/);
+    const dice = canvas.getByRole('combobox', { name: 'Version of Dice So Nice!' }).closest('li');
+    await expect(dice?.querySelector('.unlisted')).toBeNull();
+  }} />

@@ -24,6 +24,8 @@ const KNOWN: Readonly<Record<string, PackageVersions>> = {
       '10.0.2': [{ id: 'dnd5e', minimum: null, maximum: null }],
       '9.4.1': [{ id: 'dnd5e', minimum: null, maximum: null }],
     },
+    // Its newest published ahead of Foundry's listing.
+    unlisted: ['10.1.0'],
   },
 };
 
