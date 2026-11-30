@@ -1,3 +1,15 @@
+## [@mondarth/fvtt-package-catalogue-v0.19.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.18.0...@mondarth/fvtt-package-catalogue-v0.19.0) (2026-11-30)
+
+### Features
+
+* **catalogue:** make the flask a callout, as the warning mark is ([8e6ca23](https://github.com/Mondarth/fvtt-package-catalogue/commit/8e6ca233082b6c55182d0304d1ddd6930a874890))
+* **catalogue:** mark a planned version not on Foundry's listing ([c489951](https://github.com/Mondarth/fvtt-package-catalogue/commit/c489951800e0b50e283af4c9768ae4328e54f169))
+* **catalogue:** mark a setup's module not on Foundry's listing ([06b2d78](https://github.com/Mondarth/fvtt-package-catalogue/commit/06b2d788a9b814da35207a0babe3276968f35b4f))
+
+### Bug Fixes
+
+* **catalogue:** plan modules only at versions made for the system's ([120bc6c](https://github.com/Mondarth/fvtt-package-catalogue/commit/120bc6ccf0c4d9803b536d49e1814b41e7ac509c))
+
 ## [@mondarth/fvtt-package-catalogue-v0.18.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.17.0...@mondarth/fvtt-package-catalogue-v0.18.0) (2026-11-30)
 
 ### Features
