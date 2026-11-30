@@ -14,7 +14,7 @@ import Stripe from 'stripe';
 import type { DisputeState } from './schema.js';
 
 /** The Stripe API version the catalogue is written for: Managed Payments needs `2025-03-31.basil` or later. */
-export const STRIPE_API_VERSION = '2026-10-28.endive';
+export const STRIPE_API_VERSION = '2026-11-18.endive';
 
 /** An offer, as it is put to Stripe. */
 export interface StripeOffer {
