@@ -203,5 +203,8 @@
   "project_rename_label": "Nombre de {name}",
   "projects_restore_heading": "Restaurar un proyecto eliminado",
   "projects_restore_lede": "Los proyectos eliminados en el último día pueden restaurarse, con sus hipótesis.",
-  "projects_restore_none": "No se ha eliminado ningún proyecto en el último día."
+  "projects_restore_none": "No se ha eliminado ningún proyecto en el último día.",
+  "project_added_with": "{title} añadido a {name}, con {count} más que necesita.",
+  "setup_module_needed": "añadido porque se necesita",
+  "setup_pin": "Fijar {what}"
 }

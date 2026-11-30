@@ -20,6 +20,7 @@ import type {
   ReleaseDetails,
   Requirement,
 } from '../browse.js';
+import type { RequiredModule } from '../projects.js';
 import type { BrowseRelease, CatalogueStore, ListedEntry } from './store/types.js';
 
 /** How many packages a page of the results shows. */
@@ -402,4 +403,48 @@ export async function releaseDetails(
     declared: false,
     crawling,
   };
+}
+
+/** The most modules followed from one: more is no setup's, and only a burden. */
+export const MOST_REQUIRED = 50;
+
+/**
+ * The modules a release of a package needs, and those they need in turn, each at the newest version the catalogue knows
+ * that the need admits: what a project takes in with the package. Only what releases read from their manifests
+ * declare is known; a module the catalogue does not list, or of no version admitted, is left out, as is what it needs.
+ * @param store - The catalogue
+ * @param index - The index, for the versions the catalogue knows and their titles
+ * @param ref - The package
+ * @param version - Which version of it
+ * @returns The modules, in the order found
+ */
+export async function requiredModules(
+  store: CatalogueStore,
+  index: BrowseIndex,
+  ref: PackageRef,
+  version: string,
+): Promise<RequiredModule[]> {
+  const found = new Map<string, RequiredModule>();
+  const seen = new Set([packageKey(ref)]);
+  const queue: { readonly ref: PackageRef; readonly version: string }[] = [{ ref, version }];
+  for (let at = 0; at < queue.length && found.size < MOST_REQUIRED; at++) {
+    const next = queue[at];
+    /* v8 ignore next -- the loop stops at the queue's end */
+    if (next === undefined) break;
+    const held = await store.releasesOf(next.ref);
+    const release = held?.releases.find(kept => kept.version === next.version && kept.detail === 'loaded');
+    for (const required of release?.relationships.requires ?? []) {
+      const key = packageKey(required.package);
+      if (required.package.type !== 'module' || seen.has(key)) continue;
+      seen.add(key);
+      const pkg = index.byKey.get(key);
+      const { minimum, maximum } = required.compatibility;
+      const range = relationshipRange(foundryOrder, bounds(minimum ?? null, maximum ?? null), 'foundry');
+      const chosen = pkg?.versions.find(candidate => range === undefined || ops.contains(range, candidate.version));
+      if (pkg === undefined || chosen === undefined) continue;
+      found.set(key, { id: pkg.entry.id, title: pkg.entry.title, version: chosen.version });
+      queue.push({ ref: required.package, version: chosen.version });
+    }
+  }
+  return [...found.values()].slice(0, MOST_REQUIRED);
 }

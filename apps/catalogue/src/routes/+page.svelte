@@ -220,9 +220,7 @@
             addTo={workspace.project !== undefined && editing
               ? {
                   name: workspace.hypothetical?.name ?? workspace.project.name,
-                  onAdd: (entry: BrowseEntry, version: string) => {
-                    workspace.add(entry, version);
-                  },
+                  onAdd: (entry: BrowseEntry, version: string) => void workspace.add(entry, version),
                 }
               : undefined} />
         {/key}
@@ -249,8 +247,9 @@
       systems={data.options.systems}
       lookUp={lookUpVersions}
       onChange={(setup: ProjectSetup) => {
-        workspace.draft = setup;
+        workspace.change(setup);
       }}
+      required={workspace.required}
       onSave={(setup: ProjectSetup) => void workspace.save(setup)}
       onClose={() => {
         workspace.close();

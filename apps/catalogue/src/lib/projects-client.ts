@@ -5,7 +5,7 @@
  */
 import { resolve } from '$app/paths';
 
-import type { Hypothetical, PackageVersions, Project, ProjectSetup } from './projects.js';
+import type { Hypothetical, PackageVersions, Project, ProjectSetup, RequiredModule } from './projects.js';
 
 /**
  * Asks the catalogue for something.
@@ -108,4 +108,20 @@ export async function restoreHypothetical(hypothetical: Pick<Hypothetical, 'id'>
 export async function lookUpVersions(type: 'module' | 'system', id: string): Promise<PackageVersions> {
   const query = new URLSearchParams({ type, id });
   return (await (await ask(`${resolve('/browse/versions')}?${query.toString()}`, 'GET')).json()) as PackageVersions;
+}
+
+/**
+ * The modules a release needs, and those they need, each at the newest version the catalogue knows that the need admits.
+ * @param type - Whether it is a module or a game system
+ * @param id - Its ID
+ * @param version - Which version
+ * @returns They
+ */
+export async function requiredModules(
+  type: 'module' | 'system',
+  id: string,
+  version: string,
+): Promise<RequiredModule[]> {
+  const query = new URLSearchParams({ type, id, version });
+  return (await (await ask(`${resolve('/browse/requires')}?${query.toString()}`, 'GET')).json()) as RequiredModule[];
 }

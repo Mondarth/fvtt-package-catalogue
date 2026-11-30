@@ -1,13 +1,17 @@
 <!--
   A project's setup, to view or change: the Foundry VTT core version, from its builds; the game system, by its ID, and
   its version, from those the catalogue knows; and the modules, each at a version, which are added from the catalogue's
-  list below. Each change is given back whole (`onChange`). Read-only, as for someone whose subscription lapsed, it
+  list below; those just taken in, as a module added needed them, are shown apart. Each change is given back whole
+  (`onChange`). In a hypothetical, each version has a pin, which, pressed, keeps it as it is in a plan. Read-only, as
+  for someone whose subscription lapsed, it
   shows the setup without the means to change it.
 -->
 <script lang="ts">
   import { Button, Field } from '@mondarth/ui';
 
   import { m } from '#lib/paraglide/messages.js';
+
+  import { PIN_CORE, PIN_SYSTEM, pinModule } from '#lib/projects.js';
 
   import type { LookUpVersions, PackageVersions, ProjectSetup } from '#lib/projects.js';
 
@@ -24,9 +28,33 @@
     onChange: (setup: ProjectSetup) => void;
     /** Whether it can only be viewed. */
     readonly?: boolean;
+    /** The modules just taken in, as a module added needed them, by ID: shown apart. */
+    required?: readonly string[];
+    /** Whether each version can be pinned, as a hypothetical's are. */
+    pinnable?: boolean;
   }
 
-  let { setup, coreVersions, systems, lookUp, onChange, readonly = false }: Props = $props();
+  let {
+    setup,
+    coreVersions,
+    systems,
+    lookUp,
+    onChange,
+    readonly = false,
+    required = [],
+    pinnable = false,
+  }: Props = $props();
+
+  /** What is pinned. */
+  const pins = $derived(setup.pinned ?? []);
+
+  /**
+   * Pins a version, or unpins it.
+   * @param key - What pins it
+   */
+  function togglePin(key: string): void {
+    onChange({ ...setup, pinned: pins.includes(key) ? pins.filter(kept => kept !== key) : [...pins, key] });
+  }
 
   const id = $props.id();
 
@@ -99,25 +127,53 @@
   }
 </script>
 
+{#snippet pin(key: string, what: string)}
+  {#if pinnable}
+    <!-- Pinned, the version is kept as it is by a plan; else a plan takes the base's, or the newest that works. -->
+    <button
+      type="button"
+      class="pin"
+      aria-pressed={pins.includes(key)}
+      aria-label={m.setup_pin({ what })}
+      title={m.setup_pin({ what })}
+      disabled={readonly}
+      onclick={() => {
+        togglePin(key);
+      }}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path
+          d="M6 1.5h4l-.5 4 2.5 2.5v1H8.75V14L8 15l-.75-1V9H4V8l2.5-2.5z"
+          fill={pins.includes(key) ? 'currentColor' : 'none'}
+          stroke="currentColor"
+          stroke-width="1.25"
+          stroke-linejoin="round" />
+      </svg>
+    </button>
+  {/if}
+{/snippet}
+
 <div class="setup">
   <Field id="{id}-core" label={m.setup_core()}>
     {#snippet children(field)}
-      <select
-        {...field}
-        value={setup.core ?? ''}
-        disabled={readonly}
-        onchange={event => {
-          const core = event.currentTarget.value;
-          onChange({ ...setup, core: core === '' ? null : core });
-        }}>
-        <option value="">{m.setup_not_chosen()}</option>
-        {#if setup.core !== null && !coreVersions.includes(setup.core)}
-          <option value={setup.core}>{setup.core}</option>
-        {/if}
-        {#each coreVersions as version (version)}
-          <option value={version}>{version}</option>
-        {/each}
-      </select>
+      <span class="choice">
+        <select
+          {...field}
+          value={setup.core ?? ''}
+          disabled={readonly}
+          onchange={event => {
+            const core = event.currentTarget.value;
+            onChange({ ...setup, core: core === '' ? null : core });
+          }}>
+          <option value="">{m.setup_not_chosen()}</option>
+          {#if setup.core !== null && !coreVersions.includes(setup.core)}
+            <option value={setup.core}>{setup.core}</option>
+          {/if}
+          {#each coreVersions as version (version)}
+            <option value={version}>{version}</option>
+          {/each}
+        </select>
+        {@render pin(PIN_CORE, m.setup_core())}
+      </span>
     {/snippet}
   </Field>
 
@@ -143,17 +199,20 @@
       {@const system = setup.system}
       <Field id="{id}-system-version" label={m.setup_system_version({ title: titleOf('system', system.id) })}>
         {#snippet children(field)}
-          <select
-            {...field}
-            value={system.version}
-            disabled={readonly}
-            onchange={event => {
-              onChange({ ...setup, system: { id: system.id, version: event.currentTarget.value } });
-            }}>
-            {#each versionsOf('system', system.id, system.version) as version (version)}
-              <option value={version}>{version}</option>
-            {/each}
-          </select>
+          <span class="choice">
+            <select
+              {...field}
+              value={system.version}
+              disabled={readonly}
+              onchange={event => {
+                onChange({ ...setup, system: { id: system.id, version: event.currentTarget.value } });
+              }}>
+              {#each versionsOf('system', system.id, system.version) as version (version)}
+                <option value={version}>{version}</option>
+              {/each}
+            </select>
+            {@render pin(PIN_SYSTEM, titleOf('system', system.id))}
+          </span>
         {/snippet}
       </Field>
     {/if}
@@ -166,8 +225,9 @@
     {:else}
       <ul>
         {#each setup.modules as module (module.id)}
-          <li>
+          <li class={{ required: required.includes(module.id) }}>
             <span class="title">{titleOf('module', module.id)}</span>
+            {#if required.includes(module.id)}<span class="mdr-visually-hidden">({m.setup_module_needed()})</span>{/if}
             <code>{module.id}</code>
             <select
               aria-label={m.setup_module_version({ title: titleOf('module', module.id) })}
@@ -184,11 +244,19 @@
                 <option value={version}>{version}</option>
               {/each}
             </select>
+            {@render pin(pinModule(module.id), titleOf('module', module.id))}
             {#if !readonly}
               <Button
                 aria-label={m.setup_module_remove({ title: titleOf('module', module.id) })}
                 onclick={() => {
-                  onChange({ ...setup, modules: setup.modules.filter(kept => kept.id !== module.id) });
+                  // Its pin goes with it.
+                  onChange({
+                    ...setup,
+                    modules: setup.modules.filter(kept => kept.id !== module.id),
+                    ...(setup.pinned !== undefined && {
+                      pinned: setup.pinned.filter(kept => kept !== pinModule(module.id)),
+                    }),
+                  });
                 }}>
                 {m.setup_remove()}
               </Button>
@@ -204,6 +272,13 @@
   .setup {
     display: grid;
     gap: var(--mdr-space-4);
+  }
+
+  /* A version, and its pin beside it. */
+  .choice {
+    display: inline-flex;
+    gap: var(--mdr-space-1);
+    align-items: center;
   }
 
   .system {
@@ -240,6 +315,36 @@
     border-block-end: var(--mdr-border-width-thin) solid var(--mdr-color-border);
   }
 
+  /* Just taken in, as a module added needed it: shown apart until anything else is done. */
+  /* A pin, beside what it pins: filled while pinned. */
+  .pin {
+    display: inline-grid;
+    place-items: center;
+    padding: var(--mdr-space-1);
+    border: var(--mdr-border-width-thin) solid transparent;
+    border-radius: var(--mdr-radius-small);
+    background: none;
+    color: var(--mdr-color-text-muted);
+    cursor: pointer;
+  }
+
+  .pin[aria-pressed='true'] {
+    color: var(--mdr-color-accent);
+  }
+
+  .pin:hover:not([disabled]) {
+    border-color: var(--mdr-color-border);
+  }
+
+  .pin:focus-visible {
+    outline: var(--mdr-border-width-focus) solid var(--mdr-color-focus);
+    outline-offset: var(--mdr-border-width-thin);
+  }
+
+  .required {
+    background: color-mix(in srgb, var(--mdr-color-info) 16%, transparent);
+  }
+
   .title {
     font-weight: var(--mdr-font-weight-strong);
   }
@@ -250,7 +355,9 @@
     font-size: var(--mdr-font-size-small);
   }
 
+  /* As wide as each other, so that the pins beside them line up. */
   li select {
+    min-width: 8rem;
     margin-inline-start: auto;
     font-family: var(--mdr-font-family-mono);
   }

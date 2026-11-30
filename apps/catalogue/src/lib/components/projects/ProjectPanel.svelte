@@ -36,6 +36,8 @@
     onSave: (setup: ProjectSetup) => void;
     /** Closes the project. */
     onClose: () => void;
+    /** The modules just taken in, as a module added needed them, by ID: shown apart. */
+    required?: readonly string[];
     /** What follows the setup, such as a hypothetical's plan. */
     children?: Snippet | undefined;
   }
@@ -52,6 +54,7 @@
     onChange,
     onSave,
     onClose,
+    required = [],
     children,
   }: Props = $props();
 
@@ -71,7 +74,15 @@
   {#if readonly}
     <Notice type="note" icon>{m.project_readonly()}</Notice>
   {/if}
-  <SetupEditor setup={draft} {coreVersions} {systems} {lookUp} {onChange} {readonly} />
+  <SetupEditor
+    setup={draft}
+    {coreVersions}
+    {systems}
+    {lookUp}
+    {onChange}
+    {readonly}
+    {required}
+    pinnable={hypothetical !== undefined} />
   {#if !readonly}
     <div class="actions">
       <Button

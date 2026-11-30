@@ -263,6 +263,8 @@ describe('the home page', () => {
       function catalogue() {
         return vi.fn<typeof globalThis.fetch>((url, init) => {
           const path = url instanceof Request ? url.url : url.toString();
+          if (path.startsWith('/browse/requires'))
+            return Promise.resolve(Response.json([{ id: 'lib-wrapper', title: 'libWrapper', version: '1.12.0' }]));
           if (path.startsWith('/browse/versions'))
             return Promise.resolve(Response.json({ title: 'D&D', versions: ['5.2.4'] }));
           if (path === '/projects' && init?.method === 'POST')
@@ -292,15 +294,27 @@ describe('the home page', () => {
         );
         expect(
           await screen.findByText(
-            en.project_added.replace('{title}', 'Dice So Nice!').replace('{name}', 'Saturday table'),
+            en.project_added_with
+              .replace('{title}', 'Dice So Nice!')
+              .replace('{name}', 'Saturday table')
+              .replace('{count}', '1'),
           ),
         ).toBeInTheDocument();
+        // What it needs, taken in with it, shown apart.
+        expect(within(workspace()).getByText(`(${en.setup_module_needed})`)).toBeInTheDocument();
         await userEvent.click(within(workspace()).getByRole('button', { name: en.project_save, hidden: true }));
         expect(fetch).toHaveBeenLastCalledWith('/projects/1', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            base: { ...BASE, core: '14.360', modules: [{ id: 'dice-so-nice', version: '5.2.1' }] },
+            base: {
+              ...BASE,
+              core: '14.360',
+              modules: [
+                { id: 'dice-so-nice', version: '5.2.1' },
+                { id: 'lib-wrapper', version: '1.12.0' },
+              ],
+            },
           }),
         });
         expect(await screen.findByText(en.project_saved.replace('{name}', 'Saturday table'))).toBeInTheDocument();
@@ -323,10 +337,15 @@ describe('the home page', () => {
         await waitFor(() => {
           expect(workspace()).toHaveTextContent('Saturday table · Up to 14');
         });
-        // A game system, from the list, is the hypothetical's.
+        // A hypothetical's versions can be pinned; a module from the list is added to it, and kept.
+        await userEvent.click(within(workspace()).getByRole('button', { name: 'Pin Foundry VTT', hidden: true }));
         await userEvent.click(screen.getByRole('button', { name: /^Add to project.*Dice/, hidden: true }));
         await userEvent.click(within(workspace()).getByRole('button', { name: en.project_save, hidden: true }));
         expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/11', expect.objectContaining({ method: 'PATCH' }));
+        const [, kept] = fetch.mock.lastCall ?? [];
+        expect(JSON.parse(typeof kept?.body === 'string' ? kept.body : '{}')).toMatchObject({
+          setup: { core: '14.360', pinned: ['core'] },
+        });
         vi.unstubAllGlobals();
       });
 

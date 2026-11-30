@@ -203,5 +203,8 @@
   "project_rename_label": "Name of {name}",
   "projects_restore_heading": "Restore a deleted project",
   "projects_restore_lede": "Projects deleted in the last day can be restored, with their hypotheticals.",
-  "projects_restore_none": "No projects were deleted in the last day."
+  "projects_restore_none": "No projects were deleted in the last day.",
+  "project_added_with": "{title} added to {name}, with {count} more it needs.",
+  "setup_module_needed": "added as needed",
+  "setup_pin": "Pin {what}"
 }

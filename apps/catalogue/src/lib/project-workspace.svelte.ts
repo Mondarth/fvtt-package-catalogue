@@ -12,6 +12,7 @@ import {
   deleteHypothetical,
   deleteProject,
   restoreHypothetical,
+  requiredModules,
   restoreProject,
   updateHypothetical,
   updateProject,
@@ -37,6 +38,11 @@ export class ProjectWorkspace {
   #open: { readonly project: number; readonly hypothetical: number | null } | null = $state(null);
   /** The setup open, as it is being changed. */
   draft: ProjectSetup = $state(EMPTY_SETUP);
+  /**
+   * The modules just taken in, as a module added needed them, by ID: shown apart until anything else is done but
+   * removing one of them.
+   */
+  #required: readonly string[] = $state([]);
 
   /** @param host - What the workspace needs of the page */
   constructor(host: WorkspaceHost) {
@@ -63,6 +69,29 @@ export class ProjectWorkspace {
     return this.hypothetical?.setup;
   }
 
+  /** The modules just taken in as a module added needed them, by ID. */
+  get required(): readonly string[] {
+    return this.#required;
+  }
+
+  /**
+   * Changes the setup being changed, as its editor does: the modules just taken in are shown apart no more, unless
+   * all that changed is that one of them was removed.
+   * @param setup - The setup, changed
+   */
+  change(setup: ProjectSetup): void {
+    const before = this.draft;
+    const removed = before.modules.filter(module => !setup.modules.some(kept => kept.id === module.id));
+    const onlyRemoved =
+      removed.length === 1 &&
+      removed.every(module => this.#required.includes(module.id)) &&
+      setup.modules.length === before.modules.length - 1 &&
+      setup.core === before.core &&
+      JSON.stringify(setup.system) === JSON.stringify(before.system);
+    this.#required = onlyRemoved ? this.#required.filter(id => !removed.some(module => module.id === id)) : [];
+    this.draft = setup;
+  }
+
   /** The node in the tree of what is open, if anything. */
   get node(): string | null {
     const project = this.project;
@@ -78,11 +107,13 @@ export class ProjectWorkspace {
   open(project: Project, hypothetical?: Hypothetical): void {
     this.#open = { project: project.id, hypothetical: hypothetical?.id ?? null };
     this.draft = hypothetical?.setup ?? project.base;
+    this.#required = [];
   }
 
   /** Closes the project open. */
   close(): void {
     this.#open = null;
+    this.#required = [];
   }
 
   /**
@@ -91,8 +122,9 @@ export class ProjectWorkspace {
    * @param entry - The package
    * @param version - The version
    */
-  add(entry: BrowseEntry, version: string): void {
+  async add(entry: BrowseEntry, version: string): Promise<void> {
     const name = this.hypothetical?.name ?? this.project?.name ?? '';
+    this.#required = [];
     if (entry.type === 'system') {
       this.draft = { ...this.draft, system: { id: entry.id, version } };
       this.#host.tell(m.project_system_set({ title: entry.title, name }));
@@ -100,7 +132,24 @@ export class ProjectWorkspace {
     }
     const others = this.draft.modules.filter(module => module.id !== entry.id);
     this.draft = { ...this.draft, modules: [...others, { id: entry.id, version }] };
-    this.#host.tell(m.project_added({ title: entry.title, name }));
+    // What it needs comes with it, but what the setup has already, and is shown apart.
+    let needed: readonly { readonly id: string; readonly version: string }[] = [];
+    try {
+      needed = await requiredModules('module', entry.id, version);
+    } catch {
+      // Not known now: the module alone is added.
+    }
+    const taken = needed.filter(module => !this.draft.modules.some(kept => kept.id === module.id));
+    this.draft = {
+      ...this.draft,
+      modules: [...this.draft.modules, ...taken.map(module => ({ id: module.id, version: module.version }))],
+    };
+    this.#required = taken.map(module => module.id);
+    this.#host.tell(
+      taken.length === 0
+        ? m.project_added({ title: entry.title, name })
+        : m.project_added_with({ title: entry.title, name, count: String(taken.length) }),
+    );
   }
 
   /**
@@ -127,6 +176,7 @@ export class ProjectWorkspace {
       if (project === undefined) return;
       if (hypothetical === undefined) await updateProject(project, { base: setup });
       else await updateHypothetical(hypothetical, { setup });
+      this.#required = [];
       this.#host.tell(m.project_saved({ name: hypothetical?.name ?? project.name }));
     });
   }

@@ -26,8 +26,29 @@ export const ProjectSetup = z.object({
     .max(MOST_MODULES)
     // Each module once.
     .refine(modules => new Set(modules.map(module => module.id)).size === modules.length, 'A module is listed twice'),
+  /**
+   * In a hypothetical, what is pinned at the version chosen (`PIN_CORE`, `PIN_SYSTEM`, `pinModule(id)`): a plan keeps
+   * them, and takes the rest from the base, at the newest versions that work with them.
+   */
+  pinned: z
+    .array(z.string().min(1).max(110))
+    .max(MOST_MODULES + 2)
+    .optional(),
 });
 export type ProjectSetup = z.infer<typeof ProjectSetup>;
+
+/** What pins a setup's Foundry VTT version. */
+export const PIN_CORE = 'core';
+
+/** What pins a setup's game system's version. */
+export const PIN_SYSTEM = 'system';
+
+/**
+ * What pins a module's version in a setup.
+ * @param id - The module's ID
+ * @returns The pin
+ */
+export const pinModule = (id: string): string => `module:${id}`;
 
 /** A setup with nothing chosen: where a new project starts. */
 export const EMPTY_SETUP: ProjectSetup = { core: null, system: null, modules: [] };
@@ -49,6 +70,13 @@ export interface Project {
 
 /** What a signed-in user may do with their projects: change them, as a subscriber, or only view them. */
 export type ProjectAccess = 'edit' | 'view';
+
+/** A module a release needs, as a project takes it in: its ID, its title, and the version chosen of it. */
+export interface RequiredModule {
+  readonly id: string;
+  readonly title: string;
+  readonly version: string;
+}
 
 /** A package's title and every version the catalogue knows of it, newest first. */
 export interface PackageVersions {

@@ -4,6 +4,7 @@ import { NO_FILTERS } from '../../../src/lib/browse.js';
 import { GET as details } from '../../../src/routes/browse/details/+server.js';
 import { GET as results } from '../../../src/routes/browse/results/+server.js';
 import { GET as versions } from '../../../src/routes/browse/versions/+server.js';
+import { GET as requires } from '../../../src/routes/browse/requires/+server.js';
 import { load } from '../../../src/routes/+page.server.js';
 import { fakeEvent, invoke } from '../support/event.js';
 import { mockStore } from '../support/store.js';
@@ -121,6 +122,15 @@ describe('GET /browse/versions', () => {
   it('says what is missing, and when there is no such package', async () => {
     expect((await get('type=world&id=x')).status).toBe(400);
     expect((await get('type=module&id=nothing')).status).toBe(404);
+  });
+});
+
+describe('GET /browse/requires', () => {
+  it('gives the modules a release needs, or says what is missing', async () => {
+    const get = (query: string) =>
+      invoke(requires, { url: `http://catalogue.test/browse/requires?${query}`, locals: { store: storeWithDice() } });
+    expect(await (await get('type=module&id=dice-so-nice&version=5.2.1')).json()).toEqual([]);
+    expect((await get('type=module&id=dice-so-nice')).status).toBe(400);
   });
 });
 
