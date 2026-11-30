@@ -99,6 +99,8 @@ jobs:
 
   image:
     name: Publish the container image
+    # A build normally takes a few minutes: one that stalls fails, rather than holding the release for hours.
+    timeout-minutes: 20
     needs: release
     if: needs.release.outputs.catalogue-tag != ''
     runs-on: ubuntu-latest
@@ -149,6 +151,8 @@ jobs:
 
   accounts-image:
     name: Publish the accounts' container image
+    # A build normally takes a few minutes: one that stalls fails, rather than holding the release for hours.
+    timeout-minutes: 20
     needs: release
     if: needs.release.outputs.accounts-tag != ''
     runs-on: ubuntu-latest
