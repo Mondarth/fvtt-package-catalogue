@@ -44,6 +44,11 @@
     await expect(rows[3]).toHaveTextContent('Needed by Midi QOL');
     await expect(cells(3).slice(1, 3)).toEqual(['Not in the base', '1.12.0']);
     await expect(rows[4]).toHaveTextContent('Needed by a module in the plan');
+    // One not on Foundry's listing carries a flask, its words in the tooltip and read out.
+    const flask = rows[4]?.querySelector('.unlisted');
+    await expect(flask).toHaveAttribute('title', expect.stringMatching(/^Not on Foundry's package listing/));
+    await expect(rows[4]).toHaveTextContent(/1\.0\.0\s*Not on Foundry's package listing/);
+    await expect(rows[3]?.querySelector('.unlisted')).toBeNull();
     await expect(rows[5]).toHaveTextContent('Not in the hypothetical');
     await expect(cells(5).slice(1, 3)).toEqual(['1.0.0', 'Remove']);
     await expect(canvas.getByRole('link', { name: /dnd5e.*system\.json/ })).toHaveAttribute(

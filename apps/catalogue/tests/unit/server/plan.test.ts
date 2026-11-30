@@ -21,12 +21,14 @@ function release(
     systems = [],
     detail = 'loaded',
     manifest = true,
+    unlisted = false,
   }: {
     core?: string;
     requires?: readonly { id: string; minimum?: string; maximum?: string }[];
     systems?: readonly { id: string; minimum?: string; maximum?: string }[];
     detail?: 'loaded' | 'listed';
     manifest?: boolean;
+    unlisted?: boolean;
   } = {},
 ): Release {
   const relationship = (ref: PackageRef, minimum?: string, maximum?: string) => ({
@@ -47,6 +49,7 @@ function release(
     protected: false,
     origin: 'https://example.com',
     detail,
+    ...(unlisted && { unlisted: true }),
   };
 }
 
@@ -342,6 +345,35 @@ describe('a plan', () => {
     const plan = await planHypothetical(catalogue(RELEASES, TITLES), BASE, setup, AT);
     if (plan.outcome.kind !== 'impossible') throw new Error(`Planned: ${JSON.stringify(plan.outcome)}`);
     expect(plan.outcome.explanation.join('\n')).toContain('Tidy 5e Sheets');
+  });
+
+  it('takes a version not on Foundry’s listing only where no listed one fits, and marks it', async () => {
+    // Alpha 2.0.0 is newer, but published only elsewhere: the listed 1.0.0 is taken. Beta and Delta 5e have no other.
+    const releases = [
+      release('system', 'delta5e', '1.0.0', { unlisted: true }),
+      release('module', 'alpha', '1.0.0'),
+      release('module', 'alpha', '2.0.0', { unlisted: true }),
+      release('module', 'beta', '0.1.0', { unlisted: true }),
+    ];
+    const base: ProjectSetup = { core: '13.351', system: null, modules: [] };
+    const setup: ProjectSetup = {
+      core: '13.351',
+      system: { id: 'delta5e', version: '1.0.0' },
+      modules: [
+        { id: 'alpha', version: '1.0.0' },
+        { id: 'beta', version: '0.1.0' },
+      ],
+      pinned: [],
+      removed: [],
+    };
+    const plan = await planHypothetical(catalogue(releases, TITLES), base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    const step = (key: string) =>
+      plan.outcome.kind === 'ready' ? plan.outcome.steps.find(kept => kept.key === key) : undefined;
+    expect(step('module:alpha')).toMatchObject({ planned: '1.0.0' });
+    expect(step('module:alpha')?.unlisted).toBeUndefined();
+    expect(step('module:beta')).toMatchObject({ planned: '0.1.0', unlisted: true });
+    expect(step('system:delta5e')).toMatchObject({ planned: '1.0.0', unlisted: true });
   });
 
   it('takes the newest versions made for the game system pinned, not the newest of all', async () => {

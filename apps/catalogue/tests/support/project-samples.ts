@@ -79,6 +79,7 @@ export const PLAN: Plan = {
         manifest: null,
         newer: '2.0.0',
         because: [],
+        unlisted: true,
       },
       { key: 'module:old', title: 'An old module', base: '1.0.0', planned: null, why: 'removed', manifest: null },
     ],

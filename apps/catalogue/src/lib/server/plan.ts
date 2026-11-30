@@ -153,6 +153,7 @@ export async function planHypothetical(
       planned: found.system.version,
       why: why(PIN_SYSTEM),
       manifest: manifestOf(found.system),
+      ...(found.system.unlisted === true && { unlisted: true }),
     });
 
   const chosen = new Set(setup.modules.map(({ id }) => id));
@@ -173,6 +174,7 @@ export async function planHypothetical(
         ? { why: why(pinModule(id)) }
         : { why: 'required' as const, ...(needer !== undefined && { by: titleOf(packageKey(needer.package)) }) }),
       manifest: manifestOf(module),
+      ...(module.unlisted === true && { unlisted: true }),
     });
   }
   for (const module of base.modules) {

@@ -253,5 +253,6 @@
   "plan_reason_pinned": "La hipótesis fija {version}, así que el plan lo conserva.",
   "plan_reason_newest": "{version} es la versión más reciente que conoce el catálogo, y funciona con el resto.",
   "plan_reason_not_newer": "{newer}, la más reciente, no puede tenerse con el resto:",
-  "plan_reason_newer_preferred": "{newer}, la más reciente, podría tenerse, pero solo con versiones más antiguas de otros paquetes: el plan prefiere las más recientes del resto."
+  "plan_reason_newer_preferred": "{newer}, la más reciente, podría tenerse, pero solo con versiones más antiguas de otros paquetes: el plan prefiere las más recientes del resto.",
+  "plan_unlisted": "No está en el listado de paquetes de Foundry: su autor lo ha publicado en otro sitio, como GitLab, antes que en el listado, así que el instalador de Foundry no lo ofrece."
 }
