@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { Notice, parentIds, Tree } from '@mondarth/ui';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
 
   import { m } from '#lib/paraglide/messages.js';
   import { projectNodeId } from '#lib/projects.js';
@@ -42,6 +42,8 @@
     projects?: readonly Project[];
     /** How many projects they deleted in the last day, which can be restored. */
     restorableProjects?: number;
+    /** Which project each hypothetical they deleted in the last day is of, by its id, one each: those restorable. */
+    restorableHypotheticals?: readonly number[];
     /** The node of the project, or hypothetical, open, if any. */
     open?: string | null;
     /** What can be done with projects. */
@@ -59,6 +61,7 @@
     onRestoreDeleted,
     projects = [],
     restorableProjects = 0,
+    restorableHypotheticals = [],
     open = null,
     projectActions,
   }: Props = $props();
@@ -107,6 +110,42 @@
   // hypotheticals.
   let expanded = $state(['projects', 'saved-filters', ...parentIds(untrack(() => nodes))]);
 
+  /** The node selected: the project, or hypothetical, open, or a saved filter just made. */
+  let selected: string | null = $state(untrack(() => open));
+  let section: HTMLElement | undefined = $state();
+
+  /**
+   * Selects a node, opening what it is in and scrolling it into view.
+   * @param id - The node's id
+   */
+  async function reveal(id: string): Promise<void> {
+    selected = id;
+    const parent = projects.find(project => project.hypotheticals.some(kept => projectNodeId(project, kept) === id));
+    const within = [id.startsWith('filter-') ? 'saved-filters' : 'projects'];
+    if (parent !== undefined) within.push(projectNodeId(parent));
+    const closed = within.filter(kept => !expanded.includes(kept));
+    if (closed.length > 0) expanded = [...expanded, ...closed];
+    await tick();
+    section?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  // What is opened, as when made, is selected and shown; closed, it is selected no more, but a saved filter is kept.
+  $effect(() => {
+    const now = open;
+    untrack(() => {
+      if (now !== null) void reveal(now);
+      else if (selected?.startsWith('filter-') !== true) selected = null;
+    });
+  });
+
+  // A saved filter just made is selected and shown.
+  let filtersKnown = untrack(() => new Set(savedFilters.map(filter => filter.id)));
+  $effect(() => {
+    const made = savedFilters.find(filter => !filtersKnown.has(filter.id));
+    filtersKnown = new Set(savedFilters.map(filter => filter.id));
+    if (made !== undefined) void untrack(() => reveal(nodeId(made)));
+  });
+
   /**
    * What can be done with a project, or one of its hypotheticals: open it, and, for a subscriber, change it.
    * @param node - Its node
@@ -138,6 +177,13 @@
               },
               disabled,
             },
+            {
+              label: m.project_restore_hypothetical(),
+              onSelect: () => {
+                actions.onRestoreHypotheticals(project);
+              },
+              disabled: disabled || !restorableHypotheticals.includes(project.id),
+            },
           ]
         : []),
       {
@@ -159,7 +205,7 @@
 
   /**
    * What can be done with a node: with "Projects", make one, or restore one deleted; with a project, or hypothetical,
-   * open it, or change it; with a saved filter, apply it, rename it or delete it.
+   * open it, or change it, and with a project, restore one of its hypotheticals deleted; with a saved filter, apply it, rename it or delete it.
    * @param node - The node
    * @returns Its menu
    */
@@ -219,13 +265,13 @@
   }
 </script>
 
-<section class="yours" aria-label={m.your_panel_label()}>
+<section class="yours" aria-label={m.your_panel_label()} bind:this={section}>
   <Tree
     {nodes}
     label={m.your_panel_label()}
     bind:expanded
     bind:renaming
-    selected={open}
+    bind:selected
     {menu}
     {menuLabel}
     onSelect={(node: TreeNode) => {
