@@ -154,3 +154,18 @@
     await userEvent.type(canvas.getByRole('combobox', { name: 'From' }), 'v13');
     await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
   }} />
+
+<Story
+  name="Cleared, as entered"
+  play={async ({ canvas }) => {
+    // What is entered, though not applied, as when only saved, is cleared too: the page's URL may not change.
+    const search = canvas.getByRole('searchbox', { name: 'Search' });
+    await userEvent.type(search, 'dice');
+    const clear = canvas.getByRole('link', { name: 'Clear all' });
+    // Kept on the page here: the story has no catalogue to go to.
+    clear.addEventListener('click', event => {
+      event.preventDefault();
+    });
+    await userEvent.click(clear);
+    await expect(canvas.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
+  }} />
