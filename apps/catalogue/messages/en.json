@@ -253,5 +253,7 @@
   "plan_reason_pinned": "The hypothetical pins {version}, so the plan keeps it.",
   "plan_reason_newest": "{version} is the newest version the catalogue knows, and it works with the rest.",
   "plan_reason_not_newer": "{newer}, the newest, cannot be had with the rest:",
-  "plan_reason_newer_preferred": "{newer}, the newest, could be had, but only with older versions of other packages: the plan prefers the newest of the rest."
+  "plan_reason_newer_preferred": "{newer}, the newest, could be had, but only with older versions of other packages: the plan prefers the newest of the rest.",
+  "plan_unlisted": "Not on Foundry's package listing: its author has published it elsewhere, such as on GitLab, ahead of the listing, so Foundry's installer does not offer it.",
+  "plan_unlisted_label": "Not on Foundry's listing"
 }

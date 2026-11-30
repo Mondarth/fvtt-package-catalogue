@@ -17,6 +17,7 @@ describe('the package', () => {
       'Brand',
       'Button',
       'Callout',
+      'CalloutMark',
       'Checkbox',
       'ContextMenu',
       'Dialog',

@@ -52,6 +52,7 @@ const held = (id: string, version: string, more: Partial<BrowseRelease> = {}): B
   verified: null,
   maximum: null,
   loaded: true,
+  unlisted: false,
   systems: [],
   ...more,
 });

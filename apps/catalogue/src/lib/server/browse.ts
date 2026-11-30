@@ -38,6 +38,8 @@ interface IndexedVersion {
   readonly core: Range;
   /** Whether it was read from its manifest: only then are its game systems' versions known. */
   readonly loaded: boolean;
+  /** Whether it is not on Foundry's package listing, its author having published it elsewhere ahead of the listing. */
+  readonly unlisted: boolean;
   /**
    * The game systems it declares, if it was read, each with the versions it admits (`undefined` if unreadable), and
    * those versions as declared.
@@ -134,6 +136,7 @@ function versionsOf(entry: ListedEntry, held: readonly BrowseRelease[]): Indexed
       version: listed.version,
       core: coreRange(bounds(listed.minimum, listed.maximum)),
       loaded: false,
+      unlisted: false,
       systems: [],
       listed: { minimum: listed.minimum, verified: listed.verified, maximum: listed.maximum },
       manifest: listed.manifest,
@@ -147,6 +150,7 @@ function versionsOf(entry: ListedEntry, held: readonly BrowseRelease[]): Indexed
       version: release.version,
       core: coreRange(bounds(release.minimum, release.maximum)),
       loaded: release.loaded,
+      unlisted: release.unlisted,
       systems: release.systems.map(({ id, minimum, maximum }) => ({
         id,
         range: relationshipRange(foundryOrder, bounds(minimum, maximum), 'foundry'),

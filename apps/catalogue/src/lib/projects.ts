@@ -126,6 +126,11 @@ export const PlanStep = z.object({
    * the rest; or where it is pinned, or the newest, which says why itself.
    */
   because: z.array(z.string().max(2000)).max(200).optional(),
+  /**
+   * Whether the version planned is not on Foundry's package listing, its author having published it elsewhere, such as
+   * on GitLab, ahead of the listing: the plan takes one only where no listed version fits, and marks it, as EMMA does.
+   */
+  unlisted: z.boolean().optional(),
   /** The newest version the catalogue knows, where the version planned is not it, and is not pinned. */
   newer: z.string().max(128).optional(),
 });
@@ -195,6 +200,8 @@ export interface PackageVersions {
   readonly versions: readonly string[];
   /** The game systems each version is for, by version, each with the versions of it declared; none, and it is for any. */
   readonly systems?: Readonly<Record<string, readonly SystemNeed[]>>;
+  /** The versions not on Foundry's package listing, their author having published them elsewhere ahead of it. */
+  readonly unlisted?: readonly string[];
 }
 
 /** A game system a version of a module is for, with the versions of it declared. */
