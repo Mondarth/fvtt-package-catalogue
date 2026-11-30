@@ -91,6 +91,84 @@ export interface Hypothetical {
   readonly id: number;
   readonly name: string;
   readonly setup: ProjectSetup;
+  /** Its plan, the last made, if one was and it was not reset. */
+  readonly plan: Plan | null;
+}
+
+/**
+ * Why a plan has a change:
+ * - `pinned`: the hypothetical pins the version;
+ * - `newest`: the newest version that works with what is pinned and the rest;
+ * - `required`: a module the hypothetical has not, which another it plans needs (`by`);
+ * - `removed`: the hypothetical has not the package, which the base has.
+ */
+export const PlanReason = z.enum(['pinned', 'newest', 'required', 'removed']);
+export type PlanReason = z.infer<typeof PlanReason>;
+
+/** A change in a plan: a package, at its version in the base, if it has it, and planned, if it is kept. */
+export const PlanStep = z.object({
+  /** `core`, or the package's `<type>:<id>`. */
+  key: z.string().min(1).max(110),
+  title: z.string().max(300),
+  base: z.string().max(128).nullable(),
+  planned: z.string().max(128).nullable(),
+  why: PlanReason,
+  /** For a module required, the title of the one that needs it. */
+  by: z.string().max(300).optional(),
+  /** The manifest URL of the version planned alone, if the catalogue knows one. */
+  manifest: z.string().max(2048).nullable(),
+  /** Whether the version planned is older than the base's: the plan goes back, which it warns of. */
+  older: z.boolean().optional(),
+  /**
+   * Why the version planned was chosen, in the resolver's words, one sentence to a line, from what is pinned or required
+   * to the version: for one older than the base's, why the base's cannot be kept; for another, not the newest, why the
+   * newest (`newer`) cannot be had. None where nothing holds it back, and it was chosen only to have newer versions of
+   * the rest; or where it is pinned, or the newest, which says why itself.
+   */
+  because: z.array(z.string().max(2000)).max(200).optional(),
+  /** The newest version the catalogue knows, where the version planned is not it, and is not pinned. */
+  newer: z.string().max(128).optional(),
+});
+export type PlanStep = z.infer<typeof PlanStep>;
+
+/**
+ * A hypothetical's plan: the way from its project's base to it, as the setups were when it was made, which it is of no
+ * more once either changes.
+ * - `ready`: the changes, in the order to make them, and the version planned of each package the hypothetical has (by
+ *   its pin's key: `core`, `system`, `module:<id>`);
+ * - `impossible`: why there is no such setup, in the resolver's words, one sentence to a line, or, with no game system,
+ *   none;
+ * - `pending`: what the catalogue has not read yet, by title, which it needs to plan.
+ */
+export const Plan = z.object({
+  plannedAt: z.iso.datetime(),
+  base: ProjectSetup,
+  setup: ProjectSetup,
+  outcome: z.discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('ready'),
+      steps: z.array(PlanStep).max(MOST_MODULES * 2 + 4),
+      versions: z.record(z.string(), z.string()),
+    }),
+    z.object({
+      kind: z.literal('impossible'),
+      noSystem: z.boolean(),
+      explanation: z.array(z.string()).max(500),
+    }),
+    z.object({ kind: z.literal('pending'), packages: z.array(z.string()).max(MOST_MODULES + 1) }),
+  ]),
+});
+export type Plan = z.infer<typeof Plan>;
+
+/**
+ * Whether a plan is of a hypothetical as it is now: made of the base and the hypothetical as they are.
+ * @param plan - The plan
+ * @param base - The project's base, as it is
+ * @param setup - The hypothetical, as it is shown
+ * @returns Whether it is
+ */
+export function planIsCurrent(plan: Plan, base: ProjectSetup, setup: ProjectSetup): boolean {
+  return JSON.stringify(plan.base) === JSON.stringify(base) && JSON.stringify(plan.setup) === JSON.stringify(setup);
 }
 
 /** A project: its base setup, and the hypotheticals it might become, in the order made. */
@@ -129,21 +207,25 @@ export interface SystemNeed {
 const ops = rangeOps(foundryOrder);
 
 /**
- * Whether a version of a module works with a game system, at a version: so it does if it is for no system in
- * particular, or is for that one, at versions that admit it; and so it is taken to, if what it is for is not known.
+ * How a version of a module fits a game system, at a version:
+ * - `fits`: it is for no system in particular, or for that one, at versions that admit it; or what it is for is not
+ *   known;
+ * - `other-version`: it is for that system, but at other versions, which a plan prefers but does not require, as
+ *   Foundry VTT runs it all the same;
+ * - `other-system`: it is for other systems alone, which no plan can include.
  * @param needs - The game systems it is for, if known
  * @param system - The game system
  * @param system.id - Its ID
  * @param system.version - Its version
- * @returns Whether it does
+ * @returns How it fits
  */
-export function worksWith(
+export function systemFit(
   needs: readonly SystemNeed[] | undefined,
   system: { readonly id: string; readonly version: string },
-): boolean {
-  if (needs === undefined || needs.length === 0) return true;
+): 'fits' | 'other-version' | 'other-system' {
+  if (needs === undefined || needs.length === 0) return 'fits';
   const need = needs.find(kept => kept.id === system.id);
-  if (need === undefined) return false;
+  if (need === undefined) return 'other-system';
   const range = relationshipRange(
     foundryOrder,
     {
@@ -152,7 +234,7 @@ export function worksWith(
     },
     'foundry',
   );
-  return range === undefined || ops.contains(range, system.version);
+  return range === undefined || ops.contains(range, system.version) ? 'fits' : 'other-version';
 }
 
 /**

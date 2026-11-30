@@ -20,6 +20,7 @@
   import YourCatalogue from '#lib/components/browse/YourCatalogue.svelte';
   import { m } from '#lib/paraglide/messages.js';
   import RestoreFilters from '#lib/components/browse/RestoreFilters.svelte';
+  import PlanPanel from '#lib/components/projects/PlanPanel.svelte';
   import ProjectPanel from '#lib/components/projects/ProjectPanel.svelte';
   import { ProjectWorkspace } from '#lib/project-workspace.svelte.js';
   import { PROJECTS } from '#lib/projects.js';
@@ -261,10 +262,23 @@
         workspace.change(setup);
       }}
       required={workspace.required}
+      shown={workspace.shown}
+      planned={workspace.planned}
       onSave={(setup: ProjectSetup) => void workspace.save(setup)}
       onClose={() => {
         workspace.close();
-      }} />
+      }}>
+      {#if workspace.hypothetical !== undefined}
+        <PlanPanel
+          plan={workspace.plan}
+          current={workspace.planCurrent}
+          unsaved={JSON.stringify(saved) !== JSON.stringify(workspace.draft)}
+          planning={workspace.planning}
+          readonly={!editing}
+          onPlan={() => void workspace.makePlan()}
+          onReset={() => void workspace.reset()} />
+      {/if}
+    </ProjectPanel>
   {/if}
 {/snippet}
 

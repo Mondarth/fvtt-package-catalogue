@@ -60,7 +60,7 @@ describe('what is made in their own part of the catalogue', () => {
       id: 1,
       name: 'Saturday table',
       base: NONE,
-      hypotheticals: [{ id: 11, name: 'Up to 14', setup: NONE }],
+      hypotheticals: [{ id: 11, name: 'Up to 14', setup: NONE, plan: null }],
     };
     const { rerender } = render(YourCatalogue, { ...props, savedFilters: [], projects: [project] });
     // Closed by the user.
@@ -69,7 +69,7 @@ describe('what is made in their own part of the catalogue', () => {
     expect(screen.getByRole('treeitem', { name: /^Saturday table/ })).toHaveAttribute('aria-expanded', 'false');
     const made = {
       ...project,
-      hypotheticals: [...project.hypotheticals, { id: 12, name: 'Hypothetical 2', setup: NONE }],
+      hypotheticals: [...project.hypotheticals, { id: 12, name: 'Hypothetical 2', setup: NONE, plan: null }],
     };
     await rerender({ projects: [made], open: 'hypothetical-12' });
     await waitFor(() => {

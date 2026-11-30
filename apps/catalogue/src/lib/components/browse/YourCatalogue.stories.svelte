@@ -42,7 +42,7 @@
       id: 1,
       name: 'Saturday table',
       base: BASE,
-      hypotheticals: [{ id: 11, name: 'Up to 14', setup: { ...BASE, core: '14.360' } }],
+      hypotheticals: [{ id: 11, name: 'Up to 14', setup: { ...BASE, core: '14.360' }, plan: null }],
     },
   ];
 

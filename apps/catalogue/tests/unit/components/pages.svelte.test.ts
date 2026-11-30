@@ -5,8 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import manifest from '../../../package.json';
 import { NO_FILTERS } from '../../../src/lib/browse.js';
+import { hypotheticalSetup } from '../../../src/lib/projects.js';
 import type { DeletedFilter, SavedFilter } from '../../../src/lib/browse.js';
-import type { Project } from '../../../src/lib/projects.js';
+import type { Plan, Project } from '../../../src/lib/projects.js';
 import type { SignedIn } from '../../../src/lib/server/signed-in.js';
 import { ENDPOINTS } from '../../../src/lib/endpoints.js';
 import Error from '../../../src/routes/+error.svelte';
@@ -257,7 +258,7 @@ describe('the home page', () => {
         id: 1,
         name: 'Saturday table',
         base: BASE,
-        hypotheticals: [{ id: 11, name: 'Up to 14', setup: { ...BASE, core: '14.360' } }],
+        hypotheticals: [{ id: 11, name: 'Up to 14', setup: { ...BASE, core: '14.360' }, plan: null }],
       };
 
       /** A fetch that answers each request as the catalogue would, by its method and path. */
@@ -270,6 +271,15 @@ describe('the home page', () => {
             return Promise.resolve(Response.json({ title: 'D&D', versions: ['5.2.4'] }));
           if (path === '/projects' && init?.method === 'POST')
             return Promise.resolve(Response.json(PROJECT, { status: 201 }));
+          if (path === '/hypotheticals/11/plan' && init?.method === 'POST')
+            return Promise.resolve(
+              Response.json({
+                plannedAt: '2026-11-30T12:00:00.000Z',
+                base: PROJECT.base,
+                setup: PROJECT.base,
+                outcome: { kind: 'pending', packages: [] },
+              }),
+            );
           if (path === '/projects/1/hypotheticals')
             return Promise.resolve(Response.json(PROJECT.hypotheticals[0], { status: 201 }));
           return Promise.resolve(new Response(null, { status: 204 }));
@@ -321,6 +331,35 @@ describe('the home page', () => {
         expect(await screen.findByText(en.project_saved.replace('{name}', 'Saturday table'))).toBeInTheDocument();
         await userEvent.click(within(workspace()).getByRole('button', { name: en.project_close, hidden: true }));
         expect(screen.queryByRole('region', { name: /^Saturday table/, hidden: true })).not.toBeInTheDocument();
+        vi.unstubAllGlobals();
+      });
+
+      it('plans a hypothetical, shows its plan and what it changes, and resets it', async () => {
+        const fetch = catalogue();
+        vi.stubGlobal('fetch', fetch);
+        const setup = hypotheticalSetup(BASE, { ...BASE, core: '14.360', pinned: ['core'] });
+        const plan: Plan = {
+          plannedAt: '2026-11-30T12:00:00.000Z',
+          base: BASE,
+          setup,
+          outcome: {
+            kind: 'ready',
+            steps: [
+              { key: 'core', title: 'Foundry VTT', base: '13.351', planned: '14.360', why: 'pinned', manifest: null },
+            ],
+            versions: { core: '14.360', system: '5.2.5' },
+          },
+        };
+        home(USER, SAVED, [], [{ ...PROJECT, hypotheticals: [{ id: 11, name: 'Up to 14', setup, plan }] }]);
+        await choose('Up to 14', en.project_open);
+        const panel = within(workspace());
+        expect(panel.getByRole('table', { name: en.plan_caption, hidden: true })).toBeInTheDocument();
+        // The game system, not pinned, at the version planned, apart.
+        expect(panel.getByRole('combobox', { name: /^Version of/, hidden: true })).toHaveValue('5.2.5');
+        await userEvent.click(panel.getByRole('button', { name: en.plan_again, hidden: true }));
+        expect(fetch).toHaveBeenCalledWith('/hypotheticals/11/plan', { method: 'POST' });
+        await userEvent.click(panel.getByRole('button', { name: en.plan_reset_button, hidden: true }));
+        expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/11/plan', { method: 'DELETE' });
         vi.unstubAllGlobals();
       });
 

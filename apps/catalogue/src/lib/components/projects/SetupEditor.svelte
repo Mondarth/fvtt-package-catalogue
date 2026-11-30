@@ -11,7 +11,7 @@
 
   import { m } from '#lib/paraglide/messages.js';
 
-  import { PIN_CORE, PIN_SYSTEM, pinModule, worksWith } from '#lib/projects.js';
+  import { PIN_CORE, PIN_SYSTEM, pinModule, systemFit } from '#lib/projects.js';
 
   import type { LookUpVersions, PackageVersions, ProjectSetup } from '#lib/projects.js';
 
@@ -32,6 +32,8 @@
     required?: readonly string[];
     /** Whether each version can be pinned, as a hypothetical's are. */
     pinnable?: boolean;
+    /** What a plan changes from the base, of what is not pinned, by pin key: shown apart. */
+    planned?: readonly string[];
   }
 
   let {
@@ -43,6 +45,7 @@
     readonly = false,
     required = [],
     pinnable = false,
+    planned = [],
   }: Props = $props();
 
   /** What is pinned. */
@@ -117,17 +120,17 @@
   }
 
   /**
-   * Whether a module, at its version, works with the game system chosen: so it is taken to, with none chosen, or while
-   * what it is for is not known.
+   * How a module, at its version, fits the game system chosen: it is taken to, with none chosen, or while what it is
+   * for is not known.
    * @param module - The module
    * @param module.id - Its ID
    * @param module.version - Its version
-   * @returns Whether it does
+   * @returns How
    */
-  function fits(module: { readonly id: string; readonly version: string }): boolean {
+  function fitOf(module: { readonly id: string; readonly version: string }): ReturnType<typeof systemFit> {
     const found = known[`module:${module.id}`];
     const needs = found === undefined || found === 'failed' ? undefined : found.systems?.[module.version];
-    return setup.system === null || worksWith(needs, setup.system);
+    return setup.system === null ? 'fits' : systemFit(needs, setup.system);
   }
 
   /** The system typed: its ID, as entered, until it is a system's. */
@@ -177,12 +180,16 @@
 {/snippet}
 
 <div class="setup">
+  <!-- What describes each version a plan changes from the base, for a screen reader. -->
+  <span class="mdr-visually-hidden" id="{id}-planned">{m.setup_planned()}</span>
   <Field id="{id}-core" label={m.setup_core()}>
     {#snippet children(field)}
       <span class="choice">
         <select
           {...field}
           value={setup.core ?? ''}
+          class={{ planned: planned.includes(PIN_CORE) }}
+          aria-describedby={planned.includes(PIN_CORE) ? `${id}-planned` : undefined}
           disabled={readonly}
           onchange={event => {
             const core = event.currentTarget.value;
@@ -233,6 +240,8 @@
             <select
               {...field}
               value={system.version}
+              class={{ planned: planned.includes(PIN_SYSTEM) }}
+              aria-describedby={planned.includes(PIN_SYSTEM) ? `${id}-planned` : undefined}
               disabled={readonly}
               onchange={event => {
                 onChange(
@@ -259,14 +268,17 @@
         {#each setup.modules as module (module.id)}
           <li class={{ required: required.includes(module.id) }}>
             <span class="title">{titleOf('module', module.id)}</span>
-            {#if setup.system !== null && !fits(module)}
+            {#if setup.system !== null && fitOf(module) !== 'fits'}
+              {@const words = {
+                title: titleOf('module', module.id),
+                version: module.version,
+                system: titleOf('system', setup.system.id),
+                systemVersion: setup.system.version,
+              }}
               <WarningMark label={m.setup_warning()}>
-                {m.setup_module_incompatible({
-                  title: titleOf('module', module.id),
-                  version: module.version,
-                  system: titleOf('system', setup.system.id),
-                  systemVersion: setup.system.version,
-                })}
+                {fitOf(module) === 'other-system'
+                  ? m.setup_module_incompatible(words)
+                  : m.setup_module_other_version(words)}
               </WarningMark>
             {/if}
             {#if required.includes(module.id)}<span class="mdr-visually-hidden">({m.setup_module_needed()})</span>{/if}
@@ -274,6 +286,8 @@
             <select
               aria-label={m.setup_module_version({ title: titleOf('module', module.id) })}
               value={module.version}
+              class={{ planned: planned.includes(pinModule(module.id)) }}
+              aria-describedby={planned.includes(pinModule(module.id)) ? `${id}-planned` : undefined}
               disabled={readonly}
               onchange={event => {
                 const version = event.currentTarget.value;
@@ -389,6 +403,14 @@
   }
 
   /* Just taken in, as a module added needed it: shown apart until anything else is done. */
+  /* A version a plan changes from the base, of what is not pinned: in the plan's colour, until it is reset. */
+  select.planned {
+    border-color: var(--mdr-color-accent);
+    background: color-mix(in srgb, var(--mdr-color-accent) 12%, var(--mdr-color-surface));
+    color: var(--mdr-color-accent);
+    font-weight: var(--mdr-font-weight-strong);
+  }
+
   .required {
     background: color-mix(in srgb, var(--mdr-color-info) 16%, transparent);
   }

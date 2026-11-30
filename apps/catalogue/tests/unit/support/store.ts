@@ -44,7 +44,7 @@ export function mockStore(): { [K in keyof CatalogueStore]: ReturnType<typeof vi
     deletedProjects: vi.fn<CatalogueStore['deletedProjects']>().mockResolvedValue([]),
     createHypothetical: vi
       .fn<CatalogueStore['createHypothetical']>()
-      .mockImplementation((_user, _project, hypothetical) => Promise.resolve({ id: 1, ...hypothetical })),
+      .mockImplementation((_user, _project, hypothetical) => Promise.resolve({ id: 1, ...hypothetical, plan: null })),
     updateHypothetical: vi.fn<CatalogueStore['updateHypothetical']>().mockResolvedValue(true),
     deleteHypothetical: vi.fn<CatalogueStore['deleteHypothetical']>().mockResolvedValue(true),
     restoreHypothetical: vi.fn<CatalogueStore['restoreHypothetical']>().mockResolvedValue(true),

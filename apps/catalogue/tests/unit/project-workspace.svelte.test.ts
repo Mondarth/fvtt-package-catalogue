@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ProjectWorkspace } from '../../src/lib/project-workspace.svelte.js';
+import { hypotheticalSetup } from '../../src/lib/projects.js';
+import { BASE as SAMPLE_BASE, PLAN } from '../support/project-samples.js';
 import { messagesOf } from './support/messages.js';
 
 import type { BrowseEntry } from '../../src/lib/browse.js';
-import type { Project } from '../../src/lib/projects.js';
+import type { Plan, Project } from '../../src/lib/projects.js';
 
 const en = messagesOf('en');
 const BASE = { core: '13.351', system: null, modules: [{ id: 'dice-so-nice', version: '5.2.0' }] };
@@ -175,7 +177,7 @@ describe('a hypothetical open', () => {
     id: 1,
     name: 'Saturday table',
     base,
-    hypotheticals: [{ id: 11, name: 'Up to 14', setup: kept }],
+    hypotheticals: [{ id: 11, name: 'Up to 14', setup: kept, plan: null }],
   };
 
   it('is its base, but what it pins, removes and adds: what it does not pin follows the base', () => {
@@ -235,7 +237,12 @@ describe('a hypothetical open', () => {
     const sparse: Project = {
       ...project,
       hypotheticals: [
-        { id: 12, name: 'Sparse', setup: { core: null, system: null, modules: [], pinned: ['module:dice-so-nice'] } },
+        {
+          id: 12,
+          name: 'Sparse',
+          setup: { core: null, system: null, modules: [], pinned: ['module:dice-so-nice'] },
+          plan: null,
+        },
       ],
     };
     const projects = [sparse];
@@ -244,5 +251,121 @@ describe('a hypothetical open', () => {
     expect(workspace.draft.modules[0]).toEqual({ id: 'dice-so-nice', version: '5.2.0' });
     projects[0] = { ...sparse, hypotheticals: [] };
     expect(workspace.saved).toBeUndefined();
+  });
+});
+
+describe('a hypothetical’s plan', () => {
+  /** A project whose hypothetical, up to Foundry VTT 14, is planned. */
+  const planned = (plan: Plan | null = PLAN): Project => ({
+    id: 1,
+    name: 'Saturday table',
+    base: SAMPLE_BASE,
+    hypotheticals: [{ id: 11, name: 'Up to 14', setup: { ...SAMPLE_BASE, core: '14.360', pinned: ['core'] }, plan }],
+  });
+
+  it('shows what the hypothetical does not pin at the versions planned, apart, while it is current', () => {
+    const project = planned();
+    const { workspace } = workspaceOf([project]);
+    workspace.open(project, project.hypotheticals[0]);
+    expect(workspace.plan).toBe(PLAN);
+    expect(workspace.planCurrent).toBe(true);
+    expect(workspace.shown).toEqual({
+      ...workspace.draft,
+      system: { id: 'dnd5e', version: '5.2.4' },
+      modules: [
+        { id: 'dice-so-nice', version: '5.2.1' },
+        { id: 'tidy5e-sheet', version: '10.1.0' },
+      ],
+    });
+    // Foundry VTT, pinned, is not apart.
+    expect(workspace.planned).toEqual(['system', 'module:dice-so-nice', 'module:tidy5e-sheet']);
+    // Changed, it is not current: shown as it is.
+    workspace.change({ ...workspace.draft, pinned: ['core', 'system'] });
+    expect(workspace.planCurrent).toBe(false);
+    expect(workspace.shown).toBe(workspace.draft);
+    expect(workspace.planned).toEqual([]);
+  });
+
+  it('is shown as none, where the plan found no setup, or there is none, or the base is open', () => {
+    const impossible = planned({ ...PLAN, outcome: { kind: 'impossible', noSystem: true, explanation: [] } });
+    const { workspace } = workspaceOf([impossible]);
+    workspace.open(impossible, impossible.hypotheticals[0]);
+    expect(workspace.shown).toBe(workspace.draft);
+    const none = planned(null);
+    const second = workspaceOf([none]).workspace;
+    second.open(none, none.hypotheticals[0]);
+    expect(second.planCurrent).toBe(false);
+    expect(second.shown).toBe(second.draft);
+    second.open(none);
+    expect(second.plan).toBeNull();
+  });
+
+  it('gives what is not pinned the versions planned, where the plan names them, though no game system is chosen', () => {
+    const setup = hypotheticalSetup({ ...SAMPLE_BASE, system: null }, { ...SAMPLE_BASE, system: null, pinned: [] });
+    const plan: Plan = {
+      ...PLAN,
+      base: { ...SAMPLE_BASE, system: null },
+      setup,
+      outcome: { kind: 'ready', steps: [], versions: { core: '14.360', 'module:dice-so-nice': '5.2.1' } },
+    };
+    const project: Project = {
+      id: 1,
+      name: 'Saturday table',
+      base: { ...SAMPLE_BASE, system: null },
+      hypotheticals: [{ id: 11, name: 'Up to 14', setup, plan }],
+    };
+    const { workspace } = workspaceOf([project]);
+    workspace.open(project, project.hypotheticals[0]);
+    expect(workspace.shown).toEqual({
+      ...setup,
+      core: '14.360',
+      modules: [
+        { id: 'dice-so-nice', version: '5.2.1' },
+        { id: 'tidy5e-sheet', version: '10.0.2' },
+      ],
+    });
+    expect(workspace.planned).toEqual(['core', 'module:dice-so-nice']);
+  });
+
+  it('keeps the game system as it is pinned, though the plan names another version', () => {
+    const setup = hypotheticalSetup(SAMPLE_BASE, { ...SAMPLE_BASE, pinned: ['system'] });
+    const plan: Plan = { ...PLAN, base: SAMPLE_BASE, setup };
+    const project: Project = {
+      id: 1,
+      name: 'Saturday table',
+      base: SAMPLE_BASE,
+      hypotheticals: [{ id: 11, name: 'Pinned', setup, plan }],
+    };
+    const { workspace } = workspaceOf([project]);
+    workspace.open(project, project.hypotheticals[0]);
+    expect(workspace.shown.system).toEqual(SAMPLE_BASE.system);
+    expect(workspace.planned).not.toContain('system');
+  });
+
+  it('is made, and reset, saying so, and nothing is done with no hypothetical open', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(Response.json(PLAN)));
+    vi.stubGlobal('fetch', fetch);
+    const project = planned(null);
+    const { workspace, tell, reload } = workspaceOf([project]);
+    await workspace.makePlan();
+    await workspace.reset();
+    expect(fetch).not.toHaveBeenCalled();
+    workspace.open(project, project.hypotheticals[0]);
+    const making = workspace.makePlan();
+    expect(workspace.planning).toBe(true);
+    await making;
+    expect(workspace.planning).toBe(false);
+    expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/11/plan', { method: 'POST' });
+    expect(tell).toHaveBeenLastCalledWith(en.plan_made.replace('{name}', 'Up to 14'));
+    await workspace.reset();
+    expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/11/plan', { method: 'DELETE' });
+    expect(tell).toHaveBeenLastCalledWith(en.plan_reset.replace('{name}', 'Up to 14'));
+    expect(reload).toHaveBeenCalledTimes(2);
+    // Failing, it says so, and is planning no more.
+    fetch.mockResolvedValue(new Response(null, { status: 500 }));
+    await workspace.makePlan();
+    expect(workspace.planning).toBe(false);
+    expect(tell).toHaveBeenLastCalledWith(en.saved_filter_failed);
+    vi.unstubAllGlobals();
   });
 });

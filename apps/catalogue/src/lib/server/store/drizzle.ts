@@ -37,6 +37,7 @@ import {
   sourceGaps,
   syncRuns,
 } from '../db/schema.js';
+import { Plan } from '../../projects.js';
 import { restorableSince } from '../undo-window.js';
 
 import type {
@@ -618,6 +619,7 @@ export function drizzleStore(db: Database): CatalogueStore {
           projectRef: hypotheticals.projectRef,
           name: hypotheticals.name,
           setup: hypotheticals.setup,
+          plan: hypotheticals.plan,
         })
         .from(hypotheticals)
         .where(
@@ -633,7 +635,13 @@ export function drizzleStore(db: Database): CatalogueStore {
       const of = Map.groupBy(kept, hypothetical => hypothetical.projectRef);
       return owned.map(project => ({
         ...project,
-        hypotheticals: (of.get(project.id) ?? []).map(({ id, name, setup }) => ({ id, name, setup })),
+        hypotheticals: (of.get(project.id) ?? []).map(({ id, name, setup, plan }) => ({
+          id,
+          name,
+          setup,
+          // A plan of a shape no longer read is as none: it is made again.
+          plan: plan === null ? null : (Plan.safeParse(plan).data ?? null),
+        })),
       }));
     },
 
@@ -703,7 +711,9 @@ export function drizzleStore(db: Database): CatalogueStore {
         .insert(hypotheticals)
         .values({ projectRef: project.id, name, setup })
         .returning({ id: hypotheticals.id, name: hypotheticals.name, setup: hypotheticals.setup });
-      return made;
+      /* v8 ignore next -- an insert of one row returns one */
+      if (made === undefined) throw new Error('The hypothetical was not made');
+      return { ...made, plan: null };
     },
 
     async updateHypothetical(userId, id, change) {

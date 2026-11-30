@@ -38,6 +38,10 @@
     onClose: () => void;
     /** The modules just taken in, as a module added needed them, by ID: shown apart. */
     required?: readonly string[];
+    /** The setup as it is shown, if not as it is being changed: a hypothetical's, at the versions its plan gives. */
+    shown?: ProjectSetup | undefined;
+    /** What a plan changes from the base, of what is not pinned, by pin key: shown apart. */
+    planned?: readonly string[];
     /** What follows the setup, such as a hypothetical's plan. */
     children?: Snippet | undefined;
   }
@@ -55,6 +59,8 @@
     onSave,
     onClose,
     required = [],
+    shown,
+    planned = [],
     children,
   }: Props = $props();
 
@@ -75,7 +81,8 @@
     <Notice type="note" icon>{m.project_readonly()}</Notice>
   {/if}
   <SetupEditor
-    setup={draft}
+    setup={shown ?? draft}
+    {planned}
     {coreVersions}
     {systems}
     {lookUp}

@@ -5,12 +5,22 @@
  * the page's toast, what was done, or that it could not be.
  */
 import { m } from './paraglide/messages.js';
-import { EMPTY_SETUP, hypotheticalSetup, PIN_SYSTEM, pinModule, projectNodeId } from './projects.js';
+import {
+  EMPTY_SETUP,
+  hypotheticalSetup,
+  PIN_CORE,
+  PIN_SYSTEM,
+  pinModule,
+  planIsCurrent,
+  projectNodeId,
+} from './projects.js';
 import {
   createHypothetical,
   createProject,
   deleteHypothetical,
   deleteProject,
+  planHypothetical,
+  resetHypothetical,
   restoreHypothetical,
   requiredModules,
   restoreProject,
@@ -19,7 +29,7 @@ import {
 } from './projects-client.js';
 
 import type { BrowseEntry } from './browse.js';
-import type { Hypothetical, Project, ProjectActions, ProjectSetup } from './projects.js';
+import type { Hypothetical, Plan, Project, ProjectActions, ProjectSetup } from './projects.js';
 
 /** What the workspace needs of the page. */
 export interface WorkspaceHost {
@@ -78,6 +88,93 @@ export class ProjectWorkspace {
   #asOpen(setup: ProjectSetup): ProjectSetup {
     const project = this.project;
     return project === undefined || this.hypothetical === undefined ? setup : hypotheticalSetup(project.base, setup);
+  }
+
+  /** Whether a plan is being made. */
+  planning = $state(false);
+
+  /** The plan of the hypothetical open, if one is, and it has one. */
+  get plan(): Plan | null {
+    return this.hypothetical?.plan ?? null;
+  }
+
+  /**
+   * Whether the plan of the hypothetical open is of it as it is: of its base and it as they are kept, and nothing
+   * changed since but not kept.
+   */
+  get planCurrent(): boolean {
+    const { plan, project, saved } = this;
+    return (
+      plan !== null &&
+      project !== undefined &&
+      saved !== undefined &&
+      planIsCurrent(plan, project.base, saved) &&
+      JSON.stringify(saved) === JSON.stringify(this.draft)
+    );
+  }
+
+  /** The versions a plan, current and ready, gives what the hypothetical open does not pin, by pin key. */
+  get #planned(): Readonly<Record<string, string>> {
+    const outcome = this.plan?.outcome;
+    if (outcome?.kind !== 'ready' || !this.planCurrent) return {};
+    /* v8 ignore next -- a hypothetical's draft, as kept, so its plan current, always says what it pins */
+    const pinned = this.draft.pinned ?? [];
+    return Object.fromEntries(Object.entries(outcome.versions).filter(([key]) => !pinned.includes(key)));
+  }
+
+  /**
+   * The setup open, as it is shown: as it is being changed, but, while its plan is current and ready, what it does not
+   * pin at the versions planned.
+   */
+  get shown(): ProjectSetup {
+    const planned = this.#planned;
+    const setup = this.draft;
+    if (Object.keys(planned).length === 0) return setup;
+    return {
+      ...setup,
+      core: planned[PIN_CORE] ?? setup.core,
+      system: setup.system === null ? null : { ...setup.system, version: planned[PIN_SYSTEM] ?? setup.system.version },
+      modules: setup.modules.map(module => ({ ...module, version: planned[pinModule(module.id)] ?? module.version })),
+    };
+  }
+
+  /** What the plan changes from the base, of what the hypothetical open does not pin, by pin key: shown apart. */
+  get planned(): readonly string[] {
+    const shown = this.shown;
+    const draft = this.draft;
+    if (shown === draft) return [];
+    return [
+      ...(shown.core === draft.core ? [] : [PIN_CORE]),
+      ...(shown.system?.version === draft.system?.version ? [] : [PIN_SYSTEM]),
+      ...shown.modules
+        .filter((module, at) => module.version !== draft.modules[at]?.version)
+        .map(module => pinModule(module.id)),
+    ];
+  }
+
+  /** Plans the way from its project's base to the hypothetical open, as both are kept, and says so. */
+  makePlan(): Promise<void> {
+    const hypothetical = this.hypothetical;
+    if (hypothetical === undefined) return Promise.resolve();
+    this.planning = true;
+    return this.#changing(async () => {
+      try {
+        await planHypothetical(hypothetical);
+        this.#host.tell(m.plan_made({ name: hypothetical.name }));
+      } finally {
+        this.planning = false;
+      }
+    });
+  }
+
+  /** Resets the hypothetical open: its plan is gone, and what it does not pin is its base's again. */
+  reset(): Promise<void> {
+    const hypothetical = this.hypothetical;
+    if (hypothetical === undefined) return Promise.resolve();
+    return this.#changing(async () => {
+      await resetHypothetical(hypothetical);
+      this.#host.tell(m.plan_reset({ name: hypothetical.name }));
+    });
   }
 
   /** The modules just taken in as a module added needed them, by ID. */
