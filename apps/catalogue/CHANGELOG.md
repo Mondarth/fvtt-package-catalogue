@@ -1,3 +1,41 @@
+## [@mondarth/fvtt-package-catalogue-v0.18.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.17.0...@mondarth/fvtt-package-catalogue-v0.18.0) (2026-11-30)
+
+### Features
+
+* **catalogue:** browse the catalogue on its home page ([bc578ec](https://github.com/Mondarth/fvtt-package-catalogue/commit/bc578ecf6cd9915d53b449ac1feaa0d9a5034cde))
+* **catalogue:** design the components the catalogue is browsed with ([65a842c](https://github.com/Mondarth/fvtt-package-catalogue/commit/65a842c9434f7f9164dcc3a4f124a50514ec10a4))
+* **catalogue:** filter by package type, and by Foundry VTT build ([717b194](https://github.com/Mondarth/fvtt-package-catalogue/commit/717b194c32bc60c410100f757f9b1370822b0303))
+* **catalogue:** keep subscribers' projects and their hypotheticals ([4ae669b](https://github.com/Mondarth/fvtt-package-catalogue/commit/4ae669b6acf664b9580c475e3b3314c8cdb0be7d))
+* **catalogue:** keep the filters' Apply button in sight ([ccf6f6d](https://github.com/Mondarth/fvtt-package-catalogue/commit/ccf6f6de38f27040141672e7f2c77434255f04a6))
+* **catalogue:** let the visitor match any or all of the chosen tags ([dec0c4c](https://github.com/Mondarth/fvtt-package-catalogue/commit/dec0c4c850fc2f07b91afb7e4cad722cf08cce73))
+* **catalogue:** make a hypothetical its base and what it pins ([bd6f92a](https://github.com/Mondarth/fvtt-package-catalogue/commit/bd6f92a3b5b416a91420f995e8928477d5a04cf9))
+* **catalogue:** open, set up and keep projects from the home page ([60c40e1](https://github.com/Mondarth/fvtt-package-catalogue/commit/60c40e15103c8ee9ddd5fb01d28abba0918042e4))
+* **catalogue:** plan the way from a project's base to a hypothetical ([130fb7b](https://github.com/Mondarth/fvtt-package-catalogue/commit/130fb7b41bdde7b1fa9ef2d101f1a77cfb9bf97b))
+* **catalogue:** restore a project's deleted hypotheticals ([087fb64](https://github.com/Mondarth/fvtt-package-catalogue/commit/087fb648db7bf55c341c6dd7db7f10e20c793e7a))
+* **catalogue:** restore filters deleted in the last day ([bb09743](https://github.com/Mondarth/fvtt-package-catalogue/commit/bb09743c5492b6b1898b7b2b1b7b995bdead29e2))
+* **catalogue:** save, apply, rename and delete filters ([06098f4](https://github.com/Mondarth/fvtt-package-catalogue/commit/06098f49f78669351cdea7f32fb0d1fcf2987068))
+* **catalogue:** say why each version in a plan was chosen ([4bab153](https://github.com/Mondarth/fvtt-package-catalogue/commit/4bab1530f3801f170f0680f661534471343f73dc))
+* **catalogue:** scroll on through the catalogue's list ([762acf7](https://github.com/Mondarth/fvtt-package-catalogue/commit/762acf78527ae625e14b505feed6626faf87ac18))
+* **catalogue:** select and show what is made in the tree ([d6510f8](https://github.com/Mondarth/fvtt-package-catalogue/commit/d6510f8fc5a97c66757f4db8d276d6cae378cd29))
+* **catalogue:** show the catalogue's version in the footer ([72e61d0](https://github.com/Mondarth/fvtt-package-catalogue/commit/72e61d0eac436b49c676b10cb9e0ea42f1d21c0a))
+* **catalogue:** take in what a module needs, and pin a hypothetical ([3185971](https://github.com/Mondarth/fvtt-package-catalogue/commit/3185971a85d485d955e5295993862aa78b325b83))
+* **catalogue:** tell visitors what signing in gives ([7fe5449](https://github.com/Mondarth/fvtt-package-catalogue/commit/7fe5449b58f1d35c7f1667af4352611e84d04bea))
+* **catalogue:** warn of a plan going back, with why it must ([781887e](https://github.com/Mondarth/fvtt-package-catalogue/commit/781887ecc3615580a149668fc174ab700246b696))
+* **catalogue:** warn of modules a project's game system cannot have ([bb479a0](https://github.com/Mondarth/fvtt-package-catalogue/commit/bb479a0f6e54ab02dbe00990b6eb09666b9370be))
+
+### Bug Fixes
+
+* **catalogue:** clear what is entered in the filters, though not applied ([7def02b](https://github.com/Mondarth/fvtt-package-catalogue/commit/7def02b4ab3c9ae0cb466446132d1fabbabba93e))
+* **catalogue:** fit the workspace to the main area ([03a4dad](https://github.com/Mondarth/fvtt-package-catalogue/commit/03a4dadad96b5e3e7eb17a122d18f2381fdec662))
+* **catalogue:** keep the filters' buttons from covering the last ones ([a573a23](https://github.com/Mondarth/fvtt-package-catalogue/commit/a573a23ef28c989381698f787069a06e51a0e585))
+* **catalogue:** open the restore dialog's stories from a button ([77f7767](https://github.com/Mondarth/fvtt-package-catalogue/commit/77f77676c1a3153d7044f241b0764f99242d2deb))
+* **catalogue:** sort titles from their first letter or digit ([ef79669](https://github.com/Mondarth/fvtt-package-catalogue/commit/ef7966997d222462388b6c1c4f7c9c6bda94fec0))
+
+### Build System
+
+* **deps-dev:** Bump @types/node from 24.19.2 to 24.19.4 ([81019fd](https://github.com/Mondarth/fvtt-package-catalogue/commit/81019fd5f29e7e9f9fa1282631b856207b5b738c))
+* **repo:** take Dependabot's updates, with what each needs ([f78f446](https://github.com/Mondarth/fvtt-package-catalogue/commit/f78f44660c64a1e19c64940aafebc26ab1753599)), closes [#166](https://github.com/Mondarth/fvtt-package-catalogue/issues/166) [#167](https://github.com/Mondarth/fvtt-package-catalogue/issues/167) [#168](https://github.com/Mondarth/fvtt-package-catalogue/issues/168) [#169](https://github.com/Mondarth/fvtt-package-catalogue/issues/169) [#172](https://github.com/Mondarth/fvtt-package-catalogue/issues/172)
+
 ## [@mondarth/fvtt-package-catalogue-v0.17.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.16.0...@mondarth/fvtt-package-catalogue-v0.17.0) (2026-11-28)
 
 ### Features
