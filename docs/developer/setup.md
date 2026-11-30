@@ -22,6 +22,23 @@ pnpm dev                                    # http://localhost:5173, in another
 
 `db:stop` stops a database; its data is kept in a volume until `docker compose -f compose.dev.yaml down -v`.
 
+## Running the worker while developing
+
+`pnpm dev` serves the catalogue alone: nothing crawls. What it queues, such as a package a lookup or a project's plan
+asks for that the catalogue does not hold, waits in `crawl_requests` until a worker takes it, so a plan says the
+catalogue is still reading until then. Run the worker against the development database to clear the queue:
+
+```shell
+cd apps/catalogue
+pnpm build                                          # the worker is built with the server
+node --env-file=.env build/worker/main.js drain     # crawls what is due now, then exits
+```
+
+`drain` does what is due and stops; `run` keeps going, as a deployment's worker does, crawling what is queued as it
+comes and refreshing the catalogue on its schedule (stop it with Ctrl+C). Either crawls the web, Foundry VTT's index
+and the manifests packages give, so a queue of many packages takes some minutes. Build again after changing the
+worker's code.
+
 ## Signing in while developing
 
 Signing in, profiles, subscriptions and payments are the accounts' (`apps/accounts`): what follows is of their

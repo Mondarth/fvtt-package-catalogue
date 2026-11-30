@@ -3,6 +3,9 @@
   close. It is one stop on the Tab key; the arrow keys move along it, Right and Left open and close a node or move into
   and out of it, Home and End go to its ends, and Enter or Space selects. Where the application gives a menu of what
   can be done with a node, a right-click, Shift+F10 or the Menu key, or the node's own "⋯" button, opens it there.
+  The node `renaming` names has its label as a text box, in place, its text chosen: Enter, or leaving it, renames the
+  node (`onRename`), unless it is empty or unchanged, and Escape leaves it as it was; either way the focus goes back to
+  the node from the keyboard.
 -->
 <script lang="ts">
   import { contextMenu, openContextMenu } from './context-menu.js';
@@ -26,6 +29,12 @@
     menu?: ((node: TreeNode) => readonly MenuItem[]) | undefined;
     /** What a node's menu is, for a screen reader and its "⋯" button, such as "Actions for Catalogue". */
     menuLabel?: (node: TreeNode) => string;
+    /** The id of the node being renamed, in place, if any. */
+    renaming?: string | null;
+    /** Renames a node, given its new name, trimmed, and not its old one. */
+    onRename?: ((node: TreeNode, name: string) => void) | undefined;
+    /** What a node's text box is, for a screen reader, such as "Name of Saved Filter 1". */
+    renameLabel?: (node: TreeNode) => string;
   }
 
   let {
@@ -36,6 +45,9 @@
     onSelect,
     menu,
     menuLabel = node => node.label,
+    renaming = $bindable(null),
+    onRename,
+    renameLabel = node => node.label,
   }: Props = $props();
 
   const open = $derived(new Set(expanded));
@@ -89,6 +101,30 @@
       anchor: tree?.querySelector<HTMLElement>(`[data-id="${CSS.escape(node.id)}"] > .row`),
     };
   }
+
+  /**
+   * Finishes renaming a node: renames it, if the name is new and not empty.
+   * @param node - The node
+   * @param name - What was entered, or nothing, to leave it as it was
+   * @param refocus - Whether the focus goes back to the node, as from the keyboard
+   */
+  function finishRenaming(node: TreeNode, name: string | undefined, refocus: boolean): void {
+    // Once: Enter's removing the text box blurs it too.
+    if (renaming !== node.id) return;
+    renaming = null;
+    const trimmed = name?.trim() ?? '';
+    if (trimmed !== '' && trimmed !== node.label) onRename?.(node, trimmed);
+    if (refocus) focus(node.id);
+  }
+
+  /**
+   * The text box a node is renamed in takes the focus, its text chosen, to be typed over.
+   * @param input - The text box
+   */
+  const chosen = (input: HTMLInputElement) => {
+    input.focus();
+    input.select();
+  };
 
   /**
    * Moves along the tree from the keyboard.
@@ -175,7 +211,30 @@
         {:else}
           <span class="caret" aria-hidden="true"></span>
         {/if}
-        <span class="label">{node.label}</span>
+        {#if node.id === renaming}
+          <input
+            class="rename"
+            value={node.label}
+            aria-label={renameLabel(node)}
+            {@attach chosen}
+            onclick={event => {
+              event.stopPropagation();
+            }}
+            onkeydown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                finishRenaming(node, event.currentTarget.value, true);
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                finishRenaming(node, undefined, true);
+              }
+            }}
+            onblur={event => {
+              finishRenaming(node, event.currentTarget.value, false);
+            }} />
+        {:else}
+          <span class="label">{node.label}</span>
+        {/if}
         {#if node.detail !== undefined}
           <span class="detail">{node.detail}</span>
         {/if}
@@ -229,6 +288,14 @@
     padding-inline-start: calc(var(--mdr-space-2) + var(--depth) * var(--mdr-space-5));
     border-radius: var(--mdr-radius-small);
     cursor: pointer;
+  }
+
+  /* As wide as the label it takes the place of may grow. */
+  .rename {
+    flex: 1;
+    min-width: 0;
+    padding: 0 var(--mdr-space-1);
+    font: inherit;
   }
 
   .row:hover {

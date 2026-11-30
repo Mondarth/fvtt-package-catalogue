@@ -36,6 +36,12 @@ updates:
         patterns: ['@commitlint/*', 'commitizen', 'cz-*', 'husky', 'lint-staged', 'jiti']
       release:
         patterns: ['semantic-release', 'semantic-release-*', '@semantic-release/*', 'conventional-changelog-*']
+      # Each runs only with its own release of the other: the browsers one installs are the ones the other drives.
+      playwright:
+        patterns: ['playwright', '@playwright/test']
+      # Storybook's addons run only with Storybook at the same version.
+      storybook:
+        patterns: ['storybook', '@storybook/*']
 
   # Python requirements of the documentation build.
   - package-ecosystem: pip

@@ -12,6 +12,20 @@ import type {
 } from '@mondarth/fvtt-package-catalogue-contract';
 import type { CheckedPackage, IndexedPackage } from '../consistency.js';
 import type { HeldPackage, IndexEntry, ListedVersion, Listing, OwnCheck } from '../refresh.js';
+import type { DeletedFilter, SavedFilter } from '../../browse.js';
+import type { Hypothetical, Plan, Project, ProjectSetup } from '../../projects.js';
+
+/** Something a user deleted, which can be restored for a while: its id, its name, and when, as an ISO time. */
+export interface Deleted {
+  readonly id: number;
+  readonly name: string;
+  readonly deletedAt: string;
+}
+
+/** A hypothetical deleted, which can be restored: with the project it is of. */
+export interface DeletedHypothetical extends Deleted {
+  readonly projectId: number;
+}
 
 /** What the catalogue holds, for the status endpoint. */
 export interface CatalogueStatus {
@@ -106,6 +120,64 @@ export interface CatalogueStore {
    * changed, delisted and archived ones too. A response made from the listing is the same while this is.
    */
   listingStamp(type?: ListingType): Promise<{ readonly count: number; readonly changedAt: Date | null }>;
+  /**
+   * Every release held of every package available, as the catalogue is browsed by: its version, the Foundry VTT
+   * versions it declares, and the game systems it declares with theirs. Its other relationships are not given: they are
+   * a release's details, asked for one at a time (`releasesOf`).
+   */
+  browseReleases(): Promise<BrowseRelease[]>;
+  /** A user's saved filters, but those deleted, in the order saved. */
+  savedFilters(userId: string): Promise<SavedFilter[]>;
+  /** Saves a filter for a user. */
+  saveFilter(userId: string, filter: { readonly name: string; readonly query: string }): Promise<SavedFilter>;
+  /** Renames a user's saved filter; false if they have no such filter. */
+  renameFilter(userId: string, id: number, name: string): Promise<boolean>;
+  /**
+   * Deletes a user's saved filter, marked, so that it can be restored, and forgets those deleted more than a day
+   * before; false if they have no such filter.
+   */
+  deleteFilter(userId: string, id: number, at: Date): Promise<boolean>;
+  /** A user's saved filters they deleted since a time, the latest deleted first. */
+  deletedFilters(userId: string, since: Date): Promise<DeletedFilter[]>;
+  /** Restores a user's saved filter they deleted since a time; false if they have no such filter deleted since. */
+  restoreFilter(userId: string, id: number, since: Date): Promise<boolean>;
+  /** A user's projects, but those deleted, each with its hypotheticals but those deleted, in the order made. */
+  projects(userId: string): Promise<Project[]>;
+  /** Makes a project for a user. */
+  createProject(userId: string, project: { readonly name: string; readonly base: ProjectSetup }): Promise<Project>;
+  /** Changes a user's project's name or base; false if they have no such project. */
+  updateProject(
+    userId: string,
+    id: number,
+    change: { readonly name?: string; readonly base?: ProjectSetup },
+  ): Promise<boolean>;
+  /**
+   * Deletes a user's project, marked, so that it can be restored, and forgets their projects and hypotheticals deleted
+   * more than a day before; false if they have no such project.
+   */
+  deleteProject(userId: string, id: number, at: Date): Promise<boolean>;
+  /** Restores a user's project they deleted since a time; false if they have no such project deleted since. */
+  restoreProject(userId: string, id: number, since: Date): Promise<boolean>;
+  /** A user's projects they deleted since a time, the latest deleted first. */
+  deletedProjects(userId: string, since: Date): Promise<Deleted[]>;
+  /** Makes a hypothetical of a user's project; undefined if they have no such project. */
+  createHypothetical(
+    userId: string,
+    projectId: number,
+    hypothetical: { readonly name: string; readonly setup: ProjectSetup },
+  ): Promise<Hypothetical | undefined>;
+  /** Changes a hypothetical of a user's project, its name or setup; false if they have no such hypothetical. */
+  updateHypothetical(
+    userId: string,
+    id: number,
+    change: { readonly name?: string; readonly setup?: ProjectSetup; readonly plan?: Plan | null },
+  ): Promise<boolean>;
+  /** Deletes a hypothetical of a user's project, marked, so that it can be restored; false if there is no such one. */
+  deleteHypothetical(userId: string, id: number, at: Date): Promise<boolean>;
+  /** Restores a hypothetical of a user's project, deleted since a time; false if there is no such one. */
+  restoreHypothetical(userId: string, id: number, since: Date): Promise<boolean>;
+  /** The hypotheticals of a user's projects, those still there, deleted since a time, the latest deleted first. */
+  deletedHypotheticals(userId: string, since: Date): Promise<DeletedHypothetical[]>;
   /** Which of these packages the catalogue does not know, in the order given. */
   unknownOf(refs: readonly PackageRef[]): Promise<PackageRef[]>;
   /** Records that a run of a worker job started, and returns its id. */
@@ -158,6 +230,23 @@ export interface IndexSaved {
 
 /** The types of package Foundry VTT's listing offers to install. */
 export type ListingType = 'module' | 'system';
+
+/** A release held, as the catalogue is browsed by it. */
+export interface BrowseRelease {
+  readonly package: PackageRef;
+  readonly version: string;
+  readonly minimum: string | null;
+  readonly verified: string | null;
+  readonly maximum: string | null;
+  /** Whether it was read from its manifest (`loaded`), not only listed: only then are its game systems known. */
+  readonly loaded: boolean;
+  /** The game systems it declares, with the versions of each it declares; none, and it works with any. */
+  readonly systems: readonly {
+    readonly id: string;
+    readonly minimum: string | null;
+    readonly maximum: string | null;
+  }[];
+}
 
 /** A package the catalogue's copy of Foundry VTT's listing offers. */
 export interface ListedEntry {

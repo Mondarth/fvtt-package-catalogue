@@ -120,7 +120,7 @@ onto the tokens, so that it keeps its theme and wears Mondarth's colours.
 [Storybook][storybook]: the page's frame, buttons, fields, checkboxes, dialogs, tables, badges, panels, notices and
 callouts, the top bar and the user navigation menu (`UserMenu`: signing in, or the user's own menu), the language
 picker, the logo, and the brand (`Brand`: the logo with "Mondarth" over the site's name, each in its colour as
-text, `color.site-text`), a page meant to be read (`Prose`: its text at a readable width, as the Terms, in an application's frame that otherwise takes the window's whole width), a tree of a hierarchy an admin manages, with a menu of what can be done with each node (`Tree`), a menu of what can be done with anything (`ContextMenu`: given to any element with the `contextMenu` attachment, `<li {@attach contextMenu(() => ({ items, label }))}>`, which opens it on a right-click, Shift+F10 or the Menu key, or opened from a "⋯" button with `openContextMenu`; one at a time, the focus going back where it was), the links at the foot of every page (`FooterLinks`: the Terms and what is stored), and the way back to another site (`ReturnLink`: its logo and "Back to …" in its colour). Each is styled with the tokens alone (`--mdr-*`), never the
+text, `color.site-text`), a page meant to be read (`Prose`: its text at a readable width, as the Terms, in an application's frame that otherwise takes the window's whole width), an application's workspace (`AppShell` with `fill`, the page filling the window below the header; `DrawerLayout`, a drawer at its start, resized by its `Splitter`, dragged or from the keyboard, shown and hidden by a `DrawerToggle` at the start of the `TopBar`, lying over the content where the layout is narrow; and `SplitPanes`, two panes sharing the rest, resizable, nested for more; each remembering its size in the browser with a `storageKey`), a list that shows its first few entries and the rest on asking, by a light bar that stays to show fewer again, its hidden controls still sent with their form, or, `scrollable`, scrolling: within its first entries' height collapsed, within `maxHeight` in full (`ExpandableList`), a tree of a hierarchy an admin manages, with a menu of what can be done with each node, a node renamed in place (`Tree`), a brief message at the foot of the window with an action such as Undo, gone by itself (`Toast`), a menu of what can be done with anything (`ContextMenu`: given to any element with the `contextMenu` attachment, `<li {@attach contextMenu(() => ({ items, label }))}>`, which opens it on a right-click, Shift+F10 or the Menu key, or opened from a "⋯" button with `openContextMenu`; one at a time, the focus going back where it was), the links at the foot of every page (`FooterLinks`: the Terms and what is stored), and the way back to another site (`ReturnLink`: its logo and "Back to …" in its colour). Each is styled with the tokens alone (`--mdr-*`), never the
 palette, and takes its words from the application, which translates them. They are native elements underneath (a
 `<button>`, an `<input>` the page writes itself, a `<dialog>`), so that a page's forms post as plain HTML forms do.
 
@@ -149,6 +149,17 @@ CSF, `<Component>.stories.ts`. The release publishes the Storybook with this doc
 [`storybook/`][storybook], where an application's own Storybook can
 compose it.
 
+An application's own components, those only it uses, are designed in its own Storybook, which starts from the same
+preview: `@mondarth/ui/storybook` gives the toolbar's theme and site, the decorator that marks the page with them, and
+the accessibility gate, and its `.storybook/preview.ts` adds the theme's CSS and its own sorting. The catalogue's,
+with the components it is browsed with (search and filters, the list, a package's entry and a release's details, and
+the whole workspace) on sample data, uses SvelteKit's framework (`@storybook/sveltekit`), so its stories have the
+app's `#lib` imports and messages, and is published at [`catalogue-storybook/`][catalogue-storybook]:
+
+```shell
+pnpm --filter @mondarth/fvtt-package-catalogue storybook   # http://localhost:6007
+```
+
 ### Testing components
 
 Every story is a test (`@storybook/addon-vitest`), run by Vitest in Chromium:
@@ -170,6 +181,7 @@ components again: they test their own routes, the components in them as they are
 A new component comes with its stories, at least one with a play function, in light and dark.
 
 [storybook]: https://mondarth.github.io/fvtt-package-catalogue/storybook/
+[catalogue-storybook]: https://mondarth.github.io/fvtt-package-catalogue/catalogue-storybook/
 [foundations]: https://mondarth.github.io/fvtt-package-catalogue/storybook/?path=/docs/foundations-introduction--docs
 [colour]: https://mondarth.github.io/fvtt-package-catalogue/storybook/?path=/docs/foundations-colour--docs
 [type]: https://mondarth.github.io/fvtt-package-catalogue/storybook/?path=/docs/foundations-type--docs

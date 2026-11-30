@@ -21,6 +21,7 @@ import {
 import { sql } from 'drizzle-orm';
 
 import type { Compatibility, ConsistencyReport } from '@mondarth/fvtt-package-catalogue-contract';
+import type { ProjectSetup } from '../../projects.js';
 import type { ListedVersion } from '../refresh.js';
 
 export const packageType = pgEnum('package_type', ['module', 'system', 'world']);
@@ -241,6 +242,61 @@ export const syncRuns = pgTable('sync_runs', {
   outcome: text({ enum: ['ok', 'failed'] }),
   error: text(),
 });
+
+/**
+ * A filter a user saved, as the catalogue is browsed: its name, and the search and filters, as the home page's URL
+ * query gives them. A filter deleted is kept a while, marked, so that its deleting can be undone.
+ */
+export const savedFilters = pgTable(
+  'saved_filters',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    /** The user's id, as the accounts give it. */
+    userId: text().notNull(),
+    name: text().notNull(),
+    /** The search and filters, as the home page's URL query, without its `?`. */
+    query: text().notNull(),
+    createdAt,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  table => [index().on(table.userId)],
+);
+
+/**
+ * A subscriber's project: its base setup, as `ProjectSetup` (lib/projects.ts) gives it. One deleted is kept a while,
+ * marked, so that its deleting can be undone, its hypotheticals with it.
+ */
+export const projects = pgTable(
+  'projects',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    /** The user's id, as the accounts give it. */
+    userId: text().notNull(),
+    name: text().notNull(),
+    base: jsonb().$type<ProjectSetup>().notNull(),
+    createdAt,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  table => [index().on(table.userId)],
+);
+
+/** A setup a project might become, which the catalogue plans the way to; one deleted is kept a while, marked. */
+export const hypotheticals = pgTable(
+  'hypotheticals',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    projectRef: integer()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    setup: jsonb().$type<ProjectSetup>().notNull(),
+    /** Its plan, the last made, if one was and it was not reset: read through `Plan`, as it may be of an older shape. */
+    plan: jsonb().$type<unknown>(),
+    createdAt,
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  table => [index().on(table.projectRef)],
+);
 
 /**
  * The accounts' and subscriptions' tables, as they were before they moved to the accounts' own database

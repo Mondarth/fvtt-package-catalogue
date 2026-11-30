@@ -1,6 +1,7 @@
 name: Build the documentation
 description: >-
-  Builds the Sphinx site in Docker, into docs/_build/html, and the shared components' Storybook into its storybook/.
+  Builds the Sphinx site in Docker, into docs/_build/html, the shared components' Storybook into its storybook/, and the
+  catalogue's own into its catalogue-storybook/.
 
 runs:
   using: composite
@@ -30,3 +31,8 @@ runs:
     - name: Build the components' Storybook
       shell: bash
       run: pnpm --filter @mondarth/ui exec storybook build --quiet -o "$GITHUB_WORKSPACE/docs/_build/html/storybook"
+    - name: Build the catalogue's Storybook
+      shell: bash
+      run: >-
+        pnpm --filter @mondarth/fvtt-package-catalogue exec storybook build --quiet
+        -o "$GITHUB_WORKSPACE/docs/_build/html/catalogue-storybook"

@@ -1,0 +1,364 @@
+import { packageKey } from '@mondarth/fvtt-package-catalogue-contract';
+import { describe, expect, it } from 'vitest';
+
+import { installOrder, planHypothetical } from '../../../src/lib/server/plan.js';
+import { mockStore } from '../support/store.js';
+
+import type { PackageRef, Release } from '@mondarth/fvtt-package-catalogue-contract';
+import type { ListedEntry } from '../../../src/lib/server/store/types.js';
+import type { ProjectSetup } from '../../../src/lib/projects.js';
+
+const AT = new Date('2026-11-30T12:00:00.000Z');
+
+/** A release read from its manifest, for Foundry VTT from a generation, needing these. */
+function release(
+  type: 'module' | 'system',
+  id: string,
+  version: string,
+  {
+    core = '13',
+    requires = [],
+    systems = [],
+    detail = 'loaded',
+    manifest = true,
+  }: {
+    core?: string;
+    requires?: readonly { id: string; minimum?: string; maximum?: string }[];
+    systems?: readonly { id: string; minimum?: string }[];
+    detail?: 'loaded' | 'listed';
+    manifest?: boolean;
+  } = {},
+): Release {
+  const relationship = (ref: PackageRef, minimum?: string, maximum?: string) => ({
+    package: ref,
+    compatibility: { ...(minimum !== undefined && { minimum }), ...(maximum !== undefined && { maximum }) },
+  });
+  return {
+    package: { type, id },
+    version,
+    compatibility: { minimum: core },
+    relationships: {
+      requires: requires.map(need => relationship({ type: 'module', id: need.id }, need.minimum, need.maximum)),
+      systems: systems.map(need => relationship({ type: 'system', id: need.id }, need.minimum)),
+      conflicts: [],
+      recommends: [],
+    },
+    ...(manifest && { versionManifest: `https://example.com/${id}/${version}/module.json` }),
+    protected: false,
+    origin: 'https://example.com',
+    detail,
+  };
+}
+
+/** The catalogue, holding these releases, and listing their packages by title. */
+function catalogue(releases: readonly Release[], titles: Readonly<Record<string, string>> = {}) {
+  const store = mockStore();
+  store.coreReleases.mockResolvedValue([
+    { version: '13.351', generation: 13, channel: 'stable' },
+    { version: '14.360', generation: 14, channel: 'stable' },
+  ]);
+  const byKey = Map.groupBy(releases, kept => packageKey(kept.package));
+  store.releasesOfEach.mockImplementation(refs =>
+    Promise.resolve(
+      new Map(
+        refs.flatMap(ref => {
+          const held = byKey.get(packageKey(ref));
+          return held === undefined ? [] : [[packageKey(ref), { releases: held, asOf: AT, unavailable: null }]];
+        }),
+      ),
+    ),
+  );
+  store.listing.mockResolvedValue(
+    [...byKey.keys()].map((key): ListedEntry => ({
+      ref: { type: key.startsWith('system') ? 'system' : 'module', id: key.slice(key.indexOf(':') + 1) },
+      title: titles[key] ?? null,
+      summary: null,
+      author: null,
+      url: null,
+      tags: [],
+      systems: [],
+      premium: false,
+      exclusive: false,
+      latest: null,
+      versions: [],
+    })),
+  );
+  return store;
+}
+
+const RELEASES = [
+  release('system', 'dnd5e', '5.1.10'),
+  release('system', 'dnd5e', '5.2.4', { core: '14' }),
+  release('system', 'pf2e', '7.4.0'),
+  release('module', 'tidy5e-sheet', '10.0.2', { systems: [{ id: 'dnd5e' }] }),
+  release('module', 'tidy5e-sheet', '10.1.0', { systems: [{ id: 'dnd5e', minimum: '5.2' }] }),
+  // Without a manifest URL for this version alone.
+  release('module', 'midi-qol', '13.0.53', { requires: [{ id: 'lib-wrapper' }], manifest: false }),
+  release('module', 'lib-wrapper', '1.12.0'),
+  release('module', 'old-module', '1.0.0'),
+];
+const TITLES = {
+  'system:dnd5e': 'D&D 5e',
+  'system:pf2e': 'Pathfinder 2e',
+  'module:tidy5e-sheet': 'Tidy 5e Sheets',
+  'module:midi-qol': 'Midi QOL',
+  'module:lib-wrapper': 'libWrapper',
+};
+
+const BASE: ProjectSetup = {
+  core: '13.351',
+  system: { id: 'dnd5e', version: '5.1.10' },
+  modules: [
+    { id: 'tidy5e-sheet', version: '10.0.2' },
+    { id: 'old-module', version: '1.0.0' },
+  ],
+};
+
+describe('a plan', () => {
+  it('is of nothing without a game system', async () => {
+    const setup = { ...BASE, system: null };
+    expect(await planHypothetical(mockStore(), BASE, setup, AT)).toEqual({
+      plannedAt: AT.toISOString(),
+      base: BASE,
+      setup,
+      outcome: { kind: 'impossible', noSystem: true, explanation: [] },
+    });
+  });
+
+  it('waits for what the catalogue does not hold, which it queues', async () => {
+    const store = catalogue(RELEASES, TITLES);
+    const setup = { ...BASE, modules: [...BASE.modules, { id: 'unheard-of', version: '1.0.0' }] };
+    const plan = await planHypothetical(store, BASE, setup, AT);
+    expect(plan.outcome).toEqual({ kind: 'pending', packages: ['unheard-of'] });
+    expect(store.requestCrawl).toHaveBeenCalled();
+  });
+
+  it('is each change from the base, in order, with why: the newest that works with what is pinned', async () => {
+    // Foundry VTT 14 pinned; Midi QOL added, pinned, needing libWrapper; Tidy 5e free; the old module removed.
+    const setup: ProjectSetup = {
+      core: '14.360',
+      system: { id: 'dnd5e', version: '5.1.10' },
+      modules: [
+        { id: 'tidy5e-sheet', version: '10.0.2' },
+        { id: 'midi-qol', version: '13.0.53' },
+      ],
+      pinned: ['core', 'module:midi-qol'],
+      removed: ['old-module'],
+    };
+    const plan = await planHypothetical(catalogue(RELEASES, TITLES), BASE, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    const { steps, versions } = plan.outcome;
+    expect(steps.slice(0, 2)).toEqual([
+      { key: 'core', title: 'Foundry VTT', base: '13.351', planned: '14.360', why: 'pinned', manifest: null },
+      {
+        key: 'system:dnd5e',
+        title: 'D&D 5e',
+        base: '5.1.10',
+        planned: '5.2.4',
+        why: 'newest',
+        manifest: 'https://example.com/dnd5e/5.2.4/module.json',
+      },
+    ]);
+    expect(steps).toContainEqual({
+      key: 'module:lib-wrapper',
+      title: 'libWrapper',
+      base: null,
+      planned: '1.12.0',
+      why: 'required',
+      by: 'Midi QOL',
+      manifest: 'https://example.com/lib-wrapper/1.12.0/module.json',
+    });
+    expect(steps).toContainEqual(
+      expect.objectContaining({ key: 'module:midi-qol', base: null, why: 'pinned', manifest: null }),
+    );
+    expect(steps).toContainEqual(
+      expect.objectContaining({ key: 'module:tidy5e-sheet', base: '10.0.2', planned: '10.1.0', why: 'newest' }),
+    );
+    // What goes, last; what it requires, before a module.
+    expect(steps.at(-1)).toEqual({
+      key: 'module:old-module',
+      title: 'old-module',
+      base: '1.0.0',
+      planned: null,
+      why: 'removed',
+      manifest: null,
+    });
+    const at = (key: string) => steps.findIndex(step => step.key === key);
+    expect(at('module:lib-wrapper')).toBeLessThan(at('module:midi-qol'));
+    expect(versions).toEqual({
+      core: '14.360',
+      system: '5.2.4',
+      'module:tidy5e-sheet': '10.1.0',
+      'module:midi-qol': '13.0.53',
+      'module:lib-wrapper': '1.12.0',
+    });
+  });
+
+  it('has nothing to change where the base is already the best fit', async () => {
+    const base: ProjectSetup = {
+      core: '14.360',
+      system: { id: 'dnd5e', version: '5.2.4' },
+      modules: [{ id: 'lib-wrapper', version: '1.12.0' }],
+    };
+    const plan = await planHypothetical(catalogue(RELEASES, TITLES), base, base, AT);
+    expect(plan.outcome).toEqual({
+      kind: 'ready',
+      steps: [],
+      versions: { core: '14.360', system: '5.2.4', 'module:lib-wrapper': '1.12.0' },
+    });
+  });
+
+  it('removes the base’s game system where the hypothetical has another', async () => {
+    const setup: ProjectSetup = { ...BASE, system: { id: 'pf2e', version: '7.4.0' }, modules: [], removed: [] };
+    const base: ProjectSetup = { ...BASE, modules: [] };
+    const plan = await planHypothetical(catalogue(RELEASES, TITLES), base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error('Not planned');
+    expect(plan.outcome.steps.map(step => [step.key, step.base, step.planned, step.why])).toEqual([
+      ['core', '13.351', '14.360', 'newest'],
+      ['system:dnd5e', '5.1.10', null, 'removed'],
+      ['system:pf2e', null, '7.4.0', 'newest'],
+    ]);
+  });
+
+  it('says why there is none, by the packages’ titles', async () => {
+    // Tidy 5e Sheets is for D&D 5e alone, but Pathfinder 2e is pinned.
+    const setup: ProjectSetup = {
+      ...BASE,
+      system: { id: 'pf2e', version: '7.4.0' },
+      modules: [{ id: 'tidy5e-sheet', version: '10.0.2' }],
+      pinned: ['system'],
+      removed: ['old-module'],
+    };
+    const plan = await planHypothetical(catalogue(RELEASES, TITLES), BASE, setup, AT);
+    if (plan.outcome.kind !== 'impossible') throw new Error(`Planned: ${JSON.stringify(plan.outcome)}`);
+    expect(plan.outcome.noSystem).toBe(false);
+    expect(plan.outcome.explanation.join('\n')).toContain('Tidy 5e Sheets');
+  });
+
+  it('names Foundry VTT, where it is why there is none', async () => {
+    // D&D 5e 5.2.4 runs on Foundry VTT 14, but 13 is pinned.
+    const setup: ProjectSetup = {
+      ...BASE,
+      system: { id: 'dnd5e', version: '5.2.4' },
+      modules: [],
+      pinned: ['core', 'system'],
+      removed: ['tidy5e-sheet', 'old-module'],
+    };
+    const plan = await planHypothetical(catalogue(RELEASES, TITLES), BASE, setup, AT);
+    if (plan.outcome.kind !== 'impossible') throw new Error(`Planned: ${JSON.stringify(plan.outcome)}`);
+    expect(plan.outcome.explanation.join('\n')).toContain('Foundry VTT');
+  });
+
+  it('marks a version planned older than the base’s, as going back', async () => {
+    // Midi QOL 12, pinned, needs libWrapper 1.11 at most; the base has 1.12.0.
+    const releases = [
+      ...RELEASES,
+      release('module', 'lib-wrapper', '1.11.0'),
+      release('module', 'midi-qol', '12.0.0', { requires: [{ id: 'lib-wrapper', maximum: '1.11.0' }] }),
+    ];
+    const base: ProjectSetup = { ...BASE, modules: [{ id: 'lib-wrapper', version: '1.12.0' }] };
+    const setup: ProjectSetup = {
+      ...base,
+      modules: [...base.modules, { id: 'midi-qol', version: '12.0.0' }],
+      pinned: ['module:midi-qol'],
+      removed: [],
+    };
+    const plan = await planHypothetical(catalogue(releases, TITLES), base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    expect(plan.outcome.steps.find(step => step.key === 'module:lib-wrapper')).toMatchObject({
+      base: '1.12.0',
+      planned: '1.11.0',
+      older: true,
+    });
+    // Why: the chain from what is pinned to it.
+    const because = plan.outcome.steps.find(step => step.key === 'module:lib-wrapper')?.because ?? [];
+    expect(because.join('\n')).toContain('Midi QOL');
+    expect(because.join('\n')).toContain('libWrapper');
+    // Newer, or new, is not.
+    expect(plan.outcome.steps.find(step => step.key === 'core')?.older).toBeUndefined();
+    expect(plan.outcome.steps.find(step => step.key === 'module:midi-qol')?.older).toBeUndefined();
+  });
+
+  it('says why a version not the newest was chosen, and nothing more of the newest, or one pinned', async () => {
+    // Midi QOL 12, pinned, needs libWrapper 1.11 at most, though 1.12.0 is the newest.
+    const releases = [
+      ...RELEASES,
+      release('module', 'lib-wrapper', '1.11.0'),
+      release('module', 'lib-wrapper', '1.13.0-beta.1'),
+      release('module', 'midi-qol', '12.0.0', { requires: [{ id: 'lib-wrapper', maximum: '1.11.0' }] }),
+    ];
+    const base: ProjectSetup = { ...BASE, modules: [] };
+    const setup: ProjectSetup = {
+      ...base,
+      modules: [{ id: 'midi-qol', version: '12.0.0' }],
+      pinned: ['module:midi-qol'],
+      removed: [],
+    };
+    const plan = await planHypothetical(catalogue(releases, TITLES), base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    const step = (key: string) =>
+      plan.outcome.kind === 'ready' ? plan.outcome.steps.find(kept => kept.key === key) : undefined;
+    // Its newest, but a pre-release, the plan does not choose.
+    expect(step('module:lib-wrapper')).toMatchObject({ planned: '1.11.0', newer: '1.12.0' });
+    expect(step('module:lib-wrapper')?.because?.join('\n')).toContain('Midi QOL');
+    expect(step('module:midi-qol')?.newer).toBeUndefined();
+    expect(step('module:midi-qol')?.because).toBeUndefined();
+    expect(step('system:dnd5e')?.newer).toBeUndefined();
+  });
+
+  it('says nothing holds a version back that goes back only to have newer versions of the rest', async () => {
+    // Alpha 2, the newest, needs Beta 1 at most; Alpha 1 works with Beta 2, the base's. Beta listed first, the
+    // resolver settles Alpha first, at its newest, and Beta goes back, though it could be kept.
+    const releases = [
+      ...RELEASES,
+      release('module', 'alpha', '1.0.0'),
+      release('module', 'alpha', '2.0.0', { requires: [{ id: 'beta', maximum: '1.0.0' }] }),
+      release('module', 'beta', '1.0.0'),
+      release('module', 'beta', '2.0.0'),
+    ];
+    const base: ProjectSetup = {
+      ...BASE,
+      modules: [
+        { id: 'beta', version: '2.0.0' },
+        { id: 'alpha', version: '1.0.0' },
+      ],
+    };
+    const plan = await planHypothetical(catalogue(releases, TITLES), base, { ...base, pinned: [], removed: [] }, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    const back = plan.outcome.steps.filter(step => step.older === true);
+    expect(back.map(step => [step.key, step.base, step.planned])).toEqual([['module:beta', '2.0.0', '1.0.0']]);
+    // Kept at 2.0.0, there is a setup, with Alpha 1: nothing holds it back.
+    expect(back[0]?.because).toEqual([]);
+  });
+
+  it('prefers, but does not require, the versions of the game system a module declares', async () => {
+    // Tidy 5e 10.1.0 declares D&D 5e 5.2 or later; 5.1.10 is pinned, yet it is planned, as Foundry VTT would run it.
+    const setup: ProjectSetup = {
+      ...BASE,
+      modules: [{ id: 'tidy5e-sheet', version: '10.1.0' }],
+      pinned: ['system', 'module:tidy5e-sheet'],
+      removed: ['old-module'],
+    };
+    const plan = await planHypothetical(catalogue(RELEASES, TITLES), BASE, setup, AT);
+    expect(plan.outcome.kind).toBe('ready');
+  });
+
+  it('waits for manifests the catalogue has not read, which the answer depends on', async () => {
+    const releases = [
+      ...RELEASES.filter(kept => kept.package.id !== 'lib-wrapper'),
+      release('module', 'lib-wrapper', '1.12.0', { detail: 'listed' }),
+    ];
+    const setup: ProjectSetup = { ...BASE, modules: [{ id: 'midi-qol', version: '13.0.53' }], removed: ['old-module'] };
+    const plan = await planHypothetical(catalogue(releases, TITLES), BASE, setup, AT);
+    expect(plan.outcome).toEqual({ kind: 'pending', packages: ['libWrapper 1.12.0'] });
+  });
+});
+
+describe('the order to install modules', () => {
+  it('is each after those it requires, else as given, even where they require each other', () => {
+    const a = release('module', 'a', '1', { requires: [{ id: 'b' }] });
+    const b = release('module', 'b', '1', { requires: [{ id: 'a' }] });
+    const c = release('module', 'c', '1', { requires: [{ id: 'elsewhere' }] });
+    expect(installOrder([c, a, b]).map(module => module.package.id)).toEqual(['c', 'b', 'a']);
+  });
+});

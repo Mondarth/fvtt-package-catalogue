@@ -21,12 +21,15 @@
     signIn: TopBarLink;
     /** What goes between the menu and the user menu, such as the language picker. */
     children?: Snippet;
+    /** What goes at the bar's start, before the menu, such as a `DrawerToggle`. */
+    start?: Snippet | undefined;
   }
 
-  let { label, links = [], account, signIn, children }: Props = $props();
+  let { label, links = [], account, signIn, children, start }: Props = $props();
 </script>
 
 <nav aria-label={label}>
+  {#if start}<div class="start">{@render start()}</div>{/if}
   <ul class="menu">
     {#each links as link (link.href)}
       <li><a href={link.href}>{link.label}</a></li>
@@ -53,6 +56,10 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .start {
+    margin-inline-end: auto;
   }
 
   .menu a {

@@ -1,0 +1,135 @@
+<script module lang="ts">
+  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { expect, fn, userEvent, waitFor } from 'storybook/test';
+
+  import { ENTRIES, loadSample, samplePage } from '../../../../tests/support/browse-samples.js';
+  import PackageList from './PackageList.svelte';
+
+  /** The catalogue's list: the packages that meet the search and filters, and how many do. */
+  /** A page loader that fails the first time it is asked, and answers after. */
+  function failingOnce() {
+    let calls = 0;
+    return (page: number) =>
+      ++calls === 1 ? Promise.reject(new Error('Unreachable')) : Promise.resolve(samplePage(page, 2));
+  }
+
+  const { Story } = defineMeta({
+    title: 'Browse/PackageList',
+    component: PackageList,
+    tags: ['autodocs'],
+    args: { entries: ENTRIES, total: 1234, loadDetails: loadSample() },
+  });
+</script>
+
+<Story
+  name="Packages found"
+  play={async ({ canvas }) => {
+    const list = canvas.getByRole('region', { name: 'Packages' });
+    await expect(canvas.getByRole('status')).toHaveTextContent('1,234 found');
+    await expect(list.querySelectorAll('article')).toHaveLength(ENTRIES.length);
+    await expect(canvas.getAllByRole('heading', { level: 3 })).toHaveLength(ENTRIES.length);
+    // One page, and so no way to others.
+    await expect(canvas.queryByRole('navigation', { name: 'Pages' })).toBeNull();
+  }} />
+
+<Story
+  name="Scrolling on"
+  args={{
+    entries: samplePage(1).entries,
+    total: 12,
+    pages: 3,
+    query: 'q=dice',
+    loadPage: fn((page: number) => Promise.resolve(samplePage(page))),
+  }}
+  play={async ({ canvas, canvasElement, args }) => {
+    // As its end comes into sight, the next page is added, and so on to the last, when there is no more to ask for.
+    const scroller = canvasElement.querySelector('[data-testid="scroller"]');
+    if (!(scroller instanceof HTMLElement)) throw new Error('No scroller');
+    const titles = () => canvas.getAllByRole('heading', { level: 3 }).length;
+    await expect(titles()).toBe(4);
+    scroller.scrollTop = scroller.scrollHeight;
+    await waitFor(() => expect(titles()).toBe(8));
+    scroller.scrollTop = scroller.scrollHeight;
+    await waitFor(() => expect(titles()).toBe(12));
+    await expect(args.loadPage).toHaveBeenCalledWith(2);
+    await expect(args.loadPage).toHaveBeenCalledWith(3);
+    await expect(canvas.queryByRole('link', { name: 'More packages' })).toBeNull();
+  }}>
+  {#snippet template(args)}
+    <div data-testid="scroller" style:height="300px" style:overflow="auto">
+      <PackageList {...args} />
+    </div>
+  {/snippet}
+</Story>
+
+<Story
+  name="More from the keyboard"
+  args={{
+    entries: samplePage(1, 2).entries,
+    total: 8,
+    pages: 2,
+    loadPage: fn((page: number) => Promise.resolve(samplePage(page, 2))),
+  }}
+  play={async ({ canvas, args }) => {
+    // Out of sight at the foot of the list, its link adds the next page where it is, as scrolling to it would.
+    const link = canvas.getByRole('link', { name: 'More packages' });
+    await expect(link).toHaveAttribute('href', '/?page=2');
+    await expect(args.loadPage).not.toHaveBeenCalled();
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await waitFor(() => expect(canvas.getAllByRole('heading', { level: 3 })).toHaveLength(8));
+    await expect(args.loadPage).toHaveBeenCalledTimes(1);
+    await expect(canvas.queryByRole('navigation', { name: 'Pages' })).toBeNull();
+  }}>
+  {#snippet template(args)}
+    <div style:height="200px" style:overflow="auto"><PackageList {...args} /></div>
+  {/snippet}
+</Story>
+
+<Story
+  name="Failing to scroll on, then tried again"
+  args={{ entries: samplePage(1, 2).entries, total: 8, pages: 2, loadPage: failingOnce() }}
+  play={async ({ canvas }) => {
+    // Its end in sight, the next page is asked for at once: failing, it says so, and asks no more until told to.
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('More packages could not be loaded.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(canvas.getAllByRole('heading', { level: 3 })).toHaveLength(8));
+  }} />
+
+<Story
+  name="Page by page"
+  args={{ page: 2, pages: 3, query: 'q=dice&tag=dice' }}
+  play={async ({ canvas }) => {
+    // Without a way to ask for pages, as without JavaScript, its links go from page to page, keeping the search.
+    await expect(canvas.getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/?q=dice&tag=dice');
+    await expect(canvas.getByRole('link', { name: 'More packages' })).toHaveAttribute(
+      'href',
+      '/?q=dice&tag=dice&page=3',
+    );
+    // Followed, it goes there, as a link does.
+    const link = canvas.getByRole('link', { name: 'More packages' });
+    let prevented: boolean | undefined;
+    link.addEventListener('click', event => {
+      prevented = event.defaultPrevented;
+      event.preventDefault();
+    });
+    link.click();
+    await expect(prevented).toBe(false);
+  }} />
+
+<Story
+  name="The last page"
+  args={{ page: 2, pages: 2 }}
+  play={async ({ canvas }) => {
+    // The first page's address is the home page's own; there is no more.
+    await expect(canvas.getByRole('link', { name: 'Previous' })).toHaveAttribute('href', '/');
+    await expect(canvas.queryByRole('link', { name: 'More packages' })).toBeNull();
+  }} />
+
+<Story
+  name="None found"
+  args={{ entries: [], total: 0 }}
+  play={async ({ canvas }) => {
+    await expect(canvas.getByRole('status')).toHaveTextContent('0 found');
+    await expect(canvas.getByText('No package meets the search and filters.')).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Clear all' })).toHaveAttribute('href', '/');
+  }} />

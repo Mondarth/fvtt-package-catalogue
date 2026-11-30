@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -8,6 +10,8 @@ import { devPatreonProvider } from './src/lib/server/accounts/dev-patreon.js';
 import { devProvider } from './src/lib/server/accounts/dev-provider.js';
 
 import type { Plugin } from 'vite';
+
+const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8')) as { version: string };
 
 /**
  * A stand-in sign-in provider, with made-up users to sign in as, and a stand-in Patreon, on the development server
@@ -41,6 +45,8 @@ export default defineConfig({
   // Beside the catalogue's development server, on 5173. Browsers share cookies between a host's ports, so that one
   // sign-in serves both, as one cookie on the parent domain does in production.
   server: { port: 5174, strictPort: true },
+  // The accounts' version, which the release sets in package.json, shown at the foot of every page.
+  define: { __ACCOUNTS_VERSION__: JSON.stringify(version) },
   test: {
     expect: { requireAssertions: true },
     coverage: {
@@ -81,6 +87,11 @@ export default defineConfig({
           environment: 'node',
           include: ['tests/unit/**/*.test.ts'],
           exclude: ['tests/unit/**/*.svelte.test.ts'],
+          // A test file's first database starts PostgreSQL in-process (tests/unit/support/pglite.ts), which takes
+          // seconds, the more on a CI runner busy with every package's tests at once; the rest are clones of it.
+          hookTimeout: 30_000,
+          // A test that does much in its database, on such a runner, may outlast the default five seconds.
+          testTimeout: 20_000,
         },
       },
       {
