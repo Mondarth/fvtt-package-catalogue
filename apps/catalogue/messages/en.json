@@ -247,5 +247,11 @@
   "plan_older": "Packages this plan moves back to an older version than the base has: {count}. Each marked row says why it goes back.",
   "plan_older_callout": "{title} goes back from {base} in the base to {planned}.",
   "plan_older_why": "Why it goes back",
-  "plan_older_preferred": "{base} could be kept, but only with older versions of other packages: the plan prefers the newest of the rest."
+  "plan_older_preferred": "{base} could be kept, but only with older versions of other packages: the plan prefers the newest of the rest.",
+  "plan_chosen_why": "Why it was chosen",
+  "plan_reason_removed": "The base has this package, but the hypothetical doesn't, so the plan removes it.",
+  "plan_reason_pinned": "The hypothetical pins {version}, so the plan keeps it.",
+  "plan_reason_newest": "{version} is the newest version the catalogue knows, and it works with the rest.",
+  "plan_reason_not_newer": "{newer}, the newest, cannot be had with the rest:",
+  "plan_reason_newer_preferred": "{newer}, the newest, could be had, but only with older versions of other packages: the plan prefers the newest of the rest."
 }

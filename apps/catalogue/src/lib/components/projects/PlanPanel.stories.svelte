@@ -37,15 +37,30 @@
     // Each change, with why, its versions, and what installs it.
     const rows = canvas.getAllByRole('row');
     await expect(rows).toHaveLength(6);
-    await expect(rows[1]).toHaveTextContent(/Foundry VTT\s*Pinned in the hypothetical\s*13\.351\s*14\.360/);
+    const cells = (at: number) => [...(rows[at]?.children ?? [])].map(cell => cell.textContent.trim());
+    await expect(cells(1).slice(1, 3)).toEqual(['13.351', '14.360']);
+    await expect(rows[1]).toHaveTextContent('Pinned in the hypothetical');
     await expect(rows[2]).toHaveTextContent('The newest that works with the rest');
-    await expect(rows[3]).toHaveTextContent(/libWrapper\s*Needed by Midi QOL\s*Not in the base\s*1\.12\.0/);
+    await expect(rows[3]).toHaveTextContent('Needed by Midi QOL');
+    await expect(cells(3).slice(1, 3)).toEqual(['Not in the base', '1.12.0']);
     await expect(rows[4]).toHaveTextContent('Needed by a module in the plan');
-    await expect(rows[5]).toHaveTextContent(/An old module\s*Not in the hypothetical\s*1\.0\.0\s*Remove/);
+    await expect(rows[5]).toHaveTextContent('Not in the hypothetical');
+    await expect(cells(5).slice(1, 3)).toEqual(['1.0.0', 'Remove']);
     await expect(canvas.getByRole('link', { name: /dnd5e.*system\.json/ })).toHaveAttribute(
       'rel',
       'external noreferrer',
     );
+    // Every row says why it was chosen, as it opens.
+    const whys = canvas.getAllByText('Why it was chosen');
+    await expect(whys).toHaveLength(5);
+    for (const why of whys) await userEvent.click(why);
+    await expect(rows[1]).toHaveTextContent('The hypothetical pins 14.360, so the plan keeps it.');
+    await expect(rows[2]).toHaveTextContent('5.2.4 is the newest version the catalogue knows');
+    await expect(rows[3]).toHaveTextContent(
+      /1\.13\.0, the newest, cannot be had with the rest:\s*Midi QOL 13\.0\.53 needs/,
+    );
+    await expect(rows[4]).toHaveTextContent('2.0.0, the newest, could be had, but only with older versions');
+    await expect(rows[5]).toHaveTextContent('the plan removes it');
     await userEvent.click(canvas.getByRole('button', { name: 'Plan again' }));
     await expect(args.onPlan).toHaveBeenCalled();
     await userEvent.click(canvas.getByRole('button', { name: 'Reset' }));

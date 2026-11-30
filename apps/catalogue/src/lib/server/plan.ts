@@ -7,7 +7,15 @@
  * why; where the answer depends on releases whose manifests the catalogue has not read, it is pending until it has.
  */
 import { packageKey } from '@mondarth/fvtt-package-catalogue-contract';
-import { CORE, englishMessages, explain, explanationText, foundryOrder, resolve } from '@mondarth/fvtt-resolver';
+import {
+  CORE,
+  englishMessages,
+  explain,
+  explanationText,
+  foundryOrder,
+  looksLikePrerelease,
+  resolve,
+} from '@mondarth/fvtt-resolver';
 
 import { PIN_CORE, PIN_SYSTEM, pinModule } from '../projects.js';
 import { browseIndex } from './browse.js';
@@ -167,19 +175,41 @@ export async function planHypothetical(
     steps.push({ key, title: titleOf(key), base: module.version, planned: null, why: 'removed', manifest: null });
   }
 
-  // A version planned older than the base's goes back: it is marked, to be warned of, with why the base's cannot be
-  // kept, as the resolver explains a setup with it pinned too.
-  const marked = steps.map(step => {
-    if (step.base === null || step.planned === null || foundryOrder.compare(step.planned, step.base) >= 0) return step;
-    const keeping = resolve(gathered.universe, {
+  /**
+   * Why a version cannot be had, with the rest, as the resolver explains a setup with it pinned too: none if it can.
+   * @param key - The package
+   * @param version - The version
+   * @returns Why, one sentence to a line
+   */
+  const whyNot = (key: string, version: string): string[] => {
+    const having = resolve(gathered.universe, {
       ...requirements,
-      pins: [...pins.filter(pin => pin.package !== step.key), { package: step.key, version: step.base }],
+      pins: [...pins.filter(pin => pin.package !== key), { package: key, version }],
     });
-    return {
-      ...step,
-      older: true,
-      because: keeping.ok || 'needs' in keeping ? [] : explanationOf(keeping.failure),
-    };
+    return having.ok || 'needs' in having ? [] : explanationOf(having.failure);
+  };
+  /** The newest version the catalogue knows of a package, but pre-releases, as a plan may choose it. */
+  const newestOf = (key: string): string | undefined => {
+    const known =
+      key === CORE
+        ? gathered.universe.core.filter(release => release.channel === 'stable').map(release => release.version)
+        : gathered.universe.releases
+            .filter(release => packageKey(release.package) === key && !looksLikePrerelease(release.version))
+            .map(release => release.version);
+    return known.sort((a, b) => foundryOrder.compare(b, a))[0];
+  };
+
+  // Each change says why it was chosen: one older than the base's goes back, and is warned of, with why the base's
+  // cannot be kept; another, not pinned nor the newest, with why the newest cannot be had.
+  const marked = steps.map((step): PlanStep => {
+    const { base, planned } = step;
+    if (planned === null) return step;
+    if (base !== null && foundryOrder.compare(planned, base) < 0)
+      return { ...step, older: true, because: whyNot(step.key, base) };
+    if (step.why === 'pinned') return step;
+    const newest = newestOf(step.key);
+    if (newest === undefined || foundryOrder.compare(newest, planned) <= 0) return step;
+    return { ...step, newer: newest, because: whyNot(step.key, newest) };
   });
 
   const versions: Record<string, string> = { [PIN_CORE]: found.core, [PIN_SYSTEM]: found.system.version };

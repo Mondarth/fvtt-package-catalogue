@@ -120,11 +120,14 @@ export const PlanStep = z.object({
   /** Whether the version planned is older than the base's: the plan goes back, which it warns of. */
   older: z.boolean().optional(),
   /**
-   * For a version older than the base's, why the base's cannot be kept, in the resolver's words, one sentence to a line,
-   * from what is pinned or required to the version; none if it could be, and the plan goes back only to have newer
-   * versions of the rest.
+   * Why the version planned was chosen, in the resolver's words, one sentence to a line, from what is pinned or required
+   * to the version: for one older than the base's, why the base's cannot be kept; for another, not the newest, why the
+   * newest (`newer`) cannot be had. None where nothing holds it back, and it was chosen only to have newer versions of
+   * the rest; or where it is pinned, or the newest, which says why itself.
    */
   because: z.array(z.string().max(2000)).max(200).optional(),
+  /** The newest version the catalogue knows, where the version planned is not it, and is not pinned. */
+  newer: z.string().max(128).optional(),
 });
 export type PlanStep = z.infer<typeof PlanStep>;
 

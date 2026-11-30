@@ -279,6 +279,33 @@ describe('a plan', () => {
     expect(plan.outcome.steps.find(step => step.key === 'module:midi-qol')?.older).toBeUndefined();
   });
 
+  it('says why a version not the newest was chosen, and nothing more of the newest, or one pinned', async () => {
+    // Midi QOL 12, pinned, needs libWrapper 1.11 at most, though 1.12.0 is the newest.
+    const releases = [
+      ...RELEASES,
+      release('module', 'lib-wrapper', '1.11.0'),
+      release('module', 'lib-wrapper', '1.13.0-beta.1'),
+      release('module', 'midi-qol', '12.0.0', { requires: [{ id: 'lib-wrapper', maximum: '1.11.0' }] }),
+    ];
+    const base: ProjectSetup = { ...BASE, modules: [] };
+    const setup: ProjectSetup = {
+      ...base,
+      modules: [{ id: 'midi-qol', version: '12.0.0' }],
+      pinned: ['module:midi-qol'],
+      removed: [],
+    };
+    const plan = await planHypothetical(catalogue(releases, TITLES), base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    const step = (key: string) =>
+      plan.outcome.kind === 'ready' ? plan.outcome.steps.find(kept => kept.key === key) : undefined;
+    // Its newest, but a pre-release, the plan does not choose.
+    expect(step('module:lib-wrapper')).toMatchObject({ planned: '1.11.0', newer: '1.12.0' });
+    expect(step('module:lib-wrapper')?.because?.join('\n')).toContain('Midi QOL');
+    expect(step('module:midi-qol')?.newer).toBeUndefined();
+    expect(step('module:midi-qol')?.because).toBeUndefined();
+    expect(step('system:dnd5e')?.newer).toBeUndefined();
+  });
+
   it('says nothing holds a version back that goes back only to have newer versions of the rest', async () => {
     // Alpha 2, the newest, needs Beta 1 at most; Alpha 1 works with Beta 2, the base's. Beta listed first, the
     // resolver settles Alpha first, at its newest, and Beta goes back, though it could be kept.

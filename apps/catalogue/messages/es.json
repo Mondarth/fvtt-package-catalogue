@@ -247,5 +247,11 @@
   "plan_older": "Paquetes que este plan lleva a una versión más antigua que la de la base: {count}. Cada fila marcada dice por qué retrocede.",
   "plan_older_callout": "{title} vuelve de {base} en la base a {planned}.",
   "plan_older_why": "Por qué retrocede",
-  "plan_older_preferred": "{base} podría conservarse, pero solo con versiones más antiguas de otros paquetes: el plan prefiere las más recientes del resto."
+  "plan_older_preferred": "{base} podría conservarse, pero solo con versiones más antiguas de otros paquetes: el plan prefiere las más recientes del resto.",
+  "plan_chosen_why": "Por qué se eligió",
+  "plan_reason_removed": "La hipótesis no tiene este paquete, que la base sí tiene, así que el plan lo quita.",
+  "plan_reason_pinned": "La hipótesis fija {version}, así que el plan lo conserva.",
+  "plan_reason_newest": "{version} es la versión más reciente que conoce el catálogo, y funciona con el resto.",
+  "plan_reason_not_newer": "{newer}, la más reciente, no puede tenerse con el resto:",
+  "plan_reason_newer_preferred": "{newer}, la más reciente, podría tenerse, pero solo con versiones más antiguas de otros paquetes: el plan prefiere las más recientes del resto."
 }

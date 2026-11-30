@@ -54,6 +54,32 @@
   }
 </script>
 
+{#snippet reasons(step: PlanStep)}
+  {@const because = step.because ?? []}
+  {#if step.planned === null}
+    <p>{m.plan_reason_removed()}</p>
+  {:else if step.older === true}
+    {#if because.length > 0}{@render chain(because)}{:else}<p>
+        {m.plan_older_preferred({ base: step.base ?? '' })}
+      </p>{/if}
+  {:else if step.why === 'pinned'}
+    <p>{m.plan_reason_pinned({ version: step.planned })}</p>
+  {:else if step.newer === undefined}
+    <p>{m.plan_reason_newest({ version: step.planned })}</p>
+  {:else if because.length > 0}
+    <p>{m.plan_reason_not_newer({ newer: step.newer })}</p>
+    {@render chain(because)}
+  {:else}
+    <p>{m.plan_reason_newer_preferred({ newer: step.newer })}</p>
+  {/if}
+{/snippet}
+
+{#snippet chain(lines: readonly string[])}
+  <ul>
+    {#each lines as line, at (at)}<li>{line}</li>{/each}
+  </ul>
+{/snippet}
+
 <section class="plan" aria-labelledby="{id}-heading">
   <h3 id="{id}-heading">{m.plan_heading()}</h3>
   {#if plan === null}
@@ -85,20 +111,12 @@
                 <th scope="row">
                   <span class="name">{step.title}</span>
                   <span class="why">{why(step)}</span>
-                  {#if step.older === true}
-                    <span class="older">{m.plan_why_older()}</span>
-                    <!-- Why the base's version cannot be kept: the resolver's chain, from what holds it back. -->
-                    <details class="because">
-                      <summary>{m.plan_older_why()}</summary>
-                      {#if step.because !== undefined && step.because.length > 0}
-                        <ul>
-                          {#each step.because as line, at (at)}<li>{line}</li>{/each}
-                        </ul>
-                      {:else}
-                        <p>{m.plan_older_preferred({ base: step.base ?? '' })}</p>
-                      {/if}
-                    </details>
-                  {/if}
+                  {#if step.older === true}<span class="older">{m.plan_why_older()}</span>{/if}
+                  <!-- Why this version: the resolver's chain, from what holds it back, where something does. -->
+                  <details class="because">
+                    <summary>{step.older === true ? m.plan_older_why() : m.plan_chosen_why()}</summary>
+                    {@render reasons(step)}
+                  </details>
                 </th>
                 <td>
                   {#if step.base === null}<span class="note">{m.plan_not_in_base()}</span>{:else}{step.base}{/if}
@@ -214,6 +232,10 @@
   .because summary {
     color: var(--mdr-color-text-muted);
     cursor: pointer;
+  }
+
+  .because p {
+    margin-block-start: var(--mdr-space-1);
   }
 
   .because ul {
