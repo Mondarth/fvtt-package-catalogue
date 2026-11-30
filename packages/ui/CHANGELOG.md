@@ -1,3 +1,25 @@
+## [@mondarth/ui-v0.6.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.5.0...@mondarth/ui-v0.6.0) (2026-11-30)
+
+### Features
+
+* **ui:** add a list that shows its first entries and the rest on asking ([b8122c2](https://github.com/Mondarth/fvtt-package-catalogue/commit/b8122c2d4b203e96d6576728fcb56c46c5d52e6c))
+* **ui:** add a resizable drawer and panes for an app's workspace ([b5c8e05](https://github.com/Mondarth/fvtt-package-catalogue/commit/b5c8e05ee646c1518ea715ef7cef551833c775a8))
+* **ui:** add a warning mark, with a callout of what is wrong ([cf68fa3](https://github.com/Mondarth/fvtt-package-catalogue/commit/cf68fa34aad88c84b3eb9b34a37365886516b7cc))
+* **ui:** rename a tree's node in place, and show a toast ([815bd84](https://github.com/Mondarth/fvtt-package-catalogue/commit/815bd84ae35fa09532e6d48cfe8c118d35625da0))
+* **ui:** share the Storybook preview with the apps' own Storybooks ([f270e27](https://github.com/Mondarth/fvtt-package-catalogue/commit/f270e27433070bd2d8f03e1ccbb4cc51745b42eb))
+* **ui:** show the site's version at the foot of every page ([57c779a](https://github.com/Mondarth/fvtt-package-catalogue/commit/57c779a882b7459045e2b3aad6b6e857dee6bfc1))
+
+### Bug Fixes
+
+* **ui:** keep a filled page from painting over the footer ([61e4a93](https://github.com/Mondarth/fvtt-package-catalogue/commit/61e4a93cbdb6268d097237e745bfe33f3c2aca26))
+* **ui:** let a filled page hold notices above its workspace ([8e1f6ca](https://github.com/Mondarth/fvtt-package-catalogue/commit/8e1f6ca7be8d0ba5d4b191f9322991e63e7c8be3))
+* **ui:** stop the expandable list measuring what it sizes ([f9e571c](https://github.com/Mondarth/fvtt-package-catalogue/commit/f9e571c947114e833102a838bbb49717b616010d))
+
+### Build System
+
+* **deps-dev:** Bump @types/node from 24.19.2 to 24.19.4 ([81019fd](https://github.com/Mondarth/fvtt-package-catalogue/commit/81019fd5f29e7e9f9fa1282631b856207b5b738c))
+* **repo:** take Dependabot's updates, with what each needs ([f78f446](https://github.com/Mondarth/fvtt-package-catalogue/commit/f78f44660c64a1e19c64940aafebc26ab1753599)), closes [#166](https://github.com/Mondarth/fvtt-package-catalogue/issues/166) [#167](https://github.com/Mondarth/fvtt-package-catalogue/issues/167) [#168](https://github.com/Mondarth/fvtt-package-catalogue/issues/168) [#169](https://github.com/Mondarth/fvtt-package-catalogue/issues/169) [#172](https://github.com/Mondarth/fvtt-package-catalogue/issues/172)
+
 ## [@mondarth/ui-v0.5.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.4.0...@mondarth/ui-v0.5.0) (2026-11-28)
 
 ### Features
