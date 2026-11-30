@@ -1,3 +1,9 @@
+## [@mondarth/ui-v0.7.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.6.0...@mondarth/ui-v0.7.0) (2026-11-30)
+
+### Features
+
+* **ui:** add a callout mark, of any icon, a warning or a note ([43003cc](https://github.com/Mondarth/fvtt-package-catalogue/commit/43003cccc284c8cc363bc0625cfccb0d7dc3afa1))
+
 ## [@mondarth/ui-v0.6.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.5.0...@mondarth/ui-v0.6.0) (2026-11-30)
 
 ### Features
