@@ -52,7 +52,7 @@
     "@semantic-release/changelog": "^7.0.0",
     "@semantic-release/exec": "^7.1.0",
     "@semantic-release/git": "^11.0.1",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "commitizen": "4.3.2",
     "conventional-changelog-conventionalcommits": "^9.3.1",
     "cz-conventional-changelog": "3.3.0",
