@@ -3,8 +3,7 @@
   its version, from those the catalogue knows; and the modules, each at a version, which are added from the catalogue's
   list below; those just taken in, as a module added needed them, are shown apart. Each change is given back whole
   (`onChange`). In a hypothetical, each version has a pin, which, pressed, keeps it as it is in a plan. Read-only, as
-  for someone whose subscription lapsed, it
-  shows the setup without the means to change it.
+  for someone whose subscription lapsed, it shows the setup without the means to change it.
 -->
 <script lang="ts">
   import { Button, Field } from '@mondarth/ui';
@@ -315,7 +314,6 @@
     border-block-end: var(--mdr-border-width-thin) solid var(--mdr-color-border);
   }
 
-  /* Just taken in, as a module added needed it: shown apart until anything else is done. */
   /* A pin, beside what it pins: filled while pinned. */
   .pin {
     display: inline-grid;
@@ -341,6 +339,7 @@
     outline-offset: var(--mdr-border-width-thin);
   }
 
+  /* Just taken in, as a module added needed it: shown apart until anything else is done. */
   .required {
     background: color-mix(in srgb, var(--mdr-color-info) 16%, transparent);
   }
