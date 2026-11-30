@@ -132,7 +132,8 @@ A hypothetical is kept as an overlay on its base (`hypotheticalSetup`): what it 
 modules it removed and those it added; whatever it does not pin follows the base. **Planning** (`lib/server/plan.ts`,
 `POST /hypotheticals/{id}/plan`) gathers the universe of its game system and modules as a lookup does and resolves it
 with `@mondarth/fvtt-resolver`: each of its packages required, its pins pinned, and the rest at the newest versions that
-work with them. The plan is each change from the base to the setup found, in the order to make it (Foundry VTT, the
+work with them. The game system versions a module declares are required, as EMMA requires them (`PLAN_POLICY`), not
+only preferred, as the resolver's default policy has it, so no plan takes a module made for another version of the system. The plan is each change from the base to the setup found, in the order to make it (Foundry VTT, the
 game system, the modules each after those it requires, then what goes), with why, and the manifest URL of each version;
 or the resolver's explanation, by the packages' titles, where there is no such setup; or, while the catalogue holds a
 package not yet, or the answer depends on manifests it has not read, what it is waiting for. A plan is kept with the
