@@ -169,3 +169,27 @@
     await userEvent.click(clear);
     await expect(canvas.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
   }} />
+
+<Story
+  name="In a short drawer"
+  play={async ({ canvas, canvasElement }) => {
+    // Every tag shown, in a drawer too short for them: the last is still reached, never under the buttons.
+    await userEvent.click(canvas.getByRole('button', { name: /^Show all/ }));
+    const checkboxes = canvas.getAllByRole('checkbox');
+    for (const last of checkboxes.slice(-2)) {
+      const label = last.closest('label');
+      if (label === null) throw new Error('No label');
+      label.scrollIntoView({ block: 'nearest' });
+      const box = label.getBoundingClientRect();
+      const at = canvasElement.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      await expect(label.contains(at)).toBe(true);
+    }
+    // The buttons are in sight all the while.
+    await expect(canvas.getByRole('button', { name: 'Apply' })).toBeVisible();
+  }}>
+  {#snippet template(args)}
+    <div style="height:320px;display:flex;flex-direction:column;overflow:auto">
+      <SearchFilters {...args} />
+    </div>
+  {/snippet}
+</Story>
