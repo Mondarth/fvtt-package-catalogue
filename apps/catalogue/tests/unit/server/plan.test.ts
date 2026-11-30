@@ -21,12 +21,14 @@ function release(
     systems = [],
     detail = 'loaded',
     manifest = true,
+    unlisted = false,
   }: {
     core?: string;
     requires?: readonly { id: string; minimum?: string; maximum?: string }[];
-    systems?: readonly { id: string; minimum?: string }[];
+    systems?: readonly { id: string; minimum?: string; maximum?: string }[];
     detail?: 'loaded' | 'listed';
     manifest?: boolean;
+    unlisted?: boolean;
   } = {},
 ): Release {
   const relationship = (ref: PackageRef, minimum?: string, maximum?: string) => ({
@@ -39,7 +41,7 @@ function release(
     compatibility: { minimum: core },
     relationships: {
       requires: requires.map(need => relationship({ type: 'module', id: need.id }, need.minimum, need.maximum)),
-      systems: systems.map(need => relationship({ type: 'system', id: need.id }, need.minimum)),
+      systems: systems.map(need => relationship({ type: 'system', id: need.id }, need.minimum, need.maximum)),
       conflicts: [],
       recommends: [],
     },
@@ -47,6 +49,7 @@ function release(
     protected: false,
     origin: 'https://example.com',
     detail,
+    ...(unlisted && { unlisted: true }),
   };
 }
 
@@ -331,8 +334,8 @@ describe('a plan', () => {
     expect(back[0]?.because).toEqual([]);
   });
 
-  it('prefers, but does not require, the versions of the game system a module declares', async () => {
-    // Tidy 5e 10.1.0 declares D&D 5e 5.2 or later; 5.1.10 is pinned, yet it is planned, as Foundry VTT would run it.
+  it('requires the versions of the game system a module declares: one pinned outside them has no plan', async () => {
+    // Tidy 5e 10.1.0 declares D&D 5e 5.2 or later; 5.1.10 is pinned, and so is it.
     const setup: ProjectSetup = {
       ...BASE,
       modules: [{ id: 'tidy5e-sheet', version: '10.1.0' }],
@@ -340,7 +343,77 @@ describe('a plan', () => {
       removed: ['old-module'],
     };
     const plan = await planHypothetical(catalogue(RELEASES, TITLES), BASE, setup, AT);
-    expect(plan.outcome.kind).toBe('ready');
+    if (plan.outcome.kind !== 'impossible') throw new Error(`Planned: ${JSON.stringify(plan.outcome)}`);
+    expect(plan.outcome.explanation.join('\n')).toContain('Tidy 5e Sheets');
+  });
+
+  it('takes a version not on Foundry’s listing only where no listed one fits, and marks it', async () => {
+    // Alpha 2.0.0 is newer, but published only elsewhere: the listed 1.0.0 is taken. Beta and Delta 5e have no other.
+    const releases = [
+      release('system', 'delta5e', '1.0.0', { unlisted: true }),
+      release('module', 'alpha', '1.0.0'),
+      release('module', 'alpha', '2.0.0', { unlisted: true }),
+      release('module', 'beta', '0.1.0', { unlisted: true }),
+    ];
+    const base: ProjectSetup = { core: '13.351', system: null, modules: [] };
+    const setup: ProjectSetup = {
+      core: '13.351',
+      system: { id: 'delta5e', version: '1.0.0' },
+      modules: [
+        { id: 'alpha', version: '1.0.0' },
+        { id: 'beta', version: '0.1.0' },
+      ],
+      pinned: [],
+      removed: [],
+    };
+    const plan = await planHypothetical(catalogue(releases, TITLES), base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    const step = (key: string) =>
+      plan.outcome.kind === 'ready' ? plan.outcome.steps.find(kept => kept.key === key) : undefined;
+    expect(step('module:alpha')).toMatchObject({ planned: '1.0.0' });
+    expect(step('module:alpha')?.unlisted).toBeUndefined();
+    expect(step('module:beta')).toMatchObject({ planned: '0.1.0', unlisted: true });
+    expect(step('system:delta5e')).toMatchObject({ planned: '1.0.0', unlisted: true });
+  });
+
+  it('takes the newest versions made for the game system pinned, not the newest of all', async () => {
+    // As the catalogue holds them: D&D 5e 5.3.3 pinned; Midi QOL and DAE 14 are made for 6, their 13s for 5.3.
+    const system = (minimum: string, maximum: string) => [{ id: 'dnd5e', minimum, maximum }];
+    const releases = [
+      release('system', 'dnd5e', '5.3.3'),
+      release('system', 'dnd5e', '6.1.2'),
+      release('module', 'midi-qol', '13.0.66', {
+        systems: system('5.2.0', '5.3.99'),
+        requires: [{ id: 'dae', minimum: '13.0.23' }],
+      }),
+      release('module', 'midi-qol', '14.7.1', {
+        systems: system('6.1.0', '6.1.999'),
+        requires: [{ id: 'dae', minimum: '14.6.10' }],
+      }),
+      release('module', 'dae', '13.0.33', { systems: system('5.0', '5.3.99') }),
+      release('module', 'dae', '14.6.10', { systems: system('6.0.6', '6.999') }),
+    ];
+    const base: ProjectSetup = {
+      core: '13.351',
+      system: { id: 'dnd5e', version: '5.3.3' },
+      modules: [
+        { id: 'midi-qol', version: '13.0.66' },
+        { id: 'dae', version: '13.0.33' },
+      ],
+    };
+    const plan = await planHypothetical(
+      catalogue(releases, TITLES),
+      base,
+      { ...base, pinned: ['system'], removed: [] },
+      AT,
+    );
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    expect(plan.outcome.versions).toMatchObject({
+      system: '5.3.3',
+      'module:midi-qol': '13.0.66',
+      'module:dae': '13.0.33',
+    });
+    expect(plan.outcome.steps.map(step => step.key)).not.toContain('module:midi-qol');
   });
 
   it('waits for manifests the catalogue has not read, which the answer depends on', async () => {

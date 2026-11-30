@@ -2,7 +2,7 @@
   A hypothetical's plan, below it: the way from its project's base to it. With none, it offers to find the best
   available fit. A plan made shows each change in the order to make it, as a table: the package, with why it changes,
   its version in the base and planned, and the manifest URL that installs the version planned, one older than the base's
-  warned of; or why there is no such
+  warned of, and one not on Foundry's package listing marked with a flask, as EMMA marks it; or why there is no such
   setup; or what the catalogue is still reading, which it needs to plan. A plan of the hypothetical, or its base, as they
   were says so, and offers to plan again. Reset puts the hypothetical back, its plan gone. For someone whose
   subscription lapsed, the plan is shown, but not made again.
@@ -11,6 +11,7 @@
   import { Button, Notice, Table, WarningMark } from '@mondarth/ui';
 
   import { m } from '#lib/paraglide/messages.js';
+  import UnlistedMark from './UnlistedMark.svelte';
 
   import type { Plan, PlanStep } from '#lib/projects.js';
 
@@ -126,6 +127,10 @@
                     <span class="remove">{m.plan_remove()}</span>
                   {:else}
                     <span class="planned">{step.planned}</span>
+                    {#if step.unlisted === true}
+                      <!-- Not on Foundry's listing: a flask, as EMMA marks such a version. -->
+                      <UnlistedMark />
+                    {/if}
                     {#if step.older === true && step.base !== null}
                       <WarningMark label={m.setup_warning()}>
                         {m.plan_older_callout({ title: step.title, base: step.base, planned: step.planned })}

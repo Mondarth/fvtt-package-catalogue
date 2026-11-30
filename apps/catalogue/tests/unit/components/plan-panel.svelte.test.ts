@@ -29,6 +29,8 @@ describe('a hypothetical’s plan, as its panel shows it', () => {
     expect(screen.getByText(en.plan_reason_not_newer.replace('{newer}', '1.13.0'))).toBeInTheDocument();
     expect(screen.getByText(en.plan_reason_newer_preferred.replace('{newer}', '2.0.0'))).toBeInTheDocument();
     expect(screen.getByText(en.plan_reason_removed)).toBeInTheDocument();
+    // One not on Foundry's listing, marked.
+    expect(screen.getByText(en.plan_unlisted)).toBeInTheDocument();
   });
 
   it('warns of a version older than the base’s', () => {

@@ -24,6 +24,8 @@ const KNOWN: Readonly<Record<string, PackageVersions>> = {
       '10.0.2': [{ id: 'dnd5e', minimum: null, maximum: null }],
       '9.4.1': [{ id: 'dnd5e', minimum: null, maximum: null }],
     },
+    // Its newest published ahead of Foundry's listing.
+    unlisted: ['10.1.0'],
   },
 };
 
@@ -79,6 +81,7 @@ export const PLAN: Plan = {
         manifest: null,
         newer: '2.0.0',
         because: [],
+        unlisted: true,
       },
       { key: 'module:old', title: 'An old module', base: '1.0.0', planned: null, why: 'removed', manifest: null },
     ],

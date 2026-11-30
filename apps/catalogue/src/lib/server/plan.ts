@@ -1,6 +1,6 @@
 /**
  * Plans: the way from a project's base to one of its hypotheticals. The hypothetical's game system and modules are each
- * required, at the versions it pins, if it pins them, and at the newest that work with those and one another if not;
+ * required, each module at a version made for the game system's version (`PLAN_POLICY`), at the versions it pins, if it pins them, and at the newest that work with those and one another if not;
  * the way is each change from the base to the setup found, in the order to make it: Foundry VTT first, the game system
  * next, then the modules, each after those it requires, then what goes; one that goes back to an older version than the
  * base's is marked. Where there is no such setup, the resolver says
@@ -25,6 +25,12 @@ import type { PackageRef } from '@mondarth/fvtt-package-catalogue-contract';
 import type { PackageVersion, Release, Requirements } from '@mondarth/fvtt-resolver';
 import type { Plan, PlanStep, ProjectSetup } from '../projects.js';
 import type { CatalogueStore } from './store/types.js';
+
+/**
+ * How a plan reads what releases declare, beyond the resolver's defaults: a module's game system versions are required,
+ * not only preferred, as EMMA plans them, so that no plan takes a module made for other versions of the system it has.
+ */
+export const PLAN_POLICY = { systemCompatibility: 'require' } as const;
 
 /** Foundry VTT, as a plan names it. */
 export const CORE_TITLE = 'Foundry VTT';
@@ -101,7 +107,7 @@ export async function planHypothetical(
   /** Why there is no setup, in the resolver's words, by the packages' titles, one sentence to a line. */
   const explanationOf = (failure: Parameters<typeof explain>[0]): string[] =>
     explanationText(explain(failure, messages)).split('\n').filter(Boolean);
-  const resolution = resolve(gathered.universe, requirements);
+  const resolution = resolve(gathered.universe, requirements, { policy: PLAN_POLICY });
   if (!resolution.ok) {
     if ('needs' in resolution)
       return made({
@@ -147,6 +153,7 @@ export async function planHypothetical(
       planned: found.system.version,
       why: why(PIN_SYSTEM),
       manifest: manifestOf(found.system),
+      ...(found.system.unlisted === true && { unlisted: true }),
     });
 
   const chosen = new Set(setup.modules.map(({ id }) => id));
@@ -167,6 +174,7 @@ export async function planHypothetical(
         ? { why: why(pinModule(id)) }
         : { why: 'required' as const, ...(needer !== undefined && { by: titleOf(packageKey(needer.package)) }) }),
       manifest: manifestOf(module),
+      ...(module.unlisted === true && { unlisted: true }),
     });
   }
   for (const module of base.modules) {
@@ -182,10 +190,11 @@ export async function planHypothetical(
    * @returns Why, one sentence to a line
    */
   const whyNot = (key: string, version: string): string[] => {
-    const having = resolve(gathered.universe, {
-      ...requirements,
-      pins: [...pins.filter(pin => pin.package !== key), { package: key, version }],
-    });
+    const having = resolve(
+      gathered.universe,
+      { ...requirements, pins: [...pins.filter(pin => pin.package !== key), { package: key, version }] },
+      { policy: PLAN_POLICY },
+    );
     return having.ok || 'needs' in having ? [] : explanationOf(having.failure);
   };
   /** The newest version the catalogue knows of a package, but pre-releases, as a plan may choose it. */

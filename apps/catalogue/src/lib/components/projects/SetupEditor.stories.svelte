@@ -200,9 +200,9 @@
   name="Not made for the system's version"
   args={{ setup: { ...BASE, modules: [{ id: 'tidy5e-sheet', version: '10.1.0' }] } }}
   play={async ({ canvas }) => {
-    // Its newest is for D&D 5e from 5.2: not 5.1.10, which Foundry VTT runs it with all the same.
+    // Its newest is for D&D 5e from 5.2: not 5.1.10, so no plan takes it.
     await expect(await canvas.findByRole('button', { name: 'Warning' })).toHaveAccessibleDescription(
-      'Tidy 5e Sheets 10.1.0 is made for other versions of Dungeons & Dragons Fifth Edition than 5.1.10. Foundry VTT runs it all the same, but a plan prefers a version made for it.',
+      'Tidy 5e Sheets 10.1.0 is made for other versions of Dungeons & Dragons Fifth Edition than 5.1.10, so no plan takes it: pinned, there is no plan; otherwise the plan takes a version made for 5.1.10, if there is one.',
     );
   }} />
 
@@ -232,4 +232,27 @@
     const core = canvas.getByRole('combobox', { name: 'Foundry VTT' });
     await expect(core).not.toHaveAccessibleDescription('changed by the plan');
     await expect(getComputedStyle(system).color).not.toBe(getComputedStyle(core).color);
+  }} />
+
+<Story
+  name="Not on Foundry's listing"
+  args={{
+    setup: {
+      ...BASE,
+      modules: [
+        { id: 'tidy5e-sheet', version: '10.1.0' },
+        { id: 'dice-so-nice', version: '5.2.0' },
+      ],
+    },
+  }}
+  play={async ({ canvas }) => {
+    // A module at a version published ahead of Foundry's listing carries a flask, right of its ID, saying so.
+    const tidy = (await canvas.findByRole('combobox', { name: 'Version of Tidy 5e Sheets' })).closest('li');
+    const flask = await canvas.findByRole('button', { name: "Not on Foundry's listing" });
+    await expect(tidy?.contains(flask)).toBe(true);
+    // Right of its ID.
+    await expect(flask.parentElement?.previousElementSibling).toHaveTextContent('tidy5e-sheet');
+    await expect(flask).toHaveAccessibleDescription(/^Not on Foundry's package listing/);
+    // The other, listed, carries none.
+    await expect(canvas.getAllByRole('button', { name: "Not on Foundry's listing" })).toHaveLength(1);
   }} />

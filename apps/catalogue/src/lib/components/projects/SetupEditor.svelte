@@ -1,7 +1,8 @@
 <!--
   A project's setup, to view or change: the Foundry VTT core version, from its builds; the game system, by its ID, and
   its version, from those the catalogue knows; and the modules, each at a version, which are added from the catalogue's
-  list below; those just taken in, as a module added needed them, are shown apart. Each change is given back whole
+  list below; those just taken in, as a module added needed them, are shown apart, and one at a version not on Foundry's
+  package listing carries a flask. Each change is given back whole
   (`onChange`). In a hypothetical, each version has a pin, which, pressed, keeps it as it is in a plan; a version changed there is
   pinned, and a module removed is kept removed, though its base has it. Read-only, as
   for someone whose subscription lapsed, it shows the setup without the means to change it.
@@ -10,6 +11,7 @@
   import { Button, Field, WarningMark } from '@mondarth/ui';
 
   import { m } from '#lib/paraglide/messages.js';
+  import UnlistedMark from './UnlistedMark.svelte';
 
   import { PIN_CORE, PIN_SYSTEM, pinModule, systemFit } from '#lib/projects.js';
 
@@ -131,6 +133,17 @@
     const found = known[`module:${module.id}`];
     const needs = found === undefined || found === 'failed' ? undefined : found.systems?.[module.version];
     return setup.system === null ? 'fits' : systemFit(needs, setup.system);
+  }
+
+  /**
+   * The versions of a package not on Foundry's package listing, as far as the catalogue says.
+   * @param type - Whether it is a module or a game system
+   * @param packageId - Its ID
+   * @returns They
+   */
+  function unlistedOf(type: 'module' | 'system', packageId: string): readonly string[] {
+    const found = known[`${type}:${packageId}`];
+    return found === undefined || found === 'failed' ? [] : (found.unlisted ?? []);
   }
 
   /** The system typed: its ID, as entered, until it is a system's. */
@@ -283,6 +296,8 @@
             {/if}
             {#if required.includes(module.id)}<span class="mdr-visually-hidden">({m.setup_module_needed()})</span>{/if}
             <code>{module.id}</code>
+            <!-- At a version not on Foundry's listing: a flask, as EMMA marks one. -->
+            {#if unlistedOf('module', module.id).includes(module.version)}<UnlistedMark />{/if}
             <select
               aria-label={m.setup_module_version({ title: titleOf('module', module.id) })}
               value={module.version}

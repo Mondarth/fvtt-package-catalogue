@@ -240,6 +240,8 @@ export interface BrowseRelease {
   readonly maximum: string | null;
   /** Whether it was read from its manifest (`loaded`), not only listed: only then are its game systems known. */
   readonly loaded: boolean;
+  /** Whether it is not on Foundry's package listing, its author having published it elsewhere ahead of the listing. */
+  readonly unlisted: boolean;
   /** The game systems it declares, with the versions of each it declares; none, and it works with any. */
   readonly systems: readonly {
     readonly id: string;
