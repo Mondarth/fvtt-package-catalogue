@@ -26,7 +26,14 @@
     /** How long it first waits to ask again while the package is crawled, in milliseconds. */
     pollEvery?: number;
     /** The project open, to add the package to at the version chosen: its name, and how; none while none is open. */
-    addTo?: { readonly name: string; readonly onAdd: (entry: BrowseEntry, version: string) => void } | undefined;
+    addTo?:
+      | {
+          readonly name: string;
+          /** Whether it is a hypothetical, not a project's base, that is added to. */
+          readonly hypothetical?: boolean;
+          readonly onAdd: (entry: BrowseEntry, version: string) => void;
+        }
+      | undefined;
   }
 
   let { entry, loadDetails, expanded = $bindable(false), pollEvery = 5000, addTo }: Props = $props();
@@ -148,7 +155,8 @@
           onclick={() => {
             add.onAdd(entry, chosen);
           }}>
-          {system ? m.project_use_system() : m.project_add()}<span class="mdr-visually-hidden">
+          {system ? m.project_use_system() : add.hypothetical === true ? m.hypothetical_add() : m.project_add()}<span
+            class="mdr-visually-hidden">
             : {system
               ? m.project_use_system_label({ title: entry.title, version: chosen, name: add.name })
               : m.project_add_label({ title: entry.title, version: chosen, name: add.name })}

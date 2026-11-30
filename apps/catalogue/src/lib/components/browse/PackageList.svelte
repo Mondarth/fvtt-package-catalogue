@@ -33,7 +33,13 @@
     /** Asks for a page of the results, to add as the list scrolls on; none, and the list goes page by page. */
     loadPage?: ((page: number) => Promise<BrowseResults>) | undefined;
     /** The project open, which each package can be added to; none while none is open. */
-    addTo?: { readonly name: string; readonly onAdd: (entry: BrowseEntry, version: string) => void } | undefined;
+    addTo?:
+      | {
+          readonly name: string;
+          readonly hypothetical?: boolean;
+          readonly onAdd: (entry: BrowseEntry, version: string) => void;
+        }
+      | undefined;
   }
 
   let { entries, total, loadDetails, page = 1, pages = 1, query = '', loadPage, addTo }: Props = $props();

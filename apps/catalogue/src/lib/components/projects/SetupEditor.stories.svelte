@@ -158,12 +158,20 @@
     await expect(args.onChange).toHaveBeenLastCalledWith({ ...BASE, pinned: ['module:tidy5e-sheet', 'core'] });
     await userEvent.click(tidy);
     await expect(args.onChange).toHaveBeenLastCalledWith({ ...BASE, pinned: [] });
-    // A module removed takes its pin with it.
+    // A version changed is pinned: unpinned, it would follow the base's.
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Foundry VTT' }), '14.360');
+    await expect(args.onChange).toHaveBeenLastCalledWith({
+      ...BASE,
+      core: '14.360',
+      pinned: ['module:tidy5e-sheet', 'core'],
+    });
+    // A module removed takes its pin with it, and is kept removed, though the base has it.
     await userEvent.click(canvas.getByRole('button', { name: 'Remove Tidy 5e Sheets' }));
     await expect(args.onChange).toHaveBeenLastCalledWith({
       ...BASE,
       modules: [{ id: 'dice-so-nice', version: '5.2.0' }],
       pinned: [],
+      removed: ['tidy5e-sheet'],
     });
   }} />
 

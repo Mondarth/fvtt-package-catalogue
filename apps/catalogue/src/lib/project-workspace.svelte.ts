@@ -5,7 +5,7 @@
  * the page's toast, what was done, or that it could not be.
  */
 import { m } from './paraglide/messages.js';
-import { EMPTY_SETUP, projectNodeId } from './projects.js';
+import { EMPTY_SETUP, hypotheticalSetup, PIN_SYSTEM, pinModule, projectNodeId } from './projects.js';
 import {
   createHypothetical,
   createProject,
@@ -61,12 +61,23 @@ export class ProjectWorkspace {
     return this.project?.hypotheticals.find(kept => kept.id === hypothetical);
   }
 
-  /** The setup open, as it is kept, if one is open. */
+  /** The setup open, as it is kept, if one is open: a hypothetical's, its base's with what it pins, removes and adds. */
   get saved(): ProjectSetup | undefined {
     const project = this.project;
     if (project === undefined) return undefined;
     if (this.#open?.hypothetical === null) return project.base;
-    return this.hypothetical?.setup;
+    const hypothetical = this.hypothetical;
+    return hypothetical === undefined ? undefined : hypotheticalSetup(project.base, hypothetical.setup);
+  }
+
+  /**
+   * A setup changed, as the one open has it: a hypothetical's, of its base, so that what is unpinned follows the base.
+   * @param setup - The setup
+   * @returns It
+   */
+  #asOpen(setup: ProjectSetup): ProjectSetup {
+    const project = this.project;
+    return project === undefined || this.hypothetical === undefined ? setup : hypotheticalSetup(project.base, setup);
   }
 
   /** The modules just taken in as a module added needed them, by ID. */
@@ -89,7 +100,7 @@ export class ProjectWorkspace {
       setup.core === before.core &&
       JSON.stringify(setup.system) === JSON.stringify(before.system);
     this.#required = onlyRemoved ? this.#required.filter(id => !removed.some(module => module.id === id)) : [];
-    this.draft = setup;
+    this.draft = this.#asOpen(setup);
   }
 
   /** The node in the tree of what is open, if anything. */
@@ -106,7 +117,7 @@ export class ProjectWorkspace {
    */
   open(project: Project, hypothetical?: Hypothetical): void {
     this.#open = { project: project.id, hypothetical: hypothetical?.id ?? null };
-    this.draft = hypothetical?.setup ?? project.base;
+    this.draft = hypothetical === undefined ? project.base : hypotheticalSetup(project.base, hypothetical.setup);
     this.#required = [];
   }
 
@@ -118,20 +129,32 @@ export class ProjectWorkspace {
 
   /**
    * Adds a package to the setup open, at a version: a module to its modules, or in place of the version it had; a game
-   * system as its system.
+   * system as its system. In a hypothetical, the version chosen is pinned; the modules it needs come unpinned, for a
+   * plan to choose.
    * @param entry - The package
    * @param version - The version
    */
   async add(entry: BrowseEntry, version: string): Promise<void> {
     const name = this.hypothetical?.name ?? this.project?.name ?? '';
     this.#required = [];
+    // In a hypothetical, what is chosen is pinned, and, removed before, is not now; a base has neither.
+    const pinning = (setup: ProjectSetup, pin: string, id?: string): ProjectSetup =>
+      this.hypothetical === undefined
+        ? setup
+        : {
+            ...setup,
+            pinned: [...(setup.pinned ?? []).filter(kept => kept !== pin), pin],
+            ...(id !== undefined && { removed: (setup.removed ?? []).filter(kept => kept !== id) }),
+          };
     if (entry.type === 'system') {
-      this.draft = { ...this.draft, system: { id: entry.id, version } };
+      this.draft = this.#asOpen(pinning({ ...this.draft, system: { id: entry.id, version } }, PIN_SYSTEM));
       this.#host.tell(m.project_system_set({ title: entry.title, name }));
       return;
     }
     const others = this.draft.modules.filter(module => module.id !== entry.id);
-    this.draft = { ...this.draft, modules: [...others, { id: entry.id, version }] };
+    this.draft = this.#asOpen(
+      pinning({ ...this.draft, modules: [...others, { id: entry.id, version }] }, pinModule(entry.id), entry.id),
+    );
     // What it needs comes with it, but what the setup has already, and is shown apart.
     let needed: readonly { readonly id: string; readonly version: string }[] = [];
     try {
@@ -140,10 +163,13 @@ export class ProjectWorkspace {
       // Not known now: the module alone is added.
     }
     const taken = needed.filter(module => !this.draft.modules.some(kept => kept.id === module.id));
-    this.draft = {
+    this.draft = this.#asOpen({
       ...this.draft,
       modules: [...this.draft.modules, ...taken.map(module => ({ id: module.id, version: module.version }))],
-    };
+      ...(this.draft.removed !== undefined && {
+        removed: this.draft.removed.filter(id => !taken.some(module => module.id === id)),
+      }),
+    });
     this.#required = taken.map(module => module.id);
     this.#host.tell(
       taken.length === 0

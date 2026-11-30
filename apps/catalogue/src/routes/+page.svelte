@@ -230,6 +230,7 @@
             addTo={workspace.project !== undefined && editing
               ? {
                   name: workspace.hypothetical?.name ?? workspace.project.name,
+                  hypothetical: workspace.hypothetical !== undefined,
                   onAdd: (entry: BrowseEntry, version: string) => void workspace.add(entry, version),
                 }
               : undefined} />

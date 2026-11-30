@@ -149,3 +149,100 @@ describe('the project open, besides', () => {
     expect(workspace.required).toEqual([]);
   });
 });
+
+describe('a hypothetical open', () => {
+  const SYSTEM = { id: 'dnd5e', version: '5.1.10' };
+  const base = {
+    core: '13.351',
+    system: SYSTEM,
+    modules: [
+      { id: 'dice-so-nice', version: '5.2.0' },
+      { id: 'tidy5e-sheet', version: '10.0.2' },
+    ],
+  };
+  const kept = {
+    core: '14.360',
+    system: { id: 'dnd5e', version: '4.4.0' },
+    modules: [
+      { id: 'dice-so-nice', version: '5.1.0' },
+      { id: 'tidy5e-sheet', version: '9.0.0' },
+      { id: 'midi-qol', version: '13.0.53' },
+    ],
+    pinned: ['core', 'module:tidy5e-sheet', 'module:gone'],
+    removed: ['dice-so-nice', 'not-in-base'],
+  };
+  const project: Project = {
+    id: 1,
+    name: 'Saturday table',
+    base,
+    hypotheticals: [{ id: 11, name: 'Up to 14', setup: kept }],
+  };
+
+  it('is its base, but what it pins, removes and adds: what it does not pin follows the base', () => {
+    const { workspace } = workspaceOf([project]);
+    workspace.open(project, project.hypotheticals[0]);
+    const shown = {
+      core: '14.360',
+      system: SYSTEM,
+      modules: [
+        { id: 'tidy5e-sheet', version: '9.0.0' },
+        { id: 'midi-qol', version: '13.0.53' },
+      ],
+      pinned: ['core', 'module:tidy5e-sheet'],
+      removed: ['dice-so-nice'],
+    };
+    expect(workspace.saved).toEqual(shown);
+    expect(workspace.draft).toEqual(shown);
+    // Unpinned, a version is the base's again; a module it added, removed, is gone.
+    workspace.change({
+      ...shown,
+      pinned: ['module:tidy5e-sheet'],
+      modules: [{ id: 'tidy5e-sheet', version: '9.0.0' }],
+    });
+    expect(workspace.draft).toEqual({
+      ...shown,
+      core: '13.351',
+      pinned: ['module:tidy5e-sheet'],
+      modules: [{ id: 'tidy5e-sheet', version: '9.0.0' }],
+    });
+  });
+
+  it('pins a package added from the list, and takes back a module it removed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json([{ id: 'dice-so-nice', title: 'Dice', version: '5.2.0' }]))),
+    );
+    const { workspace } = workspaceOf([project]);
+    workspace.open(project, project.hypotheticals[0]);
+    await workspace.add(entry('system', 'pf2e', 'Pathfinder'), '6.0.0');
+    expect(workspace.draft.system).toEqual({ id: 'pf2e', version: '6.0.0' });
+    expect(workspace.draft.pinned).toContain('system');
+    // What it needs, removed before, comes back, unpinned: its version the base's.
+    await workspace.add(entry('module', 'midi-qol', 'Midi QOL'), '13.0.54');
+    expect(workspace.draft.modules).toContainEqual({ id: 'midi-qol', version: '13.0.54' });
+    expect(workspace.draft.modules).toContainEqual({ id: 'dice-so-nice', version: '5.2.0' });
+    expect(workspace.draft.removed).toEqual([]);
+    expect(workspace.draft.pinned).toContain('module:midi-qol');
+    expect(workspace.draft.pinned).not.toContain('module:dice-so-nice');
+    // A draft set without pins or removals is pinned all the same.
+    workspace.draft = { core: null, system: null, modules: [] };
+    await workspace.add(entry('module', 'midi-qol', 'Midi QOL'), '13.0.54');
+    expect(workspace.draft.pinned).toContain('module:midi-qol');
+    vi.unstubAllGlobals();
+  });
+
+  it('is the base, where it pins a module it holds not, and nothing once it is gone', () => {
+    const sparse: Project = {
+      ...project,
+      hypotheticals: [
+        { id: 12, name: 'Sparse', setup: { core: null, system: null, modules: [], pinned: ['module:dice-so-nice'] } },
+      ],
+    };
+    const projects = [sparse];
+    const { workspace } = workspaceOf(projects);
+    workspace.open(sparse, sparse.hypotheticals[0]);
+    expect(workspace.draft.modules[0]).toEqual({ id: 'dice-so-nice', version: '5.2.0' });
+    projects[0] = { ...sparse, hypotheticals: [] };
+    expect(workspace.saved).toBeUndefined();
+  });
+});

@@ -210,5 +210,6 @@
   "project_restore_hypothetical": "Restore hypothetical…",
   "hypotheticals_restore_heading": "Restore a deleted hypothetical of {name}",
   "hypotheticals_restore_lede": "Hypotheticals deleted in the last day can be restored.",
-  "hypotheticals_restore_none": "No hypotheticals of this project were deleted in the last day."
+  "hypotheticals_restore_none": "No hypotheticals of this project were deleted in the last day.",
+  "hypothetical_add": "Add to hypothetical"
 }

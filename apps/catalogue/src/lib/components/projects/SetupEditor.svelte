@@ -2,7 +2,8 @@
   A project's setup, to view or change: the Foundry VTT core version, from its builds; the game system, by its ID, and
   its version, from those the catalogue knows; and the modules, each at a version, which are added from the catalogue's
   list below; those just taken in, as a module added needed them, are shown apart. Each change is given back whole
-  (`onChange`). In a hypothetical, each version has a pin, which, pressed, keeps it as it is in a plan. Read-only, as
+  (`onChange`). In a hypothetical, each version has a pin, which, pressed, keeps it as it is in a plan; a version changed there is
+  pinned, and a module removed is kept removed, though its base has it. Read-only, as
   for someone whose subscription lapsed, it shows the setup without the means to change it.
 -->
 <script lang="ts">
@@ -53,6 +54,16 @@
    */
   function togglePin(key: string): void {
     onChange({ ...setup, pinned: pins.includes(key) ? pins.filter(kept => kept !== key) : [...pins, key] });
+  }
+
+  /**
+   * A setup changed, its version pinned, in a hypothetical: unpinned, the change would be the base's again.
+   * @param changed - The setup, changed
+   * @param key - What pins the version changed
+   * @returns It
+   */
+  function pinnedIn(changed: ProjectSetup, key: string): ProjectSetup {
+    return pinnable && !pins.includes(key) ? { ...changed, pinned: [...pins, key] } : changed;
   }
 
   const id = $props.id();
@@ -115,14 +126,14 @@
   async function chooseSystem(systemId: string): Promise<void> {
     const trimmed = systemId.trim();
     if (trimmed === '') {
-      onChange({ ...setup, system: null });
+      onChange(pinnedIn({ ...setup, system: null }, PIN_SYSTEM));
       return;
     }
     if (trimmed === setup.system?.id) return;
     await ask('system', trimmed);
     const found = known[`system:${trimmed}`];
     if (found === undefined || found === 'failed' || found.versions[0] === undefined) return;
-    onChange({ ...setup, system: { id: trimmed, version: found.versions[0] } });
+    onChange(pinnedIn({ ...setup, system: { id: trimmed, version: found.versions[0] } }, PIN_SYSTEM));
   }
 </script>
 
@@ -161,7 +172,7 @@
           disabled={readonly}
           onchange={event => {
             const core = event.currentTarget.value;
-            onChange({ ...setup, core: core === '' ? null : core });
+            onChange(pinnedIn({ ...setup, core: core === '' ? null : core }, PIN_CORE));
           }}>
           <option value="">{m.setup_not_chosen()}</option>
           {#if setup.core !== null && !coreVersions.includes(setup.core)}
@@ -204,7 +215,9 @@
               value={system.version}
               disabled={readonly}
               onchange={event => {
-                onChange({ ...setup, system: { id: system.id, version: event.currentTarget.value } });
+                onChange(
+                  pinnedIn({ ...setup, system: { id: system.id, version: event.currentTarget.value } }, PIN_SYSTEM),
+                );
               }}>
               {#each versionsOf('system', system.id, system.version) as version (version)}
                 <option value={version}>{version}</option>
@@ -234,10 +247,15 @@
               disabled={readonly}
               onchange={event => {
                 const version = event.currentTarget.value;
-                onChange({
-                  ...setup,
-                  modules: setup.modules.map(kept => (kept.id === module.id ? { id: module.id, version } : kept)),
-                });
+                onChange(
+                  pinnedIn(
+                    {
+                      ...setup,
+                      modules: setup.modules.map(kept => (kept.id === module.id ? { id: module.id, version } : kept)),
+                    },
+                    pinModule(module.id),
+                  ),
+                );
               }}>
               {#each versionsOf('module', module.id, module.version) as version (version)}
                 <option value={version}>{version}</option>
@@ -248,13 +266,14 @@
               <Button
                 aria-label={m.setup_module_remove({ title: titleOf('module', module.id) })}
                 onclick={() => {
-                  // Its pin goes with it.
+                  // Its pin goes with it; in a hypothetical, it is kept removed, though the base has it.
                   onChange({
                     ...setup,
                     modules: setup.modules.filter(kept => kept.id !== module.id),
                     ...(setup.pinned !== undefined && {
                       pinned: setup.pinned.filter(kept => kept !== pinModule(module.id)),
                     }),
+                    ...(pinnable && { removed: [...(setup.removed ?? []), module.id] }),
                   });
                 }}>
                 {m.setup_remove()}

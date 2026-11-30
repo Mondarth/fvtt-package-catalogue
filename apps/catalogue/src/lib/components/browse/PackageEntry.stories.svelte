@@ -162,6 +162,16 @@
   }} />
 
 <Story
+  name="Added to a hypothetical"
+  args={{ addTo: { name: 'Up to 14', hypothetical: true, onAdd: added } }}
+  play={async ({ canvas }) => {
+    // Named for what it is added to.
+    await expect(
+      canvas.getByRole('button', { name: /^Add to hypothetical.*Dice So Nice!.* to Up to 14$/ }),
+    ).toBeVisible();
+  }} />
+
+<Story
   name="A game system, for a project"
   args={{ entry: sample('dnd5e'), addTo: { name: 'Saturday table', onAdd: added } }}
   play={async ({ canvas }) => {

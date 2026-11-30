@@ -34,6 +34,8 @@ export const ProjectSetup = z.object({
     .array(z.string().min(1).max(110))
     .max(MOST_MODULES + 2)
     .optional(),
+  /** In a hypothetical, the base's modules it is without, by ID. */
+  removed: z.array(z.string().min(1).max(100)).max(MOST_MODULES).optional(),
 });
 export type ProjectSetup = z.infer<typeof ProjectSetup>;
 
@@ -49,6 +51,36 @@ export const PIN_SYSTEM = 'system';
  * @returns The pin
  */
 export const pinModule = (id: string): string => `module:${id}`;
+
+/**
+ * A hypothetical as it is: its project's base, but what it pins, at the versions it pins them, without the base's
+ * modules it removed, and with the modules it added. What it does not pin follows the base, as the base changes.
+ * @param base - Its project's base
+ * @param kept - The hypothetical, as kept
+ * @returns It
+ */
+export function hypotheticalSetup(base: ProjectSetup, kept: ProjectSetup): ProjectSetup {
+  const pinned = kept.pinned ?? [];
+  const removed = kept.removed ?? [];
+  const inBase = new Set(base.modules.map(module => module.id));
+  const modules = [
+    ...base.modules
+      .filter(module => !removed.includes(module.id))
+      .map(module =>
+        pinned.includes(pinModule(module.id)) ? (kept.modules.find(own => own.id === module.id) ?? module) : module,
+      ),
+    ...kept.modules.filter(module => !inBase.has(module.id) && !removed.includes(module.id)),
+  ];
+  return {
+    core: pinned.includes(PIN_CORE) ? kept.core : base.core,
+    system: pinned.includes(PIN_SYSTEM) ? kept.system : base.system,
+    modules,
+    pinned: pinned.filter(
+      pin => pin === PIN_CORE || pin === PIN_SYSTEM || modules.some(module => pinModule(module.id) === pin),
+    ),
+    removed: removed.filter(id => inBase.has(id)),
+  };
+}
 
 /** A setup with nothing chosen: where a new project starts. */
 export const EMPTY_SETUP: ProjectSetup = { core: null, system: null, modules: [] };

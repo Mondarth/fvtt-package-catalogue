@@ -210,5 +210,6 @@
   "project_restore_hypothetical": "Restaurar hipótesis…",
   "hypotheticals_restore_heading": "Restaurar una hipótesis eliminada de {name}",
   "hypotheticals_restore_lede": "Las hipótesis eliminadas en el último día se pueden restaurar.",
-  "hypotheticals_restore_none": "No se eliminó ninguna hipótesis de este proyecto en el último día."
+  "hypotheticals_restore_none": "No se eliminó ninguna hipótesis de este proyecto en el último día.",
+  "hypothetical_add": "Añadir a la hipótesis"
 }

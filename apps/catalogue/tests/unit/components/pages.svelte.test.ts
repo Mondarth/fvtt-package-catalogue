@@ -338,14 +338,17 @@ describe('the home page', () => {
         await waitFor(() => {
           expect(workspace()).toHaveTextContent('Saturday table · Up to 14');
         });
-        // A hypothetical's versions can be pinned; a module from the list is added to it, and kept.
-        await userEvent.click(within(workspace()).getByRole('button', { name: 'Pin Foundry VTT', hidden: true }));
-        await userEvent.click(screen.getByRole('button', { name: /^Add to project.*Dice/, hidden: true }));
+        // A hypothetical's version changed is pinned; a module from the list is added to it, and kept.
+        await userEvent.selectOptions(
+          within(workspace()).getByRole('combobox', { name: en.setup_core, hidden: true }),
+          '14.360',
+        );
+        await userEvent.click(screen.getByRole('button', { name: /^Add to hypothetical.*Dice/, hidden: true }));
         await userEvent.click(within(workspace()).getByRole('button', { name: en.project_save, hidden: true }));
         expect(fetch).toHaveBeenLastCalledWith('/hypotheticals/11', expect.objectContaining({ method: 'PATCH' }));
         const [, kept] = fetch.mock.lastCall ?? [];
         expect(JSON.parse(typeof kept?.body === 'string' ? kept.body : '{}')).toMatchObject({
-          setup: { core: '14.360', pinned: ['core'] },
+          setup: { core: '14.360', pinned: ['core', 'module:dice-so-nice'] },
         });
         vi.unstubAllGlobals();
       });
