@@ -3,7 +3,7 @@
   the packages' releases must work with, and the listing's tags. It is a plain form, its fields named as the page's URL
   names the filters (`PARAMS`), sent by GET to the home page, where the catalogue is browsed, so that a search can be linked to and works without
   JavaScript; "Clear all" goes back to the page without them. The tags show five at first, scrolling to the rest,
-  and more at once on asking; the buttons stay along the drawer's foot as the filters scroll.
+  and more at once on asking; the buttons stay along the drawer's foot, below the filters, which scroll above them.
 -->
 <script lang="ts">
   import { Button, ExpandableList, Field } from '@mondarth/ui';
@@ -78,123 +78,136 @@
 
 <form class="filters" role="search" aria-label={m.browse_form_label()} method="get" action={resolve('/')}>
   {#key cleared}
-    <Field id="{id}-query" label={m.browse_search()} hint={m.browse_search_hint()} wide>
-      {#snippet children(field)}
-        <input {...field} type="search" name={PARAMS.query} value={filters.query} autocomplete="off" />
-      {/snippet}
-    </Field>
-
-    <fieldset class="choice">
-      <legend>{m.browse_type_legend()}</legend>
-      {#each [['all', m.browse_type_all()], ['module', m.browse_type_modules()], ['system', m.browse_type_systems()]] as const as [kind, label] (kind)}
-        <label>
-          <input type="radio" name={PARAMS.type} value={kind} checked={filters.type === kind} />
-          {label}
-        </label>
-      {/each}
-    </fieldset>
-
-    <fieldset>
-      <legend>{m.browse_core_legend()}</legend>
-      <div class="range">
-        <Field id="{id}-core-min" label={m.browse_from()} problem={problems.coreMin}>
-          {#snippet children(field)}
-            <input
-              {...field}
-              name={PARAMS.coreMin}
-              bind:value={coreMin}
-              list="{id}-generations"
-              placeholder={m.browse_any()}
-              inputmode="decimal"
-              autocomplete="off" />
-          {/snippet}
-        </Field>
-        <Field id="{id}-core-max" label={m.browse_to()} problem={problems.coreMax}>
-          {#snippet children(field)}
-            <input
-              {...field}
-              name={PARAMS.coreMax}
-              bind:value={coreMax}
-              list="{id}-generations"
-              placeholder={m.browse_any()}
-              inputmode="decimal"
-              autocomplete="off" />
-          {/snippet}
-        </Field>
-      </div>
-      <!-- Its generations, offered as the versions are typed: any build of one may be entered instead. -->
-      <datalist id="{id}-generations">
-        {#each options.generations as generation (generation)}
-          <option value={String(generation)}></option>
-        {/each}
-      </datalist>
-    </fieldset>
-
-    <fieldset>
-      <legend>{m.browse_system_legend()}</legend>
-      <Field id="{id}-system" label={m.browse_system()} hint={m.browse_system_hint()} wide>
+    <!-- The fields scroll on their own, above the buttons, which so never cover any of them. -->
+    <div class="fields">
+      <Field id="{id}-query" label={m.browse_search()} hint={m.browse_search_hint()} wide>
         {#snippet children(field)}
-          <input
-            {...field}
-            name={PARAMS.system}
-            value={filters.system}
-            list="{id}-systems"
-            autocomplete="off"
-            spellcheck="false" />
+          <input {...field} type="search" name={PARAMS.query} value={filters.query} autocomplete="off" />
         {/snippet}
       </Field>
-      <datalist id="{id}-systems">
-        {#each options.systems as system (system.id)}
-          <option value={system.id}>{system.title}</option>
-        {/each}
-      </datalist>
-      <div class="range">
-        <Field id="{id}-system-min" label={m.browse_from()}>
-          {#snippet children(field)}
-            <input {...field} name={PARAMS.systemMin} value={filters.systemMin} autocomplete="off" spellcheck="false" />
-          {/snippet}
-        </Field>
-        <Field id="{id}-system-max" label={m.browse_to()}>
-          {#snippet children(field)}
-            <input {...field} name={PARAMS.systemMax} value={filters.systemMax} autocomplete="off" spellcheck="false" />
-          {/snippet}
-        </Field>
-      </div>
-    </fieldset>
 
-    {#if options.tags.length > 0}
+      <fieldset class="choice">
+        <legend>{m.browse_type_legend()}</legend>
+        {#each [['all', m.browse_type_all()], ['module', m.browse_type_modules()], ['system', m.browse_type_systems()]] as const as [kind, label] (kind)}
+          <label>
+            <input type="radio" name={PARAMS.type} value={kind} checked={filters.type === kind} />
+            {label}
+          </label>
+        {/each}
+      </fieldset>
+
       <fieldset>
-        <legend>{m.browse_tags_legend()}</legend>
-        <fieldset class="choice tags-choice">
-          <legend>{m.browse_tag_match()}</legend>
-          {#each [['any', m.browse_tag_match_any()], ['all', m.browse_tag_match_all()]] as const as [match, label] (match)}
-            <label>
-              <input type="radio" name={PARAMS.tagMatch} value={match} checked={filters.tagMatch === match} />
-              {label}
-            </label>
-          {/each}
-        </fieldset>
-        <div class="tags">
-          <ExpandableList
-            items={options.tags}
-            key={(tag: Tag) => tag.id}
-            shown={TAGS_SHOWN}
-            bind:open={allTags}
-            scrollable
-            maxHeight="14rem"
-            moreLabel={m.browse_tags_more({ count: String(options.tags.length) })}
-            lessLabel={m.browse_tags_less()}>
-            {#snippet item(tag: Tag)}
-              <label>
-                <input type="checkbox" name={PARAMS.tags} value={tag.id} checked={filters.tags.includes(tag.id)} />
-                <span>{tagName(tag.id)}</span>
-                <span class="count">{tag.count}</span>
-              </label>
+        <legend>{m.browse_core_legend()}</legend>
+        <div class="range">
+          <Field id="{id}-core-min" label={m.browse_from()} problem={problems.coreMin}>
+            {#snippet children(field)}
+              <input
+                {...field}
+                name={PARAMS.coreMin}
+                bind:value={coreMin}
+                list="{id}-generations"
+                placeholder={m.browse_any()}
+                inputmode="decimal"
+                autocomplete="off" />
             {/snippet}
-          </ExpandableList>
+          </Field>
+          <Field id="{id}-core-max" label={m.browse_to()} problem={problems.coreMax}>
+            {#snippet children(field)}
+              <input
+                {...field}
+                name={PARAMS.coreMax}
+                bind:value={coreMax}
+                list="{id}-generations"
+                placeholder={m.browse_any()}
+                inputmode="decimal"
+                autocomplete="off" />
+            {/snippet}
+          </Field>
+        </div>
+        <!-- Its generations, offered as the versions are typed: any build of one may be entered instead. -->
+        <datalist id="{id}-generations">
+          {#each options.generations as generation (generation)}
+            <option value={String(generation)}></option>
+          {/each}
+        </datalist>
+      </fieldset>
+
+      <fieldset>
+        <legend>{m.browse_system_legend()}</legend>
+        <Field id="{id}-system" label={m.browse_system()} hint={m.browse_system_hint()} wide>
+          {#snippet children(field)}
+            <input
+              {...field}
+              name={PARAMS.system}
+              value={filters.system}
+              list="{id}-systems"
+              autocomplete="off"
+              spellcheck="false" />
+          {/snippet}
+        </Field>
+        <datalist id="{id}-systems">
+          {#each options.systems as system (system.id)}
+            <option value={system.id}>{system.title}</option>
+          {/each}
+        </datalist>
+        <div class="range">
+          <Field id="{id}-system-min" label={m.browse_from()}>
+            {#snippet children(field)}
+              <input
+                {...field}
+                name={PARAMS.systemMin}
+                value={filters.systemMin}
+                autocomplete="off"
+                spellcheck="false" />
+            {/snippet}
+          </Field>
+          <Field id="{id}-system-max" label={m.browse_to()}>
+            {#snippet children(field)}
+              <input
+                {...field}
+                name={PARAMS.systemMax}
+                value={filters.systemMax}
+                autocomplete="off"
+                spellcheck="false" />
+            {/snippet}
+          </Field>
         </div>
       </fieldset>
-    {/if}
+
+      {#if options.tags.length > 0}
+        <fieldset>
+          <legend>{m.browse_tags_legend()}</legend>
+          <fieldset class="choice tags-choice">
+            <legend>{m.browse_tag_match()}</legend>
+            {#each [['any', m.browse_tag_match_any()], ['all', m.browse_tag_match_all()]] as const as [match, label] (match)}
+              <label>
+                <input type="radio" name={PARAMS.tagMatch} value={match} checked={filters.tagMatch === match} />
+                {label}
+              </label>
+            {/each}
+          </fieldset>
+          <div class="tags">
+            <ExpandableList
+              items={options.tags}
+              key={(tag: Tag) => tag.id}
+              shown={TAGS_SHOWN}
+              bind:open={allTags}
+              scrollable
+              maxHeight="14rem"
+              moreLabel={m.browse_tags_more({ count: String(options.tags.length) })}
+              lessLabel={m.browse_tags_less()}>
+              {#snippet item(tag: Tag)}
+                <label>
+                  <input type="checkbox" name={PARAMS.tags} value={tag.id} checked={filters.tags.includes(tag.id)} />
+                  <span>{tagName(tag.id)}</span>
+                  <span class="count">{tag.count}</span>
+                </label>
+              {/snippet}
+            </ExpandableList>
+          </div>
+        </fieldset>
+      {/if}
+    </div>
 
     <div class="actions">
       <Button
@@ -220,10 +233,22 @@
 </form>
 
 <style>
+  /* As tall as the drawer, or its pane: the fields scrolling, the buttons below them. */
   .filters {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .fields {
     display: grid;
+    flex: 1;
     gap: var(--mdr-space-4);
+    align-content: start;
+    min-height: 0;
     padding: var(--mdr-space-4);
+    overflow-y: auto;
   }
 
   fieldset {
@@ -307,14 +332,13 @@
     font-size: var(--mdr-font-size-small);
   }
 
+  /* Below the fields, never over them: in sight however far they scroll. */
   .actions {
-    position: sticky;
-    bottom: 0;
     display: flex;
+    flex-shrink: 0;
     flex-wrap: wrap;
     gap: var(--mdr-space-2) var(--mdr-space-4);
     align-items: center;
-    margin: 0 calc(-1 * var(--mdr-space-4)) calc(-1 * var(--mdr-space-4));
     padding: var(--mdr-space-3) var(--mdr-space-4);
     border-top: var(--mdr-border-width-thin) solid var(--mdr-color-border);
     background: var(--mdr-color-surface);
