@@ -11,3 +11,13 @@ allowBuilds:
 # workspace's copy can serve, as its tarball ships dist alone; with this, the resolver uses that copy.
 overrides:
   '@mondarth/fvtt-package-catalogue-contract': 'workspace:*'
+# semantic-release's notes and analysis load the conventionalcommits preset by name, and render with writer 8, which
+# preset 10 refuses; commitlint's config brings preset 10 too, and hoisting may give them either. Their own dependency
+# on preset 9 settles which (tests/config/release-notes.test.ts). Lift with semantic-release 26 (Node.js 26).
+packageExtensions:
+  '@semantic-release/release-notes-generator':
+    dependencies:
+      conventional-changelog-conventionalcommits: ^9.3.1
+  '@semantic-release/commit-analyzer':
+    dependencies:
+      conventional-changelog-conventionalcommits: ^9.3.1
