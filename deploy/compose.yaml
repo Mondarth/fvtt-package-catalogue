@@ -1,6 +1,7 @@
 # The catalogue and Mondarth's accounts in production, beside an existing SWAG (linuxserver/swag) container that serves
 # each on its own subdomain over HTTPS: the catalogue's server, the worker that fills its database, its database, and
 # the one-shot migration that runs before both start; and the accounts' server, their database and their migration.
+# docs.mondarth.com (Mondarth/docs) is deployed apart, and asks the accounts on a network of its own with them.
 #
 #   cp .env.example .env    # then set the passwords, keys and addresses it asks for
 #   docker compose up -d
@@ -162,9 +163,10 @@ services:
       SITE_URL: ${ACCOUNTS_SITE_URL:?set ACCOUNTS_SITE_URL in .env}
       # The applications on the shared domain, signed in by one cookie, and sent back to once signed in.
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
-      APP_ORIGINS: ${SITE_URL:?set SITE_URL in .env}
-      # The catalogue's key, and any being rotated in beside it.
-      INTERNAL_API_KEYS: ${CATALOGUE_ACCOUNTS_KEY:?set CATALOGUE_ACCOUNTS_KEY in .env}
+      # docs.mondarth.com too, when it is deployed (DOCS_SITE_URL); an empty entry counts for nothing.
+      APP_ORIGINS: ${SITE_URL:?set SITE_URL in .env},${DOCS_SITE_URL:-}
+      # The catalogue's key, and docs.mondarth.com's, when it is deployed (DOCS_ACCOUNTS_KEY).
+      INTERNAL_API_KEYS: ${CATALOGUE_ACCOUNTS_KEY:?set CATALOGUE_ACCOUNTS_KEY in .env},${DOCS_ACCOUNTS_KEY:-}
       AUTH_GITHUB_ID: ${AUTH_GITHUB_ID:-}
       AUTH_GITHUB_SECRET: ${AUTH_GITHUB_SECRET:-}
       AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
@@ -197,6 +199,9 @@ services:
       egress:
       # The catalogue asks the internal API here, as `accounts`.
       internal:
+      # docs.mondarth.com, deployed apart (Mondarth/docs), asks it here, as `mondarth-accounts`.
+      docs-accounts:
+        aliases: [mondarth-accounts]
       swag:
         aliases: [mondarth-accounts]
     expose: ['3000']
@@ -209,6 +214,11 @@ networks:
   # The catalogue and the accounts alone, for the accounts' internal API.
   internal:
     internal: true
+  # The accounts' internal API, for docs.mondarth.com's deployment, which joins it by its name: it reaches the accounts
+  # alone, not the catalogue.
+  docs-accounts:
+    internal: true
+    name: mondarth-docs-accounts
   egress:
   swag:
     external: true
