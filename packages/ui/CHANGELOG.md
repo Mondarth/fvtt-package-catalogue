@@ -1,3 +1,14 @@
+## [@mondarth/ui-v0.8.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.7.0...@mondarth/ui-v0.8.0) (2026-12-01)
+
+### Features
+
+* **ui:** publish the shared UI to npm, packaged by svelte-package ([39a6a3d](https://github.com/Mondarth/fvtt-package-catalogue/commit/39a6a3d22abf03ba5aa6d5038d22ef4635504311))
+* **ui:** show the documentation's logo, as its site ([5901a26](https://github.com/Mondarth/fvtt-package-catalogue/commit/5901a26b8ebc56900a2be0b1537202296e26c5c1))
+
+### Bug Fixes
+
+* **ui:** take every site wherever a site is taken, from one list ([cf482e9](https://github.com/Mondarth/fvtt-package-catalogue/commit/cf482e9ad3d1bcc23b98f817003e6b1c9c7c2cb2))
+
 ## [@mondarth/ui-v0.7.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.6.0...@mondarth/ui-v0.7.0) (2026-11-30)
 
 ### Features
