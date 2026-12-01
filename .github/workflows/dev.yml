@@ -157,6 +157,9 @@ jobs:
           ACCOUNTS_URL: http://build.invalid
           ACCOUNTS_SITE_URL: http://build.invalid
           ACCOUNTS_KEY: build-only-placeholder-not-a-key-000000
+      # What npm is given of the shared UI, as its release packages it: a package that fails here fails no release.
+      - name: Package the shared UI
+        run: pnpm --filter @mondarth/ui package
       # What npm would receive, without publishing it.
       - name: Pack the contract
         run: pnpm --filter @mondarth/fvtt-package-catalogue-contract pack --dry-run

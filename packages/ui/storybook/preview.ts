@@ -9,7 +9,7 @@ import type { Decorator, Preview } from '@storybook/svelte-vite';
 /** Light or dark, as a page asks for it with `data-theme`; or as the browser prefers, when neither is chosen. */
 const THEMES = ['system', 'light', 'dark'] as const;
 /** Which website, as a page says with `data-site`, for its colour (`--mdr-color-site`). */
-const SITES = ['mondarth', 'catalogue', 'aide', 'accounts'] as const;
+const SITES = ['mondarth', 'catalogue', 'aide', 'accounts', 'docs'] as const;
 
 /** One of the websites, as `data-site` names it. */
 export type Site = (typeof SITES)[number];

@@ -5,7 +5,7 @@ name: Release
 #   1. Dev CI and the E2E tests run in full. Nothing is released unless both pass.
 #   2. semantic-release runs for each package (`pnpm release`): it works out the package's version
 #      from the commits that change it, tags it `<package name>-v<version>`, writes its changelog
-#      and creates its GitHub release. The contract and the design tokens are published to npm
+#      and creates its GitHub release. The contract, the design tokens and the shared UI are published to npm
 #      through trusted publishing (OIDC, no token).
 #   3. If the catalogue was released, its container image is built from the release's tag and
 #      pushed to the GitHub Container Registry.
