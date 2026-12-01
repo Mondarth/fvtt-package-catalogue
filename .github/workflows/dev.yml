@@ -167,6 +167,18 @@ jobs:
         run: pnpm --filter @mondarth/fvtt-package-catalogue-contract pack --dry-run
       - name: Pack the design tokens
         run: pnpm --filter @mondarth/design-tokens pack --dry-run
+      # The accounts' contract as npm would give it: packed with its published exports (dist/), each of its entry
+      # points loaded through them, as an application outside the workspace, such as docs.mondarth.com, loads it.
+      - name: Pack the accounts' contract, and load it as npm gives it
+        run: |
+          pnpm --filter @mondarth/accounts-contract build
+          packed="${RUNNER_TEMP}/accounts-contract"
+          mkdir -p "${packed}"
+          (cd packages/accounts-contract && pnpm pack --pack-destination "${packed}")
+          tar -xzf "${packed}"/mondarth-accounts-contract-*.tgz -C "${packed}"
+          ln -s "${GITHUB_WORKSPACE}/packages/accounts-contract/node_modules" "${packed}/package/node_modules"
+          cd "${packed}/package"
+          node --input-type=module -e "for (const entry of ['', '/client', '/server']) await import('@mondarth/accounts-contract' + entry)"
       - name: Keep the build
         uses: actions/upload-artifact@v7
         with:

@@ -9,7 +9,7 @@ libraries they share or publish under `packages/`. Each releases from the commit
   validate what they receive with the schemas the catalogue validates what it sends with. It depends on zod alone, and
   runs in Node and browsers. Its type tests prove its data is what `@mondarth/fvtt-resolver` reads.
 
-`packages/accounts-contract` (`@mondarth/accounts-contract`, private)
+`packages/accounts-contract` (`@mondarth/accounts-contract`, on npm)
 : The contract between the accounts and the applications that use them: who a user's token is for, what their
   subscription entitles them to, their use of a service, and signing out, as an `Accounts` interface with zod schemas for the
   accounts' internal API (`/internal/v2`). The catalogue's API depends on it alone, never on the accounts' tables: today
