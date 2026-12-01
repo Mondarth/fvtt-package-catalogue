@@ -34,3 +34,11 @@
 <Story name="Catalogue" args={{ site: 'catalogue', name: 'Catalogue', label: 'Mondarth Catalogue: home' }} />
 
 <Story name="AIDE" args={{ site: 'aide', name: 'AIDE', label: 'Mondarth AIDE: home' }} />
+
+<!-- Named "Documentation", not "Docs": a story named "Docs" would take the autodocs page's id. -->
+<Story
+  name="Documentation"
+  args={{ site: 'docs', name: 'Docs', label: 'Mondarth Docs: home' }}
+  play={async ({ canvas }) => {
+    await expect(canvas.getByRole('link', { name: 'Mondarth Docs: home' })).toHaveAttribute('data-site', 'docs');
+  }} />

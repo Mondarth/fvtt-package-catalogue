@@ -6,13 +6,14 @@
  */
 import type { Decorator, Preview } from '@storybook/svelte-vite';
 
+import { SITES } from '../src/site.js';
+
+import type { Site } from '../src/site.js';
+
 /** Light or dark, as a page asks for it with `data-theme`; or as the browser prefers, when neither is chosen. */
 const THEMES = ['system', 'light', 'dark'] as const;
-/** Which website, as a page says with `data-site`, for its colour (`--mdr-color-site`). */
-const SITES = ['mondarth', 'catalogue', 'aide', 'accounts', 'docs'] as const;
-
-/** One of the websites, as `data-site` names it. */
-export type Site = (typeof SITES)[number];
+/** One of the websites, as `data-site` names it: the shared list, for its colour (`--mdr-color-site`). */
+export type { Site };
 
 /** Marks the document as an application's root layout does, with the theme and the site chosen in the toolbar. */
 export const asPage: Decorator = (story, context) => {

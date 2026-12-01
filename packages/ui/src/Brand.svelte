@@ -4,13 +4,14 @@
   (the design tokens' `color.site-text`). It marks itself with its site, so that its colours are its own wherever it is.
 -->
 <script lang="ts">
+  import type { Site } from './site.js';
   import Logo from './Logo.svelte';
 
   interface Props {
     /** Where its link goes: the site's home. */
     href: string;
     /** Which site it is: its logo, and its colour. */
-    site: 'mondarth' | 'catalogue' | 'aide' | 'accounts';
+    site: Site;
     /** The site's own name, under "Mondarth", in the page's language. */
     name: string;
     /** What the link says to a screen reader: its visible words, and where it goes, such as "Mondarth Accounts: home". */
