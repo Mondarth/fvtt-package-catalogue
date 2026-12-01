@@ -65,9 +65,9 @@ The release workflow publishes `@mondarth/fvtt-package-catalogue-contract`, `@mo
 per package, and only for a package that already exists, so each package is created by hand first, as below for the
 contract (for the design tokens, `pnpm --filter @mondarth/design-tokens build` and `cd packages/design-tokens`; for the
 shared UI, `pnpm --filter @mondarth/ui package` and `cd packages/ui`). The accounts' contract was released, at
-`1.0.0`, before it was published: its first publish is that version, as it is on `dev`
-(`pnpm --filter @mondarth/accounts-contract build`, `cd packages/accounts-contract`, `pnpm publish --access public
---no-git-checks`), not a placeholder.
+`1.0.0`, before it was published: its first publish is that version, not a placeholder, made once the change that makes
+it publishable is on `dev` (`pnpm --filter @mondarth/accounts-contract build`, `cd packages/accounts-contract`,
+`pnpm publish --access public --no-git-checks`).
 
 1. **Have the scope.** `@mondarth` belongs to the npm organisation `mondarth`; publish as one of its owners, with
    two-factor authentication on.
