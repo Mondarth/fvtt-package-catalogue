@@ -1,3 +1,15 @@
+## [@mondarth/design-tokens-v0.3.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/design-tokens-v0.2.0...@mondarth/design-tokens-v0.3.0) (2026-12-01)
+
+### Features
+
+* **design-tokens:** add the documentation's site, in green ([0d3ef00](https://github.com/Mondarth/fvtt-package-catalogue/commit/0d3ef0081ac1921ab09d79629d04ec5880ef351e))
+
+### Build System
+
+* **deps-dev:** Bump @types/node from 24.19.2 to 24.19.4 ([81019fd](https://github.com/Mondarth/fvtt-package-catalogue/commit/81019fd5f29e7e9f9fa1282631b856207b5b738c))
+* **deps-dev:** Bump the vite group across 1 directory with 4 updates ([f46c87b](https://github.com/Mondarth/fvtt-package-catalogue/commit/f46c87b3b9f7db7aeb242fc854dead887f234215))
+* **repo:** take Dependabot's updates, with what each needs ([f78f446](https://github.com/Mondarth/fvtt-package-catalogue/commit/f78f44660c64a1e19c64940aafebc26ab1753599)), closes [#166](https://github.com/Mondarth/fvtt-package-catalogue/issues/166) [#167](https://github.com/Mondarth/fvtt-package-catalogue/issues/167) [#168](https://github.com/Mondarth/fvtt-package-catalogue/issues/168) [#169](https://github.com/Mondarth/fvtt-package-catalogue/issues/169) [#172](https://github.com/Mondarth/fvtt-package-catalogue/issues/172)
+
 ## [@mondarth/design-tokens-v0.2.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/design-tokens-v0.1.0...@mondarth/design-tokens-v0.2.0) (2026-11-26)
 
 ### Features
