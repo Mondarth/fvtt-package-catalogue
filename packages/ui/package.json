@@ -61,7 +61,8 @@
     "typecheck:fallback": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "storybook": "storybook dev -p 6006 --no-open",
     "build:storybook": "storybook build -o storybook-static",
-    "package": "svelte-package -i src -o dist"
+    "package": "svelte-package -i src -o dist",
+    "smoke": "node scripts/smoke.ts"
   },
   "peerDependencies": {
     "svelte": "^5.59.2"

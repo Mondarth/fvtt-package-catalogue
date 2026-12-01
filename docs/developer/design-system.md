@@ -129,7 +129,9 @@ Outside the workspace, `@mondarth/ui` is installed from npm, packaged by `svelte
 @mondarth/ui package`): `publishConfig.exports` points there when it is published, while the workspace's own
 applications use its sources. The documentation's Sphinx theme (`Mondarth/docs`) renders the shell with it. A consumer
 that renders it on the server lets its bundler process `@mondarth/ui` and `@mondarth/design-tokens` (Vite's
-`ssr.noExternal`), as the logos are SVG files it imports.
+`ssr.noExternal`), as the logos are SVG files it imports. CI's smoke test does just that with the package as npm is
+given it (`pnpm --filter @mondarth/ui smoke`, `packages/ui/scripts/smoke.ts`): packed with the design tokens, installed
+outside the workspace's sources, and the shell rendered from it, its styles with it.
 
 `@mondarth/ui/theme.css` gives every page its base: the tokens, the page's colours and type, links in the accent with
 a visible focus, and `.mdr-visually-hidden`, for words a sighted reader has from what is around them.
