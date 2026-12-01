@@ -87,7 +87,13 @@ describe('the production deployment', () => {
   it('gives only the worker and the two servers a way out, beside their databases', () => {
     expect(networksOf(worker).toSorted()).toEqual(['database', 'egress']);
     expect(networksOf(app).toSorted()).toEqual(['database', 'egress', 'internal', 'swag']);
-    expect(networksOf(accounts).toSorted()).toEqual(['accounts-database', 'egress', 'internal', 'swag']);
+    expect(networksOf(accounts).toSorted()).toEqual([
+      'accounts-database',
+      'docs-accounts',
+      'egress',
+      'internal',
+      'swag',
+    ]);
     expect(compose.networks?.egress?.internal).toBeUndefined();
     const others = Object.entries(compose.services).filter(([name]) => !['worker', 'app', 'accounts'].includes(name));
     expect(others.filter(([, service]) => networksOf(service).includes('egress'))).toEqual([]);
@@ -98,7 +104,19 @@ describe('the production deployment', () => {
     const onIt = Object.entries(compose.services).filter(([, service]) => networksOf(service).includes('internal'));
     expect(onIt.map(([name]) => name).toSorted()).toEqual(['accounts', 'app']);
     expect(app?.environment).toMatchObject({ ACCOUNTS_URL: 'http://accounts:3000' });
-    expect(app?.environment?.ACCOUNTS_KEY).toBe(accounts?.environment?.INTERNAL_API_KEYS);
+    // The catalogue's key first, then docs.mondarth.com's, which may be unset: the accounts drop an empty entry.
+    expect(accounts?.environment?.INTERNAL_API_KEYS).toBe(
+      `${String(app?.environment?.ACCOUNTS_KEY)},\${DOCS_ACCOUNTS_KEY:-}`,
+    );
+  });
+
+  it('lets docs.mondarth.com, deployed apart, reach the accounts alone, on a network it joins by name', () => {
+    expect(compose.networks?.['docs-accounts']).toEqual({ internal: true, name: 'mondarth-docs-accounts' });
+    const onIt = Object.entries(compose.services).filter(([, service]) =>
+      networksOf(service).includes('docs-accounts'),
+    );
+    expect(onIt.map(([name]) => name)).toEqual(['accounts']);
+    expect(accounts?.environment?.APP_ORIGINS).toMatch(/,\$\{DOCS_SITE_URL:-\}$/);
   });
 
   it('runs the accounts from their own image, with their own database, once their migration has succeeded', () => {

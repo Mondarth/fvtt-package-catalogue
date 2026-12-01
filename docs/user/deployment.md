@@ -364,6 +364,22 @@ a package with an override that the catalogue does not hold yet is left until a 
 file, such as to try a fix before it is released, mount it in the worker's container and set `PACKAGE_OVERRIDES_FILE`
 to its path. Removing an override does not crawl its package again: it takes effect at the package's next refresh.
 
+## docs.mondarth.com
+
+Mondarth's documentation site is deployed apart, from its own repository ([Mondarth/docs](https://github.com/Mondarth/docs)),
+and asks the accounts who is reading, as the catalogue does. The accounts are ready for it here: they join a network of
+their own with it, `mondarth-docs-accounts`, which this deployment makes and the docs site's joins by name, where they
+answer as `mondarth-accounts`. Once it is deployed, set in `.env`, and `docker compose up -d`:
+
+`DOCS_SITE_URL`
+: Its address, such as `https://docs.example.org`: the accounts send readers who sign in from it back to it.
+
+`DOCS_ACCOUNTS_KEY`
+: Its key to the accounts' internal API (`openssl rand -hex 32`), the same as the docs site's `ACCOUNTS_KEY`.
+
+Both may stay empty while it is not deployed. This deployment is to be up before the docs site's, which joins its
+network.
+
 ## Upgrading
 
 Set `CATALOGUE_TAG`, or `ACCOUNTS_TAG`, then `docker compose pull && docker compose up -d`. Each migration runs again
