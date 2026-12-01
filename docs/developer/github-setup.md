@@ -60,10 +60,11 @@ way.
 
 ## npm trusted publishing
 
-The release workflow publishes `@mondarth/fvtt-package-catalogue-contract` and `@mondarth/design-tokens` without a
-token: npm trusts the repository's release workflow instead, through OIDC. That trust is set per package, and only
-for a package that already exists, so each package is created by hand first, as below for the contract (for the
-design tokens, `pnpm --filter @mondarth/design-tokens build` and `cd packages/design-tokens`).
+The release workflow publishes `@mondarth/fvtt-package-catalogue-contract`, `@mondarth/design-tokens` and
+`@mondarth/ui` without a token: npm trusts the repository's release workflow instead, through OIDC. That trust is set
+per package, and only for a package that already exists, so each package is created by hand first, as below for the
+contract (for the design tokens, `pnpm --filter @mondarth/design-tokens build` and `cd packages/design-tokens`; for the
+shared UI, `pnpm --filter @mondarth/ui package` and `cd packages/ui`).
 
 1. **Have the scope.** `@mondarth` belongs to the npm organisation `mondarth`; publish as one of its owners, with
    two-factor authentication on.
@@ -94,6 +95,9 @@ design tokens, `pnpm --filter @mondarth/design-tokens build` and `cd packages/de
    npm stages publishes for approval, but a brand-new package cannot be staged, so creating the package publishes a
    stub, `0.0.0-stage` (a `package.json` and the README), as well as `0.0.0`. Neither is staged: `npm stage list`
    shows nothing to approve.
+
+   A new package can take several minutes to appear: until then, `npm view` and the registry answer 404, even though
+   the publish succeeded and the package's settings on npmjs.com are already there.
 4. **Add the trusted publisher.** On npmjs.com, the package's **Settings** → **Trusted publishing** → **GitHub
    Actions**, with permission to publish (not only to stage):
 
