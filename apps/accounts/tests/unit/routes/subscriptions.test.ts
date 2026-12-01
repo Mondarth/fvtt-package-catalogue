@@ -1,5 +1,5 @@
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { actions as offerActions, load as offersLoad } from '../../../src/routes/admin/subscriptions/+page.server.js';
 import { actions as userActions } from '../../../src/routes/admin/users/[id]/+page.server.js';
@@ -89,6 +89,12 @@ type UserEvent = Parameters<NonNullable<(typeof userActions)['grant']>>[0];
 
 describe('the subscription page', () => {
   it('gives the user their subscription, its time without admins’ notes, and the offers on sale', async () => {
+    // The day before its time starts, so the preview's refund is all of it: on the real clock, the test would change
+    // with the date (it began failing on the day itself).
+    vi.useFakeTimers({ now: new Date('2026-11-30T12:00:00Z'), toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const result = await subscriptionLoad(
       fakeEvent<SubscriptionEvent>({
         locals: {

@@ -282,6 +282,30 @@ describe('taking time back', () => {
   const DAY = 24 * 60 * 60 * 1000;
   const days = (n: number) => new Date(NOW.getTime() + n * DAY);
 
+  it('takes back every day the refund suggested for a month of 31 days was for, not a day fewer', async () => {
+    // £36 for 31 days, refunded at once: 30 days' worth, £34.83 rounded down, takes back 30 days, leaving one.
+    await store.credit({ userId: 'u2', services: CATALOGUE, source: 'grant', months: 0, days: 0 }, NOW);
+    const credit = await store.credit(
+      {
+        userId: 'u2',
+        services: CATALOGUE,
+        source: 'payment',
+        provider: 'stripe',
+        externalRef: 'pi_31',
+        amountPaid: 3600,
+        currencyPaid: 'GBP',
+        months: 0,
+        days: 31,
+      },
+      NOW,
+    );
+    if (credit === 'duplicate') throw new Error('Credited already');
+    expect(await store.takeBack({ creditId: credit.id, refunded: 3483, amount: 3600 }, NOW)).toMatchObject({
+      days: 30,
+      after: { catalogue: days(1) },
+    });
+  });
+
   it("takes a credit's share of days off the end, rounded down, applying only what is newly refunded", async () => {
     const credit = await paid();
     expect(await store.status('u1', 'catalogue', NOW)).toMatchObject({ paidUntil: days(60) });
