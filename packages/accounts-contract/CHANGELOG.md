@@ -1,3 +1,13 @@
+## [@mondarth/accounts-contract-v1.1.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-contract-v1.0.0...@mondarth/accounts-contract-v1.1.0) (2026-12-01)
+
+### Features
+
+* **accounts-contract:** publish the contract to npm ([f40a368](https://github.com/Mondarth/fvtt-package-catalogue/commit/f40a368672eb236e77377b678c2671fde99efe5c))
+
+### Build System
+
+* **deps-dev:** Bump @types/node from 24.19.2 to 24.19.4 ([81019fd](https://github.com/Mondarth/fvtt-package-catalogue/commit/81019fd5f29e7e9f9fa1282631b856207b5b738c))
+
 ## [@mondarth/accounts-contract-v1.0.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-contract-v0.2.0...@mondarth/accounts-contract-v1.0.0) (2026-11-28)
 
 ### ⚠ BREAKING CHANGES
