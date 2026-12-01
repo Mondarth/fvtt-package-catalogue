@@ -1,6 +1,6 @@
 # Design system
 
-Every Mondarth website (mondarth.com, `accounts.`, `catalogue.` and, to come, `aide.`) is to look, read and behave as
+Every Mondarth website (mondarth.com, `accounts.`, `catalogue.` and, to come, `aide.` and `docs.`) is to look, read and behave as
 one. The design system that makes them so has three levels, each built on the one before:
 
 1. **Design tokens** (`packages/design-tokens`): every design decision (a colour, a space, a size of type, a duration)
@@ -34,7 +34,7 @@ The tokens are written in the Design Tokens Community Group's
 
 `mondarth.resolver.json`
 : The [resolver](https://www.designtokens.org/tr/2025.10/resolver/): the base set, then the `theme` modifier, `light`
-  (the default) or `dark`, then the `site` modifier, `mondarth` (the default), `catalogue`, `aide` or `accounts`.
+  (the default) or `dark`, then the `site` modifier, `mondarth` (the default), `catalogue`, `aide`, `accounts` or `docs`.
 
 Styles use the theme's colours and the sizes, never the palette: a theme, such as to-do 56's, changes what the
 colours name, and every page follows.
@@ -51,7 +51,8 @@ in [Colour][colour].
 `packages/design-tokens/brand/` has every logo as SVG, drawn from the originals, so that it is sharp at any size:
 
 `<site>.svg`
-: The logo (`mondarth`, `catalogue`, `aide`, `accounts`). The crescent is two arcs, each the circle through its tips
+: The logo (`mondarth`, `catalogue`, `aide`, `accounts`, `docs`; the documentation's emblem, a page of text, is a
+  placeholder until its own is drawn). The crescent is two arcs, each the circle through its tips
   and its edge's furthest point; the gear is a ring of arcs with its teeth, fitted to the originals' gold, ending in
   its check mark and, at the bottom, an upright cut and a tooth; each emblem is drawn in its own colour, lighter at the
   top, outlined and detailed in the logos' ink (`#2a2a22`).
@@ -123,6 +124,14 @@ picker, the logo, and the brand (`Brand`: the logo with "Mondarth" over the site
 text, `color.site-text`), a page meant to be read (`Prose`: its text at a readable width, as the Terms, in an application's frame that otherwise takes the window's whole width), an application's workspace (`AppShell` with `fill`, the page filling the window below the header; `DrawerLayout`, a drawer at its start, resized by its `Splitter`, dragged or from the keyboard, shown and hidden by a `DrawerToggle` at the start of the `TopBar`, lying over the content where the layout is narrow; and `SplitPanes`, two panes sharing the rest, resizable, nested for more; each remembering its size in the browser with a `storageKey`), a list that shows its first few entries and the rest on asking, by a light bar that stays to show fewer again, its hidden controls still sent with their form, or, `scrollable`, scrolling: within its first entries' height collapsed, within `maxHeight` in full (`ExpandableList`), a tree of a hierarchy an admin manages, with a menu of what can be done with each node, a node renamed in place (`Tree`), a brief message at the foot of the window with an action such as Undo, gone by itself (`Toast`), a menu of what can be done with anything (`ContextMenu`: given to any element with the `contextMenu` attachment, `<li {@attach contextMenu(() => ({ items, label }))}>`, which opens it on a right-click, Shift+F10 or the Menu key, or opened from a "⋯" button with `openContextMenu`; one at a time, the focus going back where it was), the links at the foot of every page (`FooterLinks`: the Terms and what is stored), and the way back to another site (`ReturnLink`: its logo and "Back to …" in its colour). Each is styled with the tokens alone (`--mdr-*`), never the
 palette, and takes its words from the application, which translates them. They are native elements underneath (a
 `<button>`, an `<input>` the page writes itself, a `<dialog>`), so that a page's forms post as plain HTML forms do.
+
+Outside the workspace, `@mondarth/ui` is installed from npm, packaged by `svelte-package` into `dist/` (`pnpm --filter
+@mondarth/ui package`): `publishConfig.exports` points there when it is published, while the workspace's own
+applications use its sources. The documentation's Sphinx theme (`Mondarth/docs`) renders the shell with it. A consumer
+that renders it on the server lets its bundler process `@mondarth/ui` and `@mondarth/design-tokens` (Vite's
+`ssr.noExternal`), as the logos are SVG files it imports. CI's smoke test does just that with the package as npm is
+given it (`pnpm --filter @mondarth/ui smoke`, `packages/ui/scripts/smoke.ts`): packed with the design tokens, installed
+outside the workspace's sources, and the shell rendered from it, its styles with it.
 
 `@mondarth/ui/theme.css` gives every page its base: the tokens, the page's colours and type, links in the accent with
 a visible focus, and `.mdr-visually-hidden`, for words a sighted reader has from what is around them.

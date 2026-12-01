@@ -42,4 +42,5 @@ export type { ProfileMenuItem, TopBarAccount, TopBarLink } from './top-bar.js';
 export type { TreeNode, TreeRow } from './tree.js';
 export type { ContextMenuOptions, MenuItem, MenuPlace } from './context-menu.js';
 export { parentIds, visibleRows } from './tree.js';
+export { SITES, type Site } from './site.js';
 export { closeContextMenu, contextMenu, openContextMenu } from './context-menu.js';

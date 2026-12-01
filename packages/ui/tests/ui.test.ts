@@ -32,6 +32,7 @@ describe('the package', () => {
       'Panel',
       'Prose',
       'ReturnLink',
+      'SITES',
       'SplitPanes',
       'Splitter',
       'Table',

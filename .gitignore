@@ -45,3 +45,6 @@ docs/_build/
 
 # Storybook builds (packages/ui)
 storybook-static/
+
+# The packaged shared UI's smoke test (packages/ui/scripts/smoke.ts)
+packages/ui/.smoke/

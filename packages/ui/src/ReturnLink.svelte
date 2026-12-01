@@ -4,13 +4,14 @@
   own wherever it is.
 -->
 <script lang="ts">
+  import type { Site } from './site.js';
   import Logo from './Logo.svelte';
 
   interface Props {
     /** Where it goes. */
     href: string;
     /** Which site it goes back to. */
-    site: 'mondarth' | 'catalogue' | 'aide' | 'accounts';
+    site: Site;
     /** What it says, such as "Back to the Catalogue". */
     label: string;
   }

@@ -9,7 +9,7 @@ const COLOURS = ['color.*'];
 const SITE = ['color.site', 'color.site-text'];
 
 /** Mondarth's websites, each the resolver's `site` context of the same name: `data-site` on a page chooses one. */
-const SITES = ['mondarth', 'catalogue', 'aide', 'accounts'];
+const SITES = ['mondarth', 'catalogue', 'aide', 'accounts', 'docs'];
 
 /**
  * Builds `dist/tokens.css` from the tokens (`tokens/mondarth.resolver.json`): every token on `:root`, light, as

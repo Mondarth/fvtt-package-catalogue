@@ -14,7 +14,7 @@
     tags: ['autodocs'],
     args: { height: '6rem' },
     argTypes: {
-      site: { control: 'select', options: ['mondarth', 'catalogue', 'aide', 'accounts'] },
+      site: { control: 'select', options: ['mondarth', 'catalogue', 'aide', 'accounts', 'docs'] },
     },
   });
 </script>
@@ -39,6 +39,14 @@
     const accounts = canvas.getByRole('img', { name: 'Accounts' }).getAttribute('src') ?? '';
     await expect(accounts).toMatch(/svg/);
     await expect(decodeURIComponent(accounts)).toMatch(/Accounts|accounts/);
+  }} />
+
+<Story
+  name="Documentation"
+  args={{ site: 'docs', alt: 'Docs' }}
+  play={async ({ canvas }) => {
+    const docs = canvas.getByRole('img', { name: 'Docs' }).getAttribute('src') ?? '';
+    await expect(decodeURIComponent(docs)).toMatch(/Docs|docs/);
   }} />
 
 <Story
