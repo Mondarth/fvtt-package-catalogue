@@ -5,6 +5,7 @@ import {
   suggestedRefund,
   withinCancellation,
 } from '../../../../src/lib/server/subscriptions/refunds.js';
+import { daysRefunded } from '../../../../src/lib/server/subscriptions/store.js';
 
 const NOW = new Date('2026-11-22T00:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -47,5 +48,34 @@ describe('the days a cancellation refunds at once', () => {
     expect(withinCancellation({ createdAt: days(-14) }, NOW)).toBe(true);
     expect(withinCancellation({ createdAt: new Date(days(-14).getTime() - 1) }, NOW)).toBe(false);
     expect(withinCancellation({ createdAt: new Date() })).toBe(true);
+  });
+});
+
+describe('the days a refund takes back', () => {
+  // A refund is suggested in whole minor units, rounded down: the days it takes back are exactly those it was suggested
+  // for, not a day fewer for the pennies the rounding left, whatever the price and however long the purchase, while a
+  // day is worth at least a minor unit (a year for £3.65 or more).
+  it.each([
+    [3600, 31],
+    [3600, 30],
+    [3590, 31],
+    [999, 31],
+    [3600, 365],
+    [3600, 366],
+    [365, 365],
+  ])('are those a suggested refund was for: %i for %i days', (paid, of) => {
+    const startsAt = new Date('2026-12-01T00:00:00Z');
+    for (let used = 0; used <= of; used++) {
+      const now = new Date(startsAt.getTime() + used * 24 * 60 * 60 * 1000 + 60_000);
+      const owed = suggestedRefund({ startsAt, months: 0, days: of, amountPaid: paid, refundedAmount: 0 }, now);
+      expect(daysRefunded(of, owed?.amount ?? 0, paid), `${String(used)} days used`).toBe(owed?.days);
+    }
+  });
+
+  it('are none for nothing refunded, and all for all of it, or more', () => {
+    expect(daysRefunded(31, 0, 3600)).toBe(0);
+    expect(daysRefunded(365, 0, 1)).toBe(0);
+    expect(daysRefunded(31, 3600, 3600)).toBe(31);
+    expect(daysRefunded(31, 4000, 3600)).toBe(31);
   });
 });

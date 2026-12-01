@@ -57,7 +57,7 @@ describe('the built tokens', () => {
   });
 
   it("give each site its emblem's colour, and nothing else, where a page says which it is", () => {
-    const sites = { mondarth: '#f3891c', catalogue: '#efbb47', aide: '#2ff9e3', accounts: '#60b6fa' };
+    const sites = { mondarth: '#f3891c', catalogue: '#efbb47', aide: '#2ff9e3', accounts: '#60b6fa', docs: '#5dc879' };
     for (const [site, emblem] of Object.entries(sites)) {
       const rule = rules.get(`[data-site='${site}']`);
       expect([...(rule?.keys() ?? [])].sort(), site).toEqual(['--mdr-color-site', '--mdr-color-site-text']);
@@ -67,7 +67,7 @@ describe('the built tokens', () => {
   });
 
   it.each(['light', 'dark'] as const)("make each site's colour, as text, readable on every background, %s", theme => {
-    for (const site of ['mondarth', 'catalogue', 'aide', 'accounts'])
+    for (const site of ['mondarth', 'catalogue', 'aide', 'accounts', 'docs'])
       for (const background of BACKGROUNDS)
         expect(
           contrast(colour(theme, `site-text-${site}`), colour(theme, background)),
@@ -76,7 +76,7 @@ describe('the built tokens', () => {
   });
 
   it('give each site its colour as text where a page says which it is, in either theme', () => {
-    for (const site of ['mondarth', 'catalogue', 'aide', 'accounts'])
+    for (const site of ['mondarth', 'catalogue', 'aide', 'accounts', 'docs'])
       expect(rules.get(`[data-site='${site}']`)?.get('--mdr-color-site-text'), site).toBe(
         `var(--mdr-color-site-text-${site})`,
       );

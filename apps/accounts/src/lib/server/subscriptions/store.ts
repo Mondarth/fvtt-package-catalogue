@@ -232,11 +232,22 @@ export function creditDays(credit: Pick<Credit, 'startsAt' | 'months' | 'days'>)
 }
 
 /**
- * The days of a credit that so much refunded of its payment pays for: its share, rounded down, or all of them once
- * all of it is refunded.
+ * The days of a credit that so much refunded of its payment pays for: the most whose refund, as one is suggested
+ * (`suggestedRefund`: their share of the payment, rounded down to a whole minor unit), is no more than it; none for
+ * nothing refunded, and all of them once all of it is. The inverse of the suggestion, so that a refund takes back
+ * exactly the days it was suggested for, not a day fewer for the pennies the rounding left. Exact while a day is worth at
+ * least a minor unit (a year for £3.65 or more): cheaper, several days round to the same refund, and this takes the most.
+ *
+ * @param days - All the credit's days
+ * @param refunded - What is refunded of its payment, in the minor unit
+ * @param amount - Its payment, in the minor unit
+ * @returns The days
  */
-const shareOf = (days: number, refunded: number, amount: number) =>
-  refunded >= amount ? days : Math.floor((days * Math.max(0, refunded)) / amount);
+export function daysRefunded(days: number, refunded: number, amount: number): number {
+  if (refunded <= 0) return 0;
+  if (refunded >= amount) return days;
+  return Math.min(days, Math.ceil(((refunded + 1) * days) / amount) - 1);
+}
 
 /** How a purchase may stand before it changes: one paid, failed or expired is settled for good. */
 const UNSETTLED: readonly CheckoutStatus[] = ['open', 'processing'];
@@ -517,7 +528,8 @@ export function subscriptionStore(db: Database): SubscriptionStore {
           return 'duplicate';
         }
         const all = creditDays(credit);
-        const days = shareOf(all, input.refunded, input.amount) - shareOf(all, credit.refundedAmount, input.amount);
+        const days =
+          daysRefunded(all, input.refunded, input.amount) - daysRefunded(all, credit.refundedAmount, input.amount);
         const services = (
           await tx
             .select({ service: creditServices.serviceId })

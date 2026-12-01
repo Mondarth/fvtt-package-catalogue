@@ -13,7 +13,7 @@
     component: ReturnLink,
     tags: ['autodocs'],
     args: { href: '#back', site: 'catalogue', label: 'Back to the Catalogue' },
-    argTypes: { site: { control: 'select', options: ['mondarth', 'catalogue', 'aide', 'accounts'] } },
+    argTypes: { site: { control: 'select', options: ['mondarth', 'catalogue', 'aide', 'accounts', 'docs'] } },
   });
 </script>
 

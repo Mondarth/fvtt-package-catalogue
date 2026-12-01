@@ -157,6 +157,11 @@ jobs:
           ACCOUNTS_URL: http://build.invalid
           ACCOUNTS_SITE_URL: http://build.invalid
           ACCOUNTS_KEY: build-only-placeholder-not-a-key-000000
+      # What npm is given of the shared UI, as its release packages it, packed, installed outside the workspace's sources,
+      # and the Mondarth shell rendered from it on the server, as the documentation's theme renders it
+      # (packages/ui/scripts/smoke.ts): a package that fails here fails no release, nor anyone who installs it.
+      - name: Smoke-test the packaged shared UI
+        run: pnpm --filter @mondarth/ui smoke
       # What npm would receive, without publishing it.
       - name: Pack the contract
         run: pnpm --filter @mondarth/fvtt-package-catalogue-contract pack --dry-run

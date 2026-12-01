@@ -53,6 +53,11 @@
           {
             "$ref": "site/accounts.tokens.json"
           }
+        ],
+        "docs": [
+          {
+            "$ref": "site/docs.tokens.json"
+          }
         ]
       },
       "default": "mondarth"
