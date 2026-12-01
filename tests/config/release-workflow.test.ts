@@ -12,6 +12,8 @@ import { describe, expect, it } from 'vitest';
 
 interface Step {
   name?: string;
+  id?: string;
+  'continue-on-error'?: boolean;
   if?: string;
   uses?: string;
   'timeout-minutes'?: number;
@@ -48,6 +50,21 @@ describe('release workflow', () => {
     const uploaded = inputsOf('actions/upload-pages-artifact').name;
     expect(uploaded).toContain('${{ github.run_attempt }}');
     expect(inputsOf('actions/deploy-pages').artifact_name).toBe(uploaded);
+  });
+
+  it('waits until its Pages artifact is listed, and deploys once more after a failure', () => {
+    const steps = workflow.jobs.pages?.steps ?? [];
+    const uploaded = inputsOf('actions/upload-pages-artifact').name;
+    const wait = steps.findIndex(step => step.name === 'Wait for the artifact to be listed');
+    const deploys = steps.flatMap((step, at) => (step.uses?.startsWith('actions/deploy-pages@') === true ? [at] : []));
+    // The wait comes before the first deploy, which may fail, and a second deploy follows only if it did.
+    expect(wait).toBeGreaterThan(-1);
+    expect(deploys).toHaveLength(2);
+    expect(wait).toBeLessThan(deploys[0] ?? -1);
+    const [first, second] = deploys.map(at => steps[at]);
+    expect(first).toMatchObject({ id: 'deployment', 'continue-on-error': true });
+    expect(second).toMatchObject({ id: 'retry', if: "steps.deployment.outcome == 'failure'" });
+    for (const deploy of [first, second]) expect(deploy?.with?.artifact_name).toBe(uploaded);
   });
 });
 

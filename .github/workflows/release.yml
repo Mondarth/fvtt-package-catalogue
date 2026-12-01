@@ -258,9 +258,11 @@ jobs:
       contents: read
       pages: write
       id-token: write
+      # To see the uploaded artifact listed before deploying it (below).
+      actions: read
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -273,8 +275,32 @@ jobs:
         with:
           name: github-pages-${{ github.run_attempt }}
           path: docs/_build/html
+      # GitHub lists a new artifact a moment after it is uploaded, and deploy-pages looks once: given it seconds after
+      # the upload, it can find nothing, and fail (0.19.0's release). So the job waits until the artifact is listed.
+      - name: Wait for the artifact to be listed
+        run: |
+          for _ in $(seq 24); do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=${ARTIFACT}" \
+              --jq '.total_count' | grep -qv '^0$' && exit 0
+            sleep 5
+          done
+          echo "::warning::${ARTIFACT} was not listed within two minutes; deploying all the same"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: github-pages-${{ github.run_attempt }}
       - name: Deploy
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      # Pages' own deployment can fail for a moment ("Deployment failed, try again later"): it is tried once more.
+      - name: Wait before deploying again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - name: Deploy again
+        id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
