@@ -1,3 +1,9 @@
+## [@mondarth/accounts-v0.7.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.7.0...@mondarth/accounts-v0.7.1) (2026-12-01)
+
+### Bug Fixes
+
+* **accounts:** take back every day a refund was suggested for ([89eb6b5](https://github.com/Mondarth/fvtt-package-catalogue/commit/89eb6b5b1907e625f9cb9eb0e8240f0ca0ec008a))
+
 ## [@mondarth/accounts-v0.7.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.6.0...@mondarth/accounts-v0.7.0) (2026-11-30)
 
 ### Features
