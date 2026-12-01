@@ -13,7 +13,7 @@
     component: Brand,
     tags: ['autodocs'],
     args: { href: '#home', site: 'accounts', name: 'Accounts', label: 'Mondarth Accounts: home' },
-    argTypes: { site: { control: 'select', options: ['mondarth', 'catalogue', 'aide', 'accounts'] } },
+    argTypes: { site: { control: 'select', options: ['mondarth', 'catalogue', 'aide', 'accounts', 'docs'] } },
   });
 </script>
 
