@@ -81,6 +81,10 @@
     "site-text-accounts": {
       "$value": "{palette.blue.400}",
       "$description": "The accounts's colour as text, as in its name beside the logo: its emblem's own."
+    },
+    "site-text-docs": {
+      "$value": "{palette.green.400}",
+      "$description": "The documentation's colour as text, as in its name beside the logo: its emblem's own."
     }
   }
 }
