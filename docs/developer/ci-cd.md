@@ -24,8 +24,8 @@ Merge the pull request from `dev` into `main`. The release workflow then:
 
 1. runs Dev CI and E2E in full; nothing is released unless both pass;
 2. runs semantic-release in each package (`pnpm release`). Each package with commits that call for one gets a version,
-   a changelog entry, a tag and a GitHub release. The catalogue's contract, the design tokens and the shared UI are
-   published to npm through trusted publishing;
+   a changelog entry, a tag and a GitHub release. The catalogue's contract, the accounts' contract, the design tokens and
+   the shared UI are published to npm through trusted publishing;
 3. if the catalogue was released, builds its image from the release's tag for `linux/amd64` and `linux/arm64`, and
    pushes it to `ghcr.io/mondarth/fvtt-package-catalogue` as `<version>`, `<major>.<minor>`, `<major>` and `latest`,
    then deletes its old versions (see [the container image](github-setup.md#the-container-image));
