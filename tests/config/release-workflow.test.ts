@@ -37,6 +37,23 @@ function inputsOf(action: string): Record<string, string> {
 }
 
 describe('release workflow', () => {
+  // A release commit says [skip ci], which keeps its tag from starting a documentation set's workflow.
+  it.each([
+    ['catalogue-docs', 'docs-mondarth-catalogue.yml', 'catalogue-tag'],
+    ['accounts-docs', 'docs-mondarth-accounts.yml', 'accounts-tag'],
+  ])("publishes the documentation of what it released, calling its set's workflow (%s)", (job, called, tag) => {
+    const caller = workflow.jobs[job] as {
+      if?: string;
+      uses?: string;
+      with?: Record<string, string>;
+      secrets?: string;
+    };
+    expect(caller.uses).toBe(`./.github/workflows/${called}`);
+    expect(caller.if).toBe(`needs.release.outputs.${tag} != ''`);
+    expect(caller.with?.ref).toBe(`\${{ needs.release.outputs.${tag} }}`);
+    expect(caller.secrets).toBe('inherit');
+  });
+
   it('can be started by hand', () => {
     expect(workflow.on).toHaveProperty('workflow_dispatch');
   });
