@@ -255,5 +255,6 @@
   "plan_reason_not_newer": "{newer}, the newest, cannot be had with the rest:",
   "plan_reason_newer_preferred": "{newer}, the newest, could be had, but only with older versions of other packages: the plan prefers the newest of the rest.",
   "plan_unlisted": "Not on Foundry's package listing: its author has published it elsewhere, such as on GitLab, ahead of the listing, so Foundry's installer does not offer it.",
-  "plan_unlisted_label": "Not on Foundry's listing"
+  "plan_unlisted_label": "Not on Foundry's listing",
+  "browse_unlisted_package": "Not on Foundry's package listing: its author publishes it elsewhere, such as on GitHub, so Foundry's installer does not offer it. Install it by its manifest."
 }

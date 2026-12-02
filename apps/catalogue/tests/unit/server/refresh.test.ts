@@ -387,9 +387,15 @@ describe("a package's own manifest", () => {
     ]);
 
     expect(checks).toEqual([
-      { ref: MIDI, outcome: 'read', version: '1.0.36', changed: true },
+      { ref: MIDI, outcome: 'read', version: '1.0.36', manifestUrl: MANIFEST, changed: true },
       // A leading "v" aside, the version held.
-      { ref: of('same'), outcome: 'read', version: 'v1.0.0', changed: false },
+      {
+        ref: of('same'),
+        outcome: 'read',
+        version: 'v1.0.0',
+        manifestUrl: 'https://files.test/same/module.json',
+        changed: false,
+      },
       { ref: of('odd'), outcome: 'failed', changed: false },
       { ref: of('gone'), outcome: 'failed', changed: false },
       { ref: of('none'), outcome: 'none', changed: false },
@@ -420,10 +426,47 @@ describe("a package's own manifest", () => {
         outcome: 'read',
         version: '7.5.1-fvtt2',
         title: 'Math.js',
+        manifestUrl: 'https://files.test/mathjs/module.json',
         changed: true,
       },
-      { ref: { type: 'module', id: 'blank' }, outcome: 'read', version: '1.0.0', changed: false },
+      {
+        ref: { type: 'module', id: 'blank' },
+        outcome: 'read',
+        version: '1.0.0',
+        manifestUrl: 'https://files.test/blank/module.json',
+        changed: false,
+      },
     ]);
+  });
+
+  // What search shows of a package outside Foundry VTT's listing: from its own manifest, where it gives it.
+  it("reads the package's description, author or authors, and project's page from it too", async () => {
+    const manifests: Record<string, unknown> = {
+      named: {
+        version: '1.0.0',
+        description: ' Plans modules ',
+        authors: [{ name: 'Ada' }, 'Bob', { name: ' ' }],
+        url: 'https://example.org/emma',
+      },
+      older: { version: '1.0.0', author: 'Cy' },
+      bare: { version: '1.0.0', authors: [], description: '' },
+    };
+    const http = httpClient({
+      fetch: vi.fn<typeof globalThis.fetch>(input => {
+        const url = input instanceof Request ? input.url : input.toString();
+        return Promise.resolve(Response.json(manifests[url.split('/')[3] ?? '']));
+      }),
+    });
+    const of = (id: string) => ({
+      ref: { type: 'module', id } as const,
+      releases: [release('1.0.0', { manifest: `https://files.test/${id}/module.json` })],
+    });
+    const [named, older, bare] = await checkOwnManifests(http, [of('named'), of('older'), of('bare')]);
+    expect(named).toMatchObject({ summary: 'Plans modules', author: 'Ada, Bob', url: 'https://example.org/emma' });
+    expect(older).toMatchObject({ author: 'Cy' });
+    expect(older).not.toHaveProperty('summary');
+    expect(bare).not.toHaveProperty('author');
+    expect(bare).not.toHaveProperty('summary');
   });
 
   it('is asked of its server every time, revalidating with the ETag it gave', async () => {
@@ -438,7 +481,7 @@ describe("a package's own manifest", () => {
     const held = [{ ref: MIDI, releases: [release('1.0.35')] }];
     await checkOwnManifests(http, held);
     expect(await checkOwnManifests(http, held)).toEqual([
-      { ref: MIDI, outcome: 'read', version: '1.0.36', changed: true },
+      { ref: MIDI, outcome: 'read', version: '1.0.36', manifestUrl: MANIFEST, changed: true },
     ]);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(new Headers(fetch.mock.calls[1]?.[1]?.headers).get('If-None-Match')).toBe('"v1"');

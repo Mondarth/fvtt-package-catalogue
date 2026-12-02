@@ -42,7 +42,11 @@ export async function recheck(
   refs: readonly PackageRef[],
   { http, now }: RecheckOptions,
 ): Promise<RecheckResponse> {
-  const asked = [...new Map(refs.map(ref => [packageKey(ref), ref])).values()];
+  // A private package is answered as one the catalogue does not know: neither checked nor given.
+  const hidden = await store.privateOf(refs);
+  const asked = [...new Map(refs.map(ref => [packageKey(ref), ref])).values()].filter(
+    ref => !hidden.has(packageKey(ref)),
+  );
   const [before, held] = await Promise.all([store.detailsOf(asked), store.releasesOfEach(asked)]);
   // Those held, and available, each with its releases.
   const candidates = asked.flatMap(ref => {

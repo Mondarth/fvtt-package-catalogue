@@ -522,6 +522,7 @@ describe("drizzleStore, giving Foundry VTT's listing", () => {
         exclusive: true,
         latest: '14.0.20',
         versions: index[0]?.details.versions,
+        listed: true,
       },
     ]);
     expect((await store.listing('system')).map(row => row.ref)).toEqual([{ type: 'system', id: 'dnd5e' }]);
@@ -539,6 +540,151 @@ describe("drizzleStore, giving Foundry VTT's listing", () => {
       later,
     );
     expect(await store.listingStamp('module')).toEqual({ count: 0, changedAt: later });
+  });
+});
+
+describe('drizzleStore, for packages Foundry VTT does not list', () => {
+  const EMMA = { type: 'module', id: 'emma' } as const;
+  const PRIVATE = { type: 'module', id: 'home-brew' } as const;
+  const emmaRelease: Release = {
+    ...loaded,
+    package: EMMA,
+    version: '0.16.0',
+    manifest: 'https://raw.githubusercontent.com/Mondarth/EMMA/main/packages/module/module.json',
+    origin: 'https://raw.githubusercontent.com/Mondarth/EMMA/main/packages/module/module.json',
+    relationships: { requires: [], systems: [], conflicts: [], recommends: [] },
+  };
+  /** Its own manifest, as the worker last read it. */
+  const ownRead = (ref: typeof EMMA | typeof PRIVATE, manifestUrl: string) =>
+    store.saveOwnChecks(
+      [
+        {
+          ref,
+          outcome: 'read',
+          version: '0.16.0',
+          title: 'EMMA - Enhanced Module Manager Application',
+          manifestUrl,
+          summary: 'Replaces the module manager',
+          author: 'Ulenar of Mondarth',
+          url: 'https://github.com/Mondarth/EMMA',
+          changed: false,
+        },
+      ],
+      at,
+    );
+  const entry = (id: string, change: Partial<IndexEntry> = {}): IndexEntry => ({
+    ref: { type: 'module', id },
+    lastUpdated: at,
+    title: id,
+    premium: false,
+    archived: false,
+    details: NO_DETAILS,
+    ...change,
+  });
+  const setVisibility = (
+    ref: { type: 'module' | 'system'; id: string },
+    visibility: 'public' | 'protected' | 'private',
+  ) =>
+    db.execute(sql`update packages set visibility = ${visibility} where type = ${ref.type} and package_id = ${ref.id}`);
+
+  // Regression: search, browse and the listing gave Foundry VTT's listing alone, so a package the catalogue knows, and
+  // that anyone may read the manifest of, was never found, as EMMA's module, published ahead of the listing.
+  it('lists one whose own manifest anyone may read, from a public forge, marked as not on the listing', async () => {
+    await store.saveReleases(EMMA, [emmaRelease], { source: 'crawl', at });
+    await ownRead(EMMA, emmaRelease.manifest ?? '');
+    expect(await store.listing('module')).toEqual([
+      {
+        ref: EMMA,
+        title: 'EMMA - Enhanced Module Manager Application',
+        summary: 'Replaces the module manager',
+        author: 'Ulenar of Mondarth',
+        url: 'https://github.com/Mondarth/EMMA',
+        tags: [],
+        systems: [],
+        premium: false,
+        exclusive: false,
+        latest: '0.16.0',
+        versions: [],
+        listed: false,
+      },
+    ]);
+  });
+
+  it('keeps out one whose manifest is elsewhere, or never read, and one archived or delisted from the listing', async () => {
+    await store.saveReleases(PRIVATE, [{ ...emmaRelease, package: PRIVATE }], { source: 'crawl', at });
+    await ownRead(PRIVATE, 'https://foundry.example.org/modules/home-brew/module.json');
+    await store.saveReleases(EMMA, [emmaRelease], { source: 'crawl', at });
+    expect(await store.listing()).toEqual([]);
+
+    // On the listing once, then archived there: protected, so not listed, whatever its manifest.
+    await store.saveIndex([entry('emma', { archived: true, details: { ...NO_DETAILS, status: 'archived' } })], at);
+    await ownRead(EMMA, emmaRelease.manifest ?? '');
+    expect(await store.listing()).toEqual([]);
+  });
+
+  it('follows the visibility set, over the default, either way', async () => {
+    await store.saveIndex([entry('midi-qol')], at);
+    await store.saveReleases(MIDI, [loaded], { source: 'crawl', at });
+    await store.saveReleases(PRIVATE, [{ ...emmaRelease, package: PRIVATE }], { source: 'crawl', at });
+    await ownRead(PRIVATE, 'https://foundry.example.org/modules/home-brew/module.json');
+    expect((await store.listing()).map(row => [row.ref.id, row.listed])).toEqual([['midi-qol', true]]);
+
+    await setVisibility(MIDI, 'protected');
+    await setVisibility(PRIVATE, 'public');
+    expect((await store.listing()).map(row => [row.ref.id, row.listed])).toEqual([['home-brew', false]]);
+  });
+
+  it('set public, gives what the listing last gave, or nothing, where its own manifest gives nothing', async () => {
+    // Archived on the listing, never read: what the listing last gave.
+    await store.saveIndex(
+      [entry('midi-qol', { title: 'Midi QOL', archived: true, details: { ...NO_DETAILS, status: 'archived' } })],
+      at,
+    );
+    await store.saveReleases(MIDI, [loaded], { source: 'crawl', at });
+    // Never on the listing, never read: nothing.
+    await store.saveReleases(PRIVATE, [{ ...emmaRelease, package: PRIVATE }], { source: 'crawl', at });
+    await setVisibility(MIDI, 'public');
+    await setVisibility(PRIVATE, 'public');
+    expect(
+      (await store.listing()).map(row => [row.ref.id, row.listed, row.title, row.author, row.summary, row.url]),
+    ).toEqual([
+      ['midi-qol', false, 'Midi QOL', null, null, null],
+      ['home-brew', false, null, null, null, null],
+    ]);
+  });
+
+  it('says which packages are private, to be answered as unknown', async () => {
+    await store.saveReleases(EMMA, [emmaRelease], { source: 'crawl', at });
+    await store.saveReleases(PRIVATE, [{ ...emmaRelease, package: PRIVATE }], { source: 'crawl', at });
+    expect(await store.privateOf([EMMA, PRIVATE])).toEqual(new Set());
+    await setVisibility(PRIVATE, 'private');
+    expect(await store.privateOf([EMMA, PRIVATE])).toEqual(new Set(['module:home-brew']));
+    expect(await store.privateOf([])).toEqual(new Set());
+  });
+
+  it("changes the listing's stamp when one comes to be listed, or its details change", async () => {
+    await store.saveReleases(EMMA, [emmaRelease], { source: 'crawl', at });
+    expect(await store.listingStamp('module')).toEqual({ count: 0, changedAt: null });
+    await ownRead(EMMA, emmaRelease.manifest ?? '');
+    expect(await store.listingStamp('module')).toEqual({ count: 1, changedAt: at });
+    // Read again, unchanged: the stamp is as it was.
+    await store.saveOwnChecks(
+      [
+        {
+          ref: EMMA,
+          outcome: 'read',
+          version: '0.16.0',
+          title: 'EMMA - Enhanced Module Manager Application',
+          manifestUrl: emmaRelease.manifest ?? '',
+          summary: 'Replaces the module manager',
+          author: 'Ulenar of Mondarth',
+          url: 'https://github.com/Mondarth/EMMA',
+          changed: false,
+        },
+      ],
+      later,
+    );
+    expect(await store.listingStamp('module')).toEqual({ count: 1, changedAt: at });
   });
 });
 

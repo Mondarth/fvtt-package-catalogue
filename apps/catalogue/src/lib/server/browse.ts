@@ -195,6 +195,7 @@ export function buildIndex(
             summary,
             tags: listed.tags,
             premium: listed.premium,
+            listed: listed.listed,
           },
           listedSystems: listed.systems,
           url: listed.url,

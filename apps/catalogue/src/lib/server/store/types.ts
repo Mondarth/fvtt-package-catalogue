@@ -111,13 +111,17 @@ export interface CatalogueStore {
    */
   detailsOf(refs: readonly PackageRef[]): Promise<ReadonlyMap<string, PackageDetails>>;
   /**
-   * The packages of a type, or of both, that the catalogue's copy of Foundry VTT's listing offers: neither archived nor
-   * delisted, in the order first listed.
+   * The public packages of a type, or of both: those the catalogue's copy of Foundry VTT's listing offers, neither
+   * archived nor delisted, in the order first listed, and those public by other means (`listed: false`), as first known.
+   * A package's visibility, as set, comes before either.
    */
   listing(type?: ListingType): Promise<ListedEntry[]>;
+  /** Which of these packages are private, by key: to be answered as packages the catalogue does not know. */
+  privateOf(refs: readonly PackageRef[]): Promise<ReadonlySet<string>>;
   /**
-   * What changes whenever the copy of the listing does: how many packages of the type it offers, and when an entry last
-   * changed, delisted and archived ones too. A response made from the listing is the same while this is.
+   * What changes whenever the listing's answer may: how many public packages of the type there are, and when an entry of
+   * Foundry VTT's listing, what a package's own manifest gives of it, or a visibility set, last changed. A response made
+   * from the listing is the same while this is.
    */
   listingStamp(type?: ListingType): Promise<{ readonly count: number; readonly changedAt: Date | null }>;
   /**
@@ -263,6 +267,11 @@ export interface ListedEntry {
   readonly exclusive: boolean;
   readonly latest: string | null;
   readonly versions: readonly ListedVersion[];
+  /**
+   * Whether Foundry VTT's listing offers it: false for a package public by other means, its details from its own
+   * manifest, as one whose author publishes it on a public forge ahead of the listing.
+   */
+  readonly listed: boolean;
 }
 
 /** What a lookup gives of a package held, beside its releases. */

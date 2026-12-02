@@ -13,6 +13,7 @@
 
   import { tagName } from '#lib/browse.js';
   import { m } from '#lib/paraglide/messages.js';
+  import UnlistedMark from '../projects/UnlistedMark.svelte';
   import ReleaseDetails from './ReleaseDetails.svelte';
 
   import type { BrowseEntry, LoadDetails, ReleaseDetails as Details } from '#lib/browse.js';
@@ -138,6 +139,7 @@
         {entry.type === 'system' ? m.browse_type_system() : m.browse_type_module()}
       </Badge>
       {#if entry.premium}<Badge tone="warning">{m.browse_premium()}</Badge>{/if}
+      {#if !entry.listed}<UnlistedMark of="package" />{/if}
     </span>
     {#if entry.versions.length > 0}
       <select class="version" aria-label={m.browse_version_label({ title: entry.title })} bind:value={version}>

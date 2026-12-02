@@ -197,6 +197,13 @@
       "when": 1796043864453,
       "tag": "0027_hypothetical-plans",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796232478926,
+      "tag": "0028_package_visibility",
+      "breakpoints": true
     }
   ]
 }

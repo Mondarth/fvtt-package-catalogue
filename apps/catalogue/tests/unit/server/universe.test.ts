@@ -204,6 +204,30 @@ describe('gatherUniverse', () => {
     expect(found.asOf).toEqual(EARLY);
     expect(store.releasesOfEach).toHaveBeenCalledTimes(2);
   });
+
+  // A private package is answered as one the catalogue does not know: asked for or needed, it is neither held, nor
+  // pending, nor crawled, and nothing of it is followed.
+  it('leaves out private packages, asked for or needed, as if the catalogue did not know them', async () => {
+    const store = storeOf({
+      'module:midi-qol': {
+        releases: [release('module:midi-qol', '13.0.0', { requires: ['module:secret'] })],
+        asOf: LATE,
+      },
+      'module:secret': { releases: [release('module:secret', '1.0.0', { requires: ['module:deep'] })], asOf: LATE },
+      'module:home-brew': { releases: [release('module:home-brew', '1.0.0')], asOf: LATE },
+      'module:deep': { releases: [release('module:deep', '0.1.0')], asOf: LATE },
+    });
+    store.privateOf.mockImplementation(refs =>
+      Promise.resolve(
+        new Set(refs.map(packageKey).filter(key => key === 'module:secret' || key === 'module:home-brew')),
+      ),
+    );
+    const found = await gatherUniverse(store, [ref('module:midi-qol'), ref('module:home-brew')]);
+    expect(keysOf(found.universe.releases)).toEqual(['module:midi-qol@13.0.0']);
+    expect(found.held).toEqual([ref('module:midi-qol')]);
+    expect(found.pending).toEqual([]);
+    expect(store.requestCrawl).not.toHaveBeenCalled();
+  });
 });
 
 describe('gatherUniverse, with options', () => {
