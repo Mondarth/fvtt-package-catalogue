@@ -19,11 +19,13 @@ Spanish speaker**; the website says so on every page in Spanish. See {doc}`devel
 Before 1.0.0, anything may change.
 :::
 
+The API's reference, for those who call it, is published with the catalogue's other documentation for its users, on
+[docs.mondarth.com](https://docs.mondarth.com/mondarth/catalogue/latest/api.html).
+
 ```{toctree}
 :maxdepth: 2
-:caption: Using it
+:caption: Running it
 
-user/api
 user/deployment
 ```
 
