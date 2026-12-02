@@ -34,6 +34,22 @@ Merge the pull request from `dev` into `main`. The release workflow then:
 
 `pnpm release:dry-run` shows what would be released, without releasing it.
 
+## Documentation
+
+The repository has three documentation sets, each set up by `@mondarth/create-docs`
+([Mondarth/docs](https://mondarth.github.io/docs/developer/create-docs.html)) and built in the Mondarth toolchain image:
+
+| Set | Folder | Published |
+| --- | --- | --- |
+| `catalogue/developer` | `docs/` | to GitHub Pages, with the Storybooks, by the release workflow (step 5): its own workflow only builds it on pull requests (`--publish self`) |
+| `mondarth/catalogue` | `apps/catalogue/docs/` | to docs.mondarth.com, at each release of the catalogue (`@mondarth/fvtt-package-catalogue-v*`), or by hand |
+| `mondarth/accounts` | `apps/accounts/docs/` | to docs.mondarth.com, at each release of the accounts (`@mondarth/accounts-v*`), or by hand |
+
+`pnpm docs:<set>:build` builds a set and `pnpm docs:<set>:dev` previews it (`developer`, `catalogue`, `accounts`). The
+public sets upload with keys of their own, the repository's secrets `MONDARTH_DOCS_KEY_MONDARTH_CATALOGUE` and
+`MONDARTH_DOCS_KEY_MONDARTH_ACCOUNTS`; `pnpm docs:<set>:check` checks a set's setup. `pnpm exec create-docs --dir <folder>`
+brings a set's generated files up to date.
+
 The tests in `tests/config/` check that this wiring holds together: each package's release configuration, the
 workflows' jobs and outputs, the deployment's networks, the compose projects' names, and that every third-party action
 is pinned to a commit.

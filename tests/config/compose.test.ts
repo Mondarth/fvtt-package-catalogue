@@ -27,6 +27,8 @@ const files = [
   'apps/accounts/compose.dev.yaml',
   'apps/accounts/tests/e2e/compose.yaml',
   'docs/compose.yaml',
+  'apps/catalogue/docs/compose.yaml',
+  'apps/accounts/docs/compose.yaml',
 ];
 const read = (file: string) => parse(readFileSync(file, 'utf8')) as Compose;
 const networksOf = (service: Service | undefined): string[] =>
@@ -37,8 +39,11 @@ describe.each(files)('%s', file => {
    * Regression: tests/e2e/compose.yaml took its directory's name, e2e, as its project, which another project on the
    * same machine (EMMA's end-to-end Foundry VTT server) also had. Its `down` could have stopped the other's containers.
    */
+  // A documentation set's, as create-docs writes it, is named for the set: docs-<product>-<set>.
   it('names its project, uniquely to this repository', () => {
-    expect(read(file).name).toMatch(/^(?:fvtt-package-catalogue|mondarth-accounts)(?:-[a-z0-9]+)?$/);
+    expect(read(file).name).toMatch(
+      /^(?:fvtt-package-catalogue|mondarth-accounts)(?:-[a-z0-9]+)?$|^docs-(?:catalogue|mondarth)-[a-z0-9-]+$/,
+    );
   });
 });
 

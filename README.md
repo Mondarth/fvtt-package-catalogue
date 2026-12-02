@@ -42,7 +42,7 @@ curl -H "X-API-Key: $KEY" -H 'Content-Type: application/json' \
   -d '{"packages":[{"type":"module","id":"midi-qol"}]}' https://catalogue.example.com/api/v2/lookup
 ```
 
-See [the API](https://mondarth.github.io/fvtt-package-catalogue/user/api.html) for the endpoints, keys and errors, and [deploying it](https://mondarth.github.io/fvtt-package-catalogue/user/deployment.html) to run
+See [the API](https://docs.mondarth.com/mondarth/catalogue/latest/api.html) for the endpoints, keys and errors, and [deploying it](https://mondarth.github.io/fvtt-package-catalogue/user/deployment.html) to run
 your own.
 
 ## Languages

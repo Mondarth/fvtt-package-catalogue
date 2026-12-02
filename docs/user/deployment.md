@@ -73,7 +73,7 @@ sign in at the accounts, and are sent back to the catalogue.
      only lookups, what the EMMA module calls; a key without the prefix reaches every endpoint. Give the prefix only
      to a key the module alone is built with: while EMMA's module and browser extension share a key, as releases
      before the extension signs its users in do, list it without the prefix, since the extension calls the listing,
-     manifests and rechecks too. See [the API](api.md#who-is-asking).
+     manifests and rechecks too. See [the API](https://docs.mondarth.com/mondarth/catalogue/latest/api.html#who-is-asking).
 
    `API_RATE_PER_MINUTE` (optional)
    : The most API requests one key or user may make in a minute; 300 by default.

@@ -1,0 +1,10 @@
+{
+  "product": "mondarth",
+  "set": "accounts",
+  "title": "Mondarth accounts",
+  "audience": "public",
+  "source": "https://github.com/Mondarth/fvtt-package-catalogue",
+  "version": {
+    "from": "apps/accounts/package.json"
+  }
+}

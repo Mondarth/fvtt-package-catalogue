@@ -118,8 +118,8 @@ From the repository root:
 | `pnpm test:coverage`      | Unit tests with coverage; fails below the thresholds                  |
 | `pnpm build`              | The contract, the catalogue's server and worker, and the accounts     |
 | `pnpm test:e2e`           | Playwright against the build (see {doc}`testing`)                     |
-| `pnpm build:docs`         | This documentation, in Docker; warnings fail                          |
-| `pnpm devserve:docs`      | This documentation with live reload, on <http://localhost:8089>       |
+| `pnpm docs:developer:build` | This documentation, in the Mondarth toolchain image; warnings fail  |
+| `pnpm docs:developer:dev` | This documentation with live reload, on <http://localhost:8000>       |
 
 `pnpm build` needs each application's environment set, as SvelteKit validates it while it builds (see
 {ref}`environment`): the catalogue's `DATABASE_URL`, `API_KEYS`, `ACCOUNTS_URL`, `ACCOUNTS_SITE_URL` and `ACCOUNTS_KEY`,
