@@ -38,17 +38,17 @@ messages decide the versions).
 
 ## Checks
 
-| Command              | What it checks                                                         |
-| -------------------- | ---------------------------------------------------------------------- |
-| `pnpm typecheck`     | Types, with TypeScript 7 (`pnpm typecheck:fallback` uses TypeScript 6) |
-| `pnpm check`         | `svelte-check`; warnings fail                                          |
-| `pnpm lint`          | ESLint; warnings fail                                                  |
-| `pnpm format:check`  | Formatting (`pnpm format` fixes it)                                    |
-| `pnpm test`          | The repository's tooling, then each package's unit tests               |
-| `pnpm test:coverage` | Unit tests with coverage; fails below the configured thresholds        |
-| `pnpm build`         | The contract, the server and the worker build                          |
-| `pnpm test:e2e`      | Playwright against the build (see the testing guide for the database)  |
-| `pnpm build:docs`    | The documentation builds with no warnings                              |
+| Command                     | What it checks                                                         |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `pnpm typecheck`            | Types, with TypeScript 7 (`pnpm typecheck:fallback` uses TypeScript 6) |
+| `pnpm check`                | `svelte-check`; warnings fail                                          |
+| `pnpm lint`                 | ESLint; warnings fail                                                  |
+| `pnpm format:check`         | Formatting (`pnpm format` fixes it)                                    |
+| `pnpm test`                 | The repository's tooling, then each package's unit tests               |
+| `pnpm test:coverage`        | Unit tests with coverage; fails below the configured thresholds        |
+| `pnpm build`                | The contract, the server and the worker build                          |
+| `pnpm test:e2e`             | Playwright against the build (see the testing guide for the database)  |
+| `pnpm docs:developer:build` | The documentation builds with no warnings                              |
 
 CI runs all of these on every pull request, and also checks the commit messages.
 

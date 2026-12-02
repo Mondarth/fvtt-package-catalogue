@@ -1,0 +1,37 @@
+# Written by @mondarth/create-docs for the documentation set catalogue/developer. To
+# bring it up to date, run `pnpm exec create-docs --dir docs`: a change made here by hand is kept, and
+# shown, unless it is given --force.
+#
+# Foundry VTT Package Catalogue developer guide, which this repository publishes to its GitHub Pages itself, with what else its site holds. Pull
+# requests that change the set build it, as it is published: `pnpm docs:developer:build`.
+name: 'Docs: Foundry VTT Package Catalogue developer guide'
+
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - '.github/workflows/docs-catalogue-developer.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Foundry VTT Package Catalogue developer guide
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install the dependencies, create-docs with them
+        run: pnpm install --frozen-lockfile
+      - name: Prepare the documentation
+        run: pnpm run --if-present docs:developer:prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build the documentation
+        run: DOCS_UID=$(id -u) DOCS_GID=$(id -g) docker compose -f docs/compose.yaml run --rm --no-deps -T docs mondarth-docs html

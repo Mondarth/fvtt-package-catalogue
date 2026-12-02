@@ -19,7 +19,7 @@ export default defineConfig(
       '**/src/lib/paraglide/**',
       '**/playwright-report/**',
       '**/test-results/**',
-      'docs/_build/**',
+      '**/docs/_build/**',
       'releases/**',
     ],
   },
