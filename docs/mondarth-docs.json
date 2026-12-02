@@ -1,0 +1,10 @@
+{
+  "product": "catalogue",
+  "set": "developer",
+  "title": "Foundry VTT Package Catalogue developer guide",
+  "audience": "internal",
+  "source": "https://github.com/Mondarth/fvtt-package-catalogue",
+  "version": {
+    "from": "apps/catalogue/package.json"
+  }
+}

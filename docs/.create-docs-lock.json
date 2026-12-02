@@ -1,0 +1,19 @@
+{
+  "version": "0.3.0",
+  "layout": {
+    "name": "developer",
+    "tagPrefix": "@mondarth/fvtt-package-catalogue-v",
+    "branch": "main",
+    "publish": "self"
+  },
+  "files": {
+    "docs/.gitignore": "ce2c582226f30c85ea4c61e0c809c24b1a085b523adedbc54a95c202d5995a7d",
+    "docs/compose.yaml": "c2681133ed6313e6d6218a470991f62bd7a489a3c64148ee261355f3295e9165",
+    ".github/workflows/docs-catalogue-developer.yml": "28d24fa78c69dbaa0d4ec94d63e8526ede3f83ac129159ccf7babade80e3a994"
+  },
+  "scripts": {
+    "docs:developer:build": "pnpm run --if-present docs:developer:prepare && DOCS_UID=$(id -u) DOCS_GID=$(id -g) docker compose -f docs/compose.yaml run --rm --no-deps -T docs mondarth-docs html",
+    "docs:developer:dev": "pnpm run --if-present docs:developer:prepare && DOCS_UID=$(id -u) DOCS_GID=$(id -g) docker compose -f docs/compose.yaml run --rm --service-ports docs mondarth-docs livehtml",
+    "docs:developer:check": "create-docs check --dir docs"
+  }
+}

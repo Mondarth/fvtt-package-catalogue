@@ -43,18 +43,10 @@ updates:
       storybook:
         patterns: ['storybook', '@storybook/*']
 
-  # Python requirements of the documentation build.
-  - package-ecosystem: pip
-    directory: /docs
-    target-branch: dev
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: build(docs)
-
-  # Base images: the documentation build, the catalogue's and the accounts' images, and the deployment.
+  # Base images: the catalogue's and the accounts' images, and the deployment. The documentation's toolchain image is
+  # Mondarth/docs' own, at its major version.
   - package-ecosystem: docker
-    directories: ['/docs', '/', '/apps/accounts']
+    directories: ['/', '/apps/accounts']
     target-branch: dev
     schedule:
       interval: weekly
