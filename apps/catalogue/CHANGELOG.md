@@ -1,3 +1,14 @@
+## [@mondarth/fvtt-package-catalogue-v0.20.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.20.0...@mondarth/fvtt-package-catalogue-v0.20.1) (2026-12-03)
+
+### Performance Improvements
+
+* **catalogue:** make plans on threads of their own ([98c30c5](https://github.com/Mondarth/fvtt-package-catalogue/commit/98c30c54a4335e989dcbdef25d45f114695bca3d))
+* **catalogue:** name a plan's packages without the browse index ([4f714be](https://github.com/Mondarth/fvtt-package-catalogue/commit/4f714be76eb1b5c9ce431ac2558d008c743e80cd))
+
+### Build System
+
+* **deps:** move to @mondarth/fvtt-resolver 0.11.6 ([d677dbc](https://github.com/Mondarth/fvtt-package-catalogue/commit/d677dbc62b8a4ee36003ee50e87ed2461720e128))
+
 ## [@mondarth/fvtt-package-catalogue-v0.20.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.19.0...@mondarth/fvtt-package-catalogue-v0.20.0) (2026-12-03)
 
 ### Features
