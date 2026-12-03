@@ -42,7 +42,7 @@
     "@inlang/paraglide-js": "^3.2.2",
     "@mondarth/accounts-contract": "workspace:*",
     "@mondarth/fvtt-package-catalogue-contract": "workspace:*",
-    "@mondarth/fvtt-resolver": "^0.11.5",
+    "@mondarth/fvtt-resolver": "^0.11.6",
     "@mondarth/ui": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@storybook/addon-a11y": "~10.6.9",
