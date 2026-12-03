@@ -13,6 +13,10 @@ allowBuilds:
 # workspace's copy can serve, as its tarball ships dist alone; with this, the resolver uses that copy.
 overrides:
   '@mondarth/fvtt-package-catalogue-contract': 'workspace:*'
+  # drizzle-kit 0.31 reads its config through @esbuild-kit, which pins esbuild 0.18, open to GHSA-67mh-4wv8-2f99 (its
+  # development server answers any website). drizzle-kit never serves, but 0.25 is the first patched: lift once
+  # drizzle-kit 1.0, which drops @esbuild-kit, is stable (tests/config/esbuild.test.ts).
+  '@esbuild-kit/core-utils>esbuild': ^0.25.12
 # semantic-release's notes and analysis load the conventionalcommits preset by name, and render with writer 8, which
 # preset 10 refuses; commitlint's config brings preset 10 too, and hoisting may give them either. Their own dependency
 # on preset 9 settles which (tests/config/release-notes.test.ts). Lift with semantic-release 26 (Node.js 26).
