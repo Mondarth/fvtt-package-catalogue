@@ -27,6 +27,35 @@ jobs:
     name: Playwright (${{ matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # In Playwright's own image, its browsers and what they need already there: installing them through apt stalled on
+    # a slow Ubuntu mirror, most evenings after about 18:00 UTC, for longer than the job's timeout. Its version is the
+    # lockfile's Playwright (tests/config/playwright-image.test.ts). Firefox will not run as root.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001
+    # The catalogue's PostgreSQL and the accounts', as tests/e2e/compose.yaml has them on a developer's machine: a job in a
+    # container cannot run compose. GitHub prints their logs as the job ends.
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: catalogue
+          POSTGRES_PASSWORD: catalogue
+          POSTGRES_DB: catalogue_e2e
+        options: >-
+          --tmpfs /var/lib/postgresql
+          --health-cmd "pg_isready -U catalogue -d catalogue_e2e"
+          --health-interval 1s --health-timeout 3s --health-retries 60
+      accounts-db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: accounts
+          POSTGRES_PASSWORD: accounts
+          POSTGRES_DB: accounts_e2e
+        options: >-
+          --tmpfs /var/lib/postgresql
+          --health-cmd "pg_isready -U accounts -d accounts_e2e"
+          --health-interval 1s --health-timeout 3s --health-retries 60
     strategy:
       fail-fast: false
       matrix:
@@ -52,48 +81,11 @@ jobs:
           ACCOUNTS_SITE_URL: http://build.invalid
           ACCOUNTS_KEY: build-only-placeholder-not-a-key-000000
 
-      - name: Cache Playwright browsers
-        if: matrix.project != 'api' && matrix.project != 'worker'
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      # The install's apt downloads can stall on a slow Ubuntu mirror for longer than the job's timeout, when it
-      # usually takes seconds. A stalled install is stopped after five minutes and tried once more.
-      - name: Install the browser
-        if: matrix.project != 'api' && matrix.project != 'worker'
-        timeout-minutes: 12
-        run: |
-          for attempt in 1 2; do
-            timeout --kill-after=30s 5m pnpm exec playwright install --with-deps ${{ matrix.project }} && exit 0
-            echo "::warning::Installing ${{ matrix.project }} failed or took over five minutes (attempt $attempt)"
-            # sudo runs apt-get in a session of its own, which timeout cannot reach: stop it, and wait for it, and any
-            # dpkg it started, to let go of dpkg's locks.
-            sudo pkill -TERM -x apt-get || true
-            for _ in $(seq 30); do
-              pgrep -x 'apt-get|dpkg' > /dev/null || break
-              sleep 1
-            done
-            # An apt run stopped part-way can leave dpkg needing to finish configuring. Neither may end the step,
-            # which bash -e would do: the next attempt is what matters.
-            sudo dpkg --configure -a || true
-          done
-          exit 1
-
-      - name: Start PostgreSQL
-        run: pnpm e2e:db
-
       - name: Run Playwright
         run: pnpm test:e2e --project=${{ matrix.project }}
-
-      - name: PostgreSQL logs
-        if: ${{ failure() }}
-        run: docker compose -f tests/e2e/compose.yaml logs --no-color --tail 200
-
-      - name: Stop PostgreSQL
-        if: ${{ always() }}
-        run: pnpm e2e:db:stop
+        env:
+          E2E_DATABASE_URL: postgres://catalogue:catalogue@db:5432/catalogue_e2e
+          E2E_ACCOUNTS_DATABASE_URL: postgres://accounts:accounts@accounts-db:5432/accounts_e2e
 
       # The HTML report, plus traces, screenshots and videos of failed tests.
       - name: Upload the Playwright report
@@ -110,6 +102,22 @@ jobs:
     name: Accounts (${{ matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # In Playwright's image, as the catalogue's.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user 1001
+    # Its PostgreSQL, as its tests/e2e/compose.yaml has it.
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: accounts
+          POSTGRES_PASSWORD: accounts
+          POSTGRES_DB: accounts_e2e
+        options: >-
+          --tmpfs /var/lib/postgresql
+          --health-cmd "pg_isready -U accounts -d accounts_e2e"
+          --health-interval 1s --health-timeout 3s --health-retries 60
     strategy:
       fail-fast: false
       matrix:
@@ -129,43 +137,10 @@ jobs:
           SITE_URL: http://build.invalid
           INTERNAL_API_KEYS: build-only-placeholder-not-a-key-000000
 
-      - name: Cache Playwright browsers
-        if: matrix.project != 'internal'
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      # As the catalogue's: a stalled install is stopped after five minutes and tried once more.
-      - name: Install the browser
-        if: matrix.project != 'internal'
-        timeout-minutes: 12
-        run: |
-          for attempt in 1 2; do
-            timeout --kill-after=30s 5m pnpm exec playwright install --with-deps ${{ matrix.project }} && exit 0
-            echo "::warning::Installing ${{ matrix.project }} failed or took over five minutes (attempt $attempt)"
-            sudo pkill -TERM -x apt-get || true
-            for _ in $(seq 30); do
-              pgrep -x 'apt-get|dpkg' > /dev/null || break
-              sleep 1
-            done
-            sudo dpkg --configure -a || true
-          done
-          exit 1
-
-      - name: Start PostgreSQL
-        run: pnpm e2e:db
-
       - name: Run Playwright
         run: pnpm test:e2e --project=${{ matrix.project }}
-
-      - name: PostgreSQL logs
-        if: ${{ failure() }}
-        run: docker compose -f tests/e2e/compose.yaml logs --no-color --tail 200
-
-      - name: Stop PostgreSQL
-        if: ${{ always() }}
-        run: pnpm e2e:db:stop
+        env:
+          E2E_DATABASE_URL: postgres://accounts:accounts@db:5432/accounts_e2e
 
       - name: Upload the Playwright report
         if: ${{ !cancelled() }}
