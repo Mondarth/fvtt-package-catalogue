@@ -18,7 +18,7 @@ import {
 } from '@mondarth/fvtt-resolver';
 
 import { PIN_CORE, PIN_SYSTEM, pinModule } from '../projects.js';
-import { browseIndex } from './browse.js';
+import { plainText } from './browse.js';
 import { gatherUniverse } from './universe.js';
 
 import type { PackageRef } from '@mondarth/fvtt-package-catalogue-contract';
@@ -81,12 +81,22 @@ export async function planHypothetical(
   const pinned = setup.pinned ?? [];
   const systemRef: PackageRef = { type: 'system', id: system.id };
   const moduleRefs: PackageRef[] = setup.modules.map(({ id }) => ({ type: 'module', id }));
-  const [gathered, index] = await Promise.all([
-    gatherUniverse(store, [systemRef, ...moduleRefs], { now }),
-    browseIndex(store),
-  ]);
+  const gathered = await gatherUniverse(store, [systemRef, ...moduleRefs], { now });
+  // The titles of every package the plan may name, and those alone: those asked for, the base's, and the closure's.
+  const named = new Map<string, PackageRef>();
+  for (const ref of [
+    systemRef,
+    ...moduleRefs,
+    ...(base.system === null ? [] : [{ type: 'system', id: base.system.id } as const]),
+    ...base.modules.map(({ id }) => ({ type: 'module', id }) as const),
+    ...gathered.universe.releases.map(release => release.package),
+    ...gathered.pending,
+  ])
+    named.set(packageKey(ref), ref);
+  const titles = await store.titlesOf([...named.values()]);
+  /** A package's title, as plain text, or its ID where it has none. */
   const titleOf = (key: string): string =>
-    key === CORE ? CORE_TITLE : (index.byKey.get(key)?.entry.title ?? key.slice(key.indexOf(':') + 1));
+    key === CORE ? CORE_TITLE : plainText(titles.get(key) ?? '') || key.slice(key.indexOf(':') + 1);
 
   // What the catalogue does not hold yet it has queued: until it holds them, there is no plan.
   if (gathered.pending.length > 0)

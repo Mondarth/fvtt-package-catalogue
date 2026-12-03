@@ -5,7 +5,6 @@ import { installOrder, planHypothetical } from '../../../src/lib/server/plan.js'
 import { mockStore } from '../support/store.js';
 
 import type { PackageRef, Release } from '@mondarth/fvtt-package-catalogue-contract';
-import type { ListedEntry } from '../../../src/lib/server/store/types.js';
 import type { ProjectSetup } from '../../../src/lib/projects.js';
 
 const AT = new Date('2026-11-30T12:00:00.000Z');
@@ -53,7 +52,7 @@ function release(
   };
 }
 
-/** The catalogue, holding these releases, and listing their packages by title. */
+/** The catalogue, holding these releases, and giving their packages' titles. */
 function catalogue(releases: readonly Release[], titles: Readonly<Record<string, string>> = {}) {
   const store = mockStore();
   store.coreReleases.mockResolvedValue([
@@ -71,21 +70,16 @@ function catalogue(releases: readonly Release[], titles: Readonly<Record<string,
       ),
     ),
   );
-  store.listing.mockResolvedValue(
-    [...byKey.keys()].map((key): ListedEntry => ({
-      ref: { type: key.startsWith('system') ? 'system' : 'module', id: key.slice(key.indexOf(':') + 1) },
-      listed: true,
-      title: titles[key] ?? null,
-      summary: null,
-      author: null,
-      url: null,
-      tags: [],
-      systems: [],
-      premium: false,
-      exclusive: false,
-      latest: null,
-      versions: [],
-    })),
+  // The titles of those asked for that have one, as the catalogue gives them, markup and all.
+  store.titlesOf.mockImplementation(refs =>
+    Promise.resolve(
+      new Map(
+        refs.flatMap(ref => {
+          const title = titles[packageKey(ref)];
+          return title === undefined ? [] : [[packageKey(ref), title] as const];
+        }),
+      ),
+    ),
   );
   return store;
 }
@@ -127,6 +121,26 @@ describe('a plan', () => {
       setup,
       outcome: { kind: 'impossible', noSystem: true, explanation: [] },
     });
+  });
+
+  // Regression (to-do 98): a plan made the whole browse index, every package and release, to name a few packages.
+  it('names its packages by their titles alone, without the browse index', async () => {
+    const store = catalogue(RELEASES, { ...TITLES, 'module:tidy5e-sheet': '<b>Tidy</b> 5e &amp; Sheets' });
+    const plan = await planHypothetical(
+      store,
+      BASE,
+      { ...BASE, modules: [{ id: 'tidy5e-sheet', version: '10.0.2' }] },
+      AT,
+    );
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    // As plain text; one with no title, by its ID.
+    expect(plan.outcome.steps.map(step => step.title)).toEqual(
+      expect.arrayContaining(['Tidy 5e & Sheets', 'old-module']),
+    );
+    expect(store.listing).not.toHaveBeenCalled();
+    expect(store.browseReleases).not.toHaveBeenCalled();
+    // Asked once, for every package the plan may name.
+    expect(store.titlesOf).toHaveBeenCalledOnce();
   });
 
   it('waits for what the catalogue does not hold, which it queues', async () => {

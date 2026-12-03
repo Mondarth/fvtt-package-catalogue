@@ -158,7 +158,9 @@ with `@mondarth/fvtt-resolver`: each of its packages required, its pins pinned, 
 work with them. The game system versions a module declares are required, as EMMA requires them (`PLAN_POLICY`), not
 only preferred, as the resolver's default policy has it, so no plan takes a module made for another version of the system. The plan is each change from the base to the setup found, in the order to make it (Foundry VTT, the
 game system, the modules each after those it requires, then what goes), with why, and the manifest URL of each version;
-or the resolver's explanation, by the packages' titles, where there is no such setup; or, while the catalogue holds a
+or the resolver's explanation, by the packages' titles (`store.titlesOf`, of the packages the plan may name alone,
+whatever their visibility: not the browse index, which holds every package and release), where there is no such setup;
+or, while the catalogue holds a
 package not yet, or the answer depends on manifests it has not read, what it is waiting for. A plan is kept with the
 hypothetical (`hypotheticals.plan`), with the base and hypothetical it was made of, so that it is known to be out of
 date once either changes; `DELETE` resets it. While current and ready, the hypothetical shows what it does not pin at
