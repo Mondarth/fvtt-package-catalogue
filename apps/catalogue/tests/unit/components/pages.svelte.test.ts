@@ -42,6 +42,7 @@ describe('the home page', () => {
     summary: null,
     tags: ['dice'],
     premium: false,
+    listed: true,
     versions: ['5.2.1', '5.0.4'],
   } as const;
   const homeData = (
@@ -612,6 +613,7 @@ describe('the layout', () => {
     expect(link(en.profile_link)).toHaveAttribute('href', `${SITE}/profile${back}`);
     expect(link(en.subscription_link)).toHaveAttribute('href', `${SITE}/subscription${back}`);
     expect(screen.queryByRole('link', { name: en.admin_link, hidden: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: en.admin_packages_link, hidden: true })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: en.sign_out, hidden: true }).closest('form')).toHaveAttribute(
       'action',
       '/sign-out',
@@ -623,6 +625,11 @@ describe('the layout', () => {
   it('links the admin pages for an admin, and says whom an admin views the site as, stopped at the accounts', () => {
     layout({ ...USER, admin: true, impersonated: true });
     expect(screen.getByRole('link', { name: en.admin_link, hidden: true })).toHaveAttribute('href', `${SITE}/admin`);
+    // The catalogue's own admin page, here.
+    expect(screen.getByRole('link', { name: en.admin_packages_link, hidden: true })).toHaveAttribute(
+      'href',
+      '/admin/packages',
+    );
     const banner = screen.getByRole('status');
     expect(banner).toHaveTextContent(en.impersonation_banner.replace('{name}', 'Ulenar'));
     expect(screen.getByRole('link', { name: en.impersonation_stop_at_accounts })).toHaveAttribute('href', SITE);

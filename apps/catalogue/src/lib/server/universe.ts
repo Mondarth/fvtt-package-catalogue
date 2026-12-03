@@ -97,6 +97,10 @@ export async function gatherUniverse(
   let level = meet(roots);
   let reason: CrawlRequest['reason'] = 'request';
   while (level.length > 0) {
+    // A private package is answered as one the catalogue does not know: neither held nor pending, nor crawled, and
+    // nothing it needs is followed.
+    const hidden = await store.privateOf(level);
+    if (hidden.size > 0) level = level.filter(ref => !hidden.has(packageKey(ref)));
     const ofLevel = await store.releasesOfEach(level);
     const next: PackageRef[] = [];
     for (const ref of level) {

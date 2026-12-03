@@ -28,6 +28,9 @@ export const MOVED_PAGES: readonly string[] = [
   '/subscription',
 ];
 
+/** The catalogue's own pages, and their subpaths, under a page that moved: its own admin pages. */
+export const KEPT_PAGES: readonly string[] = ['/admin/packages'];
+
 /** What is passed on to the accounts, never redirected. */
 export const PASSED_ON: ReadonlySet<string> = new Set(['/webhooks/stripe', '/auth/device/code', '/auth/device/token']);
 
@@ -46,10 +49,11 @@ const PASSED_HEADERS = ['content-type', 'stripe-signature', 'user-agent', 'x-for
  * Whether a path moved to the accounts.
  *
  * @param pathname - The request's path
- * @returns Whether it is a moved page, or under one
+ * @returns Whether it is a moved page, or under one, but for the catalogue's own under them
  */
 export function hasMoved(pathname: string): boolean {
-  return PASSED_ON.has(pathname) || MOVED_PAGES.some(page => pathname === page || pathname.startsWith(`${page}/`));
+  const under = (page: string) => pathname === page || pathname.startsWith(`${page}/`);
+  return PASSED_ON.has(pathname) || (MOVED_PAGES.some(under) && !KEPT_PAGES.some(under));
 }
 
 /** Where the moved paths go. */

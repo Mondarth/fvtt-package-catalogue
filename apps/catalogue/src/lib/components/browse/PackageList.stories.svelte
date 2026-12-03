@@ -2,7 +2,7 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
   import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
-  import { ENTRIES, loadSample, samplePage } from '../../../../tests/support/browse-samples.js';
+  import { ENTRIES, UNLISTED_ENTRY, loadSample, samplePage } from '../../../../tests/support/browse-samples.js';
   import PackageList from './PackageList.svelte';
 
   /** The catalogue's list: the packages that meet the search and filters, and how many do. */
@@ -30,6 +30,18 @@
     await expect(canvas.getAllByRole('heading', { level: 3 })).toHaveLength(ENTRIES.length);
     // One page, and so no way to others.
     await expect(canvas.queryByRole('navigation', { name: 'Pages' })).toBeNull();
+  }} />
+
+<Story
+  name="Not on Foundry's listing"
+  args={{ entries: [UNLISTED_ENTRY, ...ENTRIES], total: ENTRIES.length + 1 }}
+  play={async ({ canvas }) => {
+    // A package Foundry's listing does not have, shown as its own manifest is on a public forge, is marked so; the
+    // packages the listing has are not.
+    const marks = canvas.getAllByRole('button', { name: "Not on Foundry's listing" });
+    await expect(marks).toHaveLength(1);
+    const emma = canvas.getByRole('heading', { level: 3, name: UNLISTED_ENTRY.title }).closest('article');
+    await expect(emma?.contains(marks[0] ?? null)).toBe(true);
   }} />
 
 <Story

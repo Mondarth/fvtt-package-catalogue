@@ -9,6 +9,7 @@ const AT = new Date('2026-11-05T09:00:00.000Z');
 
 const entry = (id: string, change: Partial<ListedEntry> = {}): ListedEntry => ({
   ref: { type: 'module', id },
+  listed: true,
   title: id.toUpperCase(),
   summary: null,
   author: null,
@@ -35,6 +36,7 @@ const listed = (given: ListedEntry) => ({
   exclusive: given.exclusive,
   latest: given.latest,
   versions: given.versions,
+  listed: given.listed,
 });
 
 describe('listingOf', () => {
@@ -51,6 +53,14 @@ describe('listingOf', () => {
     });
     await (await listingOf(store, 'module')).body();
     expect(store.listing).toHaveBeenCalledOnce();
+  });
+
+  it('marks a package public by other means as not on the listing', async () => {
+    const store = mockStore();
+    store.listingStamp.mockResolvedValue({ count: 1, changedAt: AT });
+    store.listing.mockResolvedValue([entry('emma', { listed: false, versions: [] })]);
+    const { packages } = JSON.parse(await (await listingOf(store, 'module')).body()) as { packages: unknown[] };
+    expect(packages).toEqual([{ ...listed(entry('emma', { versions: [] })), listed: false }]);
   });
 
   it('makes it again once the listing changes, for each type apart', async () => {

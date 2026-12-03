@@ -74,6 +74,7 @@ function catalogue(releases: readonly Release[], titles: Readonly<Record<string,
   store.listing.mockResolvedValue(
     [...byKey.keys()].map((key): ListedEntry => ({
       ref: { type: key.startsWith('system') ? 'system' : 'module', id: key.slice(key.indexOf(':') + 1) },
+      listed: true,
       title: titles[key] ?? null,
       summary: null,
       author: null,

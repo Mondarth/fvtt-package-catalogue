@@ -26,6 +26,10 @@ export function mockStore(): { [K in keyof CatalogueStore]: ReturnType<typeof vi
     detailsOf: vi.fn<CatalogueStore['detailsOf']>().mockResolvedValue(new Map()),
     listing: vi.fn<CatalogueStore['listing']>().mockResolvedValue([]),
     listingStamp: vi.fn<CatalogueStore['listingStamp']>().mockResolvedValue({ count: 0, changedAt: null }),
+    privateOf: vi.fn<CatalogueStore['privateOf']>().mockResolvedValue(new Set()),
+    adminPackages: vi.fn<CatalogueStore['adminPackages']>().mockResolvedValue({ packages: [], total: 0 }),
+    setVisibility: vi.fn<CatalogueStore['setVisibility']>().mockResolvedValue(undefined),
+    adminAudit: vi.fn<CatalogueStore['adminAudit']>().mockResolvedValue([]),
     savedFilters: vi.fn<CatalogueStore['savedFilters']>().mockResolvedValue([]),
     saveFilter: vi
       .fn<CatalogueStore['saveFilter']>()

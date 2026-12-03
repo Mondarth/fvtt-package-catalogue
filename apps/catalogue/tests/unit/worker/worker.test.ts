@@ -610,8 +610,8 @@ describe("the worker, checking packages' own manifests", () => {
     expect(store.ownChecksDue).toHaveBeenCalledWith(new Date(NOW.getTime() - 60 * 60 * 1000), 1000);
     expect(store.saveOwnChecks).toHaveBeenCalledWith(
       [
-        { ref: newer, outcome: 'read', version: '13.0.5', changed: true },
-        { ref: same, outcome: 'read', version: '13.0.4', changed: false },
+        { ref: newer, outcome: 'read', version: '13.0.5', manifestUrl: manifestOf('newer'), changed: true },
+        { ref: same, outcome: 'read', version: '13.0.4', manifestUrl: manifestOf('same'), changed: false },
         { ref: broken, outcome: 'failed', changed: false },
         { ref: bare, outcome: 'none', changed: false },
       ],

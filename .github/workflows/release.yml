@@ -210,6 +210,31 @@ jobs:
       contents: read
       packages: write
 
+  # The catalogue's and the accounts' documentation for those who use them, published to docs.mondarth.com at each
+  # release, by each set's own workflow (create-docs'), called here: the release commit's [skip ci] keeps its tag from
+  # starting it.
+  catalogue-docs:
+    name: Publish the catalogue's documentation
+    needs: release
+    if: needs.release.outputs.catalogue-tag != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs-mondarth-catalogue.yml
+    with:
+      ref: ${{ needs.release.outputs.catalogue-tag }}
+    secrets: inherit
+
+  accounts-docs:
+    name: Publish the accounts' documentation
+    needs: release
+    if: needs.release.outputs.accounts-tag != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs-mondarth-accounts.yml
+    with:
+      ref: ${{ needs.release.outputs.accounts-tag }}
+    secrets: inherit
+
   sync-dev:
     name: Bring dev up to date
     needs: release

@@ -6,6 +6,7 @@
  * changes.
  */
 import {
+  bigserial,
   boolean,
   index,
   integer,
@@ -31,6 +32,11 @@ export const coreChannel = pgEnum('core_channel', ['stable', 'testing', 'develop
 export const gapReason = pgEnum('gap_reason', ['http', 'network', 'budget', 'invalid']);
 export const crawlReason = pgEnum('crawl_reason', ['request', 'closure', 'refresh', 'warm']);
 export const unavailableReason = pgEnum('unavailable_reason', ['archived', 'gone']);
+/**
+ * Who a package is shown to: `public`, in search, browse and the listing, and to lookups; `protected`, to lookups alone,
+ * as for one installed already; `private`, to no one but admins and its owner.
+ */
+export const packageVisibility = pgEnum('package_visibility', ['public', 'protected', 'private']);
 
 const createdAt = timestamp({ withTimezone: true }).notNull().defaultNow();
 
@@ -63,6 +69,21 @@ export const packages = pgTable(
      * list it, as for one installed by its manifest alone, or one archived.
      */
     ownTitle: text(),
+    /** The address its own manifest was last read from, which, on a public forge, makes it public by default. */
+    ownManifestUrl: text(),
+    /** What its own manifest last gave of it: its description, its author(s), and its project's page. */
+    ownSummary: text(),
+    ownAuthor: text(),
+    ownUrl: text(),
+    /** When what its own manifest gives of it last changed: the listing's answer changes with it. */
+    ownChangedAt: timestamp({ withTimezone: true }),
+    /**
+     * Who it is shown to, as an admin, or its owner, set it; null for its default, from Foundry VTT's listing and its
+     * own manifest (see `effectiveVisibility` in the store).
+     */
+    visibility: packageVisibility(),
+    /** When its visibility was last set or cleared. */
+    visibilitySetAt: timestamp({ withTimezone: true }),
     createdAt,
   },
   // The packages whose own manifest is due a check, the least recently checked first.
@@ -296,6 +317,36 @@ export const hypotheticals = pgTable(
     deletedAt: timestamp({ withTimezone: true }),
   },
   table => [index().on(table.projectRef)],
+);
+
+/**
+ * What admins have done in the catalogue, such as setting a package's visibility: who, as whom, what, to which
+ * package, how it was before and after, and why, if they said. Shaped as the accounts' audit log is; users are named by
+ * their ids alone, with no foreign key, as the accounts keep them. (`audit_log`, in this database, is the accounts'
+ * own, frozen until it is dropped: see below.)
+ */
+export const adminAuditLog = pgTable(
+  'admin_audit_log',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** The admin who did it. */
+    actorId: text().notNull(),
+    /** The user it was done as, while an admin viewed the site as them; none so far, as admins do this as themselves. */
+    asUserId: text(),
+    /** What was done, such as `package.set-visibility` (`store.setVisibility`). */
+    action: text().notNull(),
+    /** What it was done to, such as a package by its key, `module:emma`. */
+    subject: text(),
+    /** What it changed, from and to, such as a visibility. */
+    before: jsonb(),
+    after: jsonb(),
+    /** Why, in the admin's words, if they gave a reason. */
+    note: text(),
+    /** The request's id, as the logs give it. */
+    requestId: text(),
+  },
+  table => [index().on(table.at), index().on(table.subject)],
 );
 
 /**

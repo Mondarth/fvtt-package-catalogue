@@ -15,6 +15,7 @@ import type { ListedEntry } from '../../../src/lib/server/store/types.js';
 
 const DICE: ListedEntry = {
   ref: { type: 'module', id: 'dice-so-nice' },
+  listed: true,
   title: 'Dice So Nice!',
   summary: null,
   author: 'JDW',
@@ -53,6 +54,7 @@ describe('the home page', () => {
             summary: null,
             tags: ['dice'],
             premium: false,
+            listed: true,
             versions: ['5.2.1'],
           },
         ],

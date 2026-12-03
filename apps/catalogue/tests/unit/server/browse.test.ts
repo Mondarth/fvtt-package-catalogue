@@ -31,6 +31,7 @@ const listedVersion = (version: string, minimum: string | null, maximum: string 
 /** A package as the listing offers it. */
 const listed = (id: string, more: Partial<ListedEntry> = {}): ListedEntry => ({
   ref: { type: 'module', id },
+  listed: true,
   title: id,
   summary: null,
   author: null,
@@ -131,6 +132,7 @@ describe('the index', () => {
       summary: 'D&D 5e sheets',
       tags: ['sheets', 'zero-ai'],
       premium: false,
+      listed: true,
     });
   });
 
@@ -146,6 +148,17 @@ describe('the index', () => {
       [],
     );
     expect(sorted.packages.map(pkg => pkg.entry.id)).toEqual(['stars', 'alpha', 'timeline', 'wheel']);
+  });
+
+  // A package Foundry VTT's listing does not have, public as its own manifest is on a public forge, as EMMA's module.
+  it('browses one the listing does not have, marked so, its versions the releases held', () => {
+    const unlisted = buildIndex(
+      [listed('emma', { title: 'EMMA', author: 'Ulenar of Mondarth', versions: [], listed: false })],
+      [held('emma', '0.16.0'), held('emma', '0.15.0')],
+      [13],
+    );
+    const results = searchIndex(unlisted, { ...NO_FILTERS, query: 'ulenar' }, 1);
+    expect(results.entries).toMatchObject([{ id: 'emma', listed: false, versions: ['0.16.0', '0.15.0'] }]);
   });
 
   it('names a package by its ID when the listing gives no title, and gives no author or summary it has not', () => {
@@ -193,6 +206,7 @@ describe('a search', () => {
       summary: null,
       tags: ['dice', 'visuals'],
       premium: false,
+      listed: true,
       versions: ['5.2.1', '4.6.0'],
     });
   });

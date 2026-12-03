@@ -104,6 +104,29 @@ read with `@mondarth/fvtt-resolver`'s ranges, as EMMA reads them: a generation i
 keeps the modules that declare it, and of their releases those whose declared versions of it meet the filters, or
 whose versions of it are not known, not yet read from their manifests.
 
+What is browsed, as what `/api/v2/listing` gives, is the public packages (`store.listing`): those Foundry VTT's
+listing offers, and those public by other means, marked `listed: false`, their details what their own manifest gives
+(`ownTitle`, `ownSummary`, `ownAuthor`, `ownUrl`, kept by the worker's checks of packages' own manifests). Who sees
+a package is its visibility (`packages.visibility`, migration `0028`): as the catalogue's maintainers set it, else, by
+the store's `effectiveVisibility`, public where the listing offers it, protected where the listing has it archived or
+delisted, public where its own manifest was read from a public forge (`ownManifestUrl` on github.com,
+raw.githubusercontent.com or gitlab.com: manifests are read without credentials, so anyone may read it), and
+protected otherwise. A protected package is answered by lookups, plans and rechecks, but not listed; a private one
+is answered by nothing (`store.privateOf`, in `gatherUniverse` and `recheck`), as a package the catalogue does not
+know. The listing's ETag (`listingStamp`) counts the public packages, and changes with the listing's entries, what
+packages' own manifests give (`ownChangedAt`) and the visibilities set (`visibilitySetAt`).
+
+Admins set visibilities on the catalogue's own admin page, `/admin/packages` (`routes/admin/`), which the user menu
+links for an admin beside the accounts' admin pages. Like the accounts', it answers 404 to anyone but an admin signed
+in as themselves (`lib/server/admin.ts`, `adminBy`: an admin viewing the site as someone is that someone here), and
+its form action checks again, as actions do not run the layout's load. It finds every module and game system the
+catalogue knows, whatever its visibility (`store.adminPackages`, over the same join as the listing), by ID or title,
+filtered by visibility and by whether one was set. `store.setVisibility` sets one, or clears it for the default,
+making a `packages` row for a package only listed, and records it in `admin_audit_log` (migration `0029`) in the same
+transaction: who, what, which package (`subject`, its key), before and after, the admin's optional note, and the
+request's id. That table is shaped as the accounts' audit log; it is not named `audit_log`, as this database still
+holds the accounts' old one, frozen until it is dropped. The page shows the latest changes.
+
 An entry opened asks `/browse/details` for its release: its manifest's, if read; else the listing's, and, if the
 catalogue holds nothing of the package, it is queued to be crawled (`request`), the details say so, and the page asks
 again, less often each time, until the crawl brings them.

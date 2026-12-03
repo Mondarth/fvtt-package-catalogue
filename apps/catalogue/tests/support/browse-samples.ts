@@ -33,6 +33,7 @@ export const ENTRIES: readonly BrowseEntry[] = [
     summary: 'Adds beautifully animated, physics-based 3D dice to the chat rolls.',
     tags: ['dice', 'visuals'],
     premium: false,
+    listed: true,
     versions: ['5.2.1', '5.2.0', '5.1.3', '5.0.4'],
   },
   {
@@ -43,6 +44,7 @@ export const ENTRIES: readonly BrowseEntry[] = [
     summary: 'D&D 5e sheet layouts, focused on a clean interface, compact presentation and quality-of-life features.',
     tags: ['sheets', 'zero-ai'],
     premium: false,
+    listed: true,
     versions: ['10.1.0', '10.0.2', '9.4.1'],
   },
   {
@@ -53,6 +55,7 @@ export const ENTRIES: readonly BrowseEntry[] = [
     summary: 'The official Dungeons & Dragons® Fifth Edition game system for Foundry Virtual Tabletop.',
     tags: [],
     premium: false,
+    listed: true,
     versions: ['5.2.4', '5.1.10', '4.4.4'],
   },
   {
@@ -63,9 +66,23 @@ export const ENTRIES: readonly BrowseEntry[] = [
     summary: null,
     tags: ['automation', 'chat', 'tools'],
     premium: true,
+    listed: true,
     versions: ['13.0.2'],
   },
 ];
+
+/** A package Foundry VTT's listing does not have, shown as its own manifest is on a public forge: EMMA, as it is now. */
+export const UNLISTED_ENTRY: BrowseEntry = {
+  type: 'module',
+  id: 'emma',
+  title: 'EMMA - Enhanced Module Manager Application',
+  author: 'Ulenar of Mondarth',
+  summary: 'Replaces the module manager.',
+  tags: [],
+  premium: false,
+  listed: false,
+  versions: ['0.16.0'],
+};
 
 /**
  * A sample package, by its ID.

@@ -24,6 +24,7 @@ import {
 } from 'drizzle-orm';
 
 import {
+  adminAuditLog,
   consistencyReports,
   coreReleases,
   crawlRequests,
@@ -50,7 +51,7 @@ import type {
 import type { SQL } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import type { IndexEntry } from '../refresh.js';
-import type { CatalogueStore, ListingType, PackageDetails, PackageReleases } from './types.js';
+import type { CatalogueStore, ListingType, PackageDetails, PackageReleases, Visibility } from './types.js';
 
 type ReleaseRow = typeof releases.$inferSelect;
 type GapRow = typeof sourceGaps.$inferSelect;
@@ -127,8 +128,49 @@ const gapRow = (gap: SourceGap) => ({
 });
 
 /** The listing's entries of a type, or of both types it offers. */
-const ofListingType = (type: ListingType | undefined) =>
-  type === undefined ? inArray(listings.type, ['module', 'system']) : eq(listings.type, type);
+
+/**
+ * The hosts of public forges: a package's own manifest read from one, as it is read, without credentials, is one anyone
+ * may read, so the package is public by default where Foundry VTT's listing does not have it.
+ */
+const PUBLIC_FORGES = String.raw`^https://(github\.com|raw\.githubusercontent\.com|gitlab\.com)/`;
+
+/** Whether Foundry VTT's listing offers the package now: listed, neither archived nor delisted. */
+const offeredNow = sql<boolean>`(${listings.id} is not null and ${listings.delistedAt} is null and coalesce(${listings.status}, '') <> 'archived')`;
+
+/**
+ * Who a package is shown to, over Foundry VTT's listing fully joined with the packages the catalogue knows: the
+ * visibility an admin, or its owner, set; else public, where the listing offers it; protected, where the listing has
+ * it archived or delisted; public, where its own manifest was read from a public forge; and protected otherwise.
+ */
+const effectiveVisibility = sql<'public' | 'protected' | 'private'>`(case
+  when ${packages.visibility} is not null then ${packages.visibility}::text
+  when ${offeredNow} then 'public'
+  when ${listings.id} is not null then 'protected'
+  when ${packages.ownReadAt} is not null and ${packages.ownManifestUrl} ~ ${PUBLIC_FORGES} then 'public'
+  else 'protected'
+end)`;
+
+/** Where Foundry VTT's listing has the package, over the same join. */
+const listingState = sql<'offered' | 'archived' | 'delisted' | 'absent'>`(case
+  when ${listings.id} is null then 'absent'
+  when ${listings.delistedAt} is not null then 'delisted'
+  when coalesce(${listings.status}, '') = 'archived' then 'archived'
+  else 'offered'
+end)`;
+
+/**
+ * A search's text as a pattern matching any text that has it, in any case: its own `%`, `_` and `\` taken as
+ * written.
+ */
+const containing = (text: string): string => `%${text.toLowerCase().replaceAll(/[\\%_]/g, '\\$&')}%`;
+
+/** The package's type, from whichever side of the join has it. */
+const joinedType = sql<'module' | 'system' | 'world'>`coalesce(${listings.type}, ${packages.type})`;
+
+/** Of a type, or of both browsed types, from whichever side of the join has it. */
+const ofJoinedType = (type: ListingType | undefined) =>
+  type === undefined ? sql`${joinedType} in ('module', 'system')` : sql`${joinedType} = ${type}`;
 
 /** How long a package taken to crawl is held from other crawls, unless it is finished or deferred first. */
 const CRAWL_HOLD_MS = 60 * 60 * 1000;
@@ -514,29 +556,56 @@ export function drizzleStore(db: Database): CatalogueStore {
 
     async listing(type) {
       const rows = await db
-        .select()
+        .select({
+          type: joinedType,
+          packageId: sql<string>`coalesce(${listings.packageId}, ${packages.packageId})`,
+          listed: offeredNow,
+          listing: listings,
+          ownTitle: packages.ownTitle,
+          ownSummary: packages.ownSummary,
+          ownAuthor: packages.ownAuthor,
+          ownUrl: packages.ownUrl,
+          ownVersion: packages.ownVersion,
+        })
         .from(listings)
-        .where(
-          and(
-            ofListingType(type),
-            isNull(listings.delistedAt),
-            or(isNull(listings.status), ne(listings.status, 'archived')),
-          ),
-        )
-        .orderBy(asc(listings.id));
-      return rows.map(row => ({
-        ref: { type: row.type, id: row.packageId },
-        title: row.title,
-        summary: row.summary,
-        author: row.authorName,
-        url: row.url,
-        tags: row.tags,
-        systems: row.systems,
-        premium: row.premium,
-        exclusive: row.exclusive,
-        latest: row.latestVersion,
-        versions: row.versions,
-      }));
+        .fullJoin(packages, and(eq(listings.type, packages.type), eq(listings.packageId, packages.packageId)))
+        .where(and(ofJoinedType(type), sql`${effectiveVisibility} = 'public'`))
+        // As first listed; then those Foundry VTT's listing does not offer, as first known.
+        .orderBy(sql`${listings.id} asc nulls last`, asc(packages.id));
+      return rows.map(row => {
+        const ref = { type: row.type, id: row.packageId };
+        const { listing } = row;
+        // What the listing gives, where it offers it; else what the package's own manifest gives.
+        return row.listed && listing !== null
+          ? {
+              ref,
+              title: listing.title,
+              summary: listing.summary,
+              author: listing.authorName,
+              url: listing.url,
+              tags: listing.tags,
+              systems: listing.systems,
+              premium: listing.premium,
+              exclusive: listing.exclusive,
+              latest: listing.latestVersion,
+              versions: listing.versions,
+              listed: true,
+            }
+          : {
+              ref,
+              title: row.ownTitle ?? listing?.title ?? null,
+              summary: row.ownSummary ?? listing?.summary ?? null,
+              author: row.ownAuthor ?? listing?.authorName ?? null,
+              url: row.ownUrl ?? listing?.url ?? null,
+              tags: [],
+              systems: [],
+              premium: false,
+              exclusive: false,
+              latest: row.ownVersion,
+              versions: [],
+              listed: false,
+            };
+      });
     },
 
     async savedFilters(userId) {
@@ -820,23 +889,129 @@ export function drizzleStore(db: Database): CatalogueStore {
     },
 
     async listingStamp(type) {
+      // What changes whenever an answer made from the listing would: an entry of Foundry VTT's listing, what a package's
+      // own manifest gives of it, or a visibility set, of any package of the type, and how many are public.
       const [row] = await db
-        .select({ changedAt: max(listings.updatedAt) })
+        .select({
+          changedAt:
+            sql<Date | null>`greatest(max(${listings.updatedAt}), max(${packages.ownChangedAt}), max(${packages.visibilitySetAt}))`.mapWith(
+              // Drizzle maps no null: none is changed.
+              value => new Date(value as string),
+            ),
+          count: sql<number>`count(*) filter (where ${effectiveVisibility} = 'public')`.mapWith(Number),
+        })
         .from(listings)
-        .where(ofListingType(type));
-      const [offered] = await db
-        .select({ count: count() })
-        .from(listings)
+        .fullJoin(packages, and(eq(listings.type, packages.type), eq(listings.packageId, packages.packageId)))
+        .where(ofJoinedType(type));
+      /* v8 ignore next -- an aggregate without GROUP BY always gives one row */
+      if (row === undefined) throw new Error('The listing could not be counted');
+      return { count: row.count, changedAt: row.changedAt };
+    },
+
+    async adminPackages({ search, visibility, set, limit, offset }) {
+      const id = sql<string>`coalesce(${listings.packageId}, ${packages.packageId})`;
+      const title = sql<string | null>`coalesce(${listings.title}, ${packages.ownTitle}, ${packages.title})`;
+      const term = search.trim();
+      const where = and(
+        ofJoinedType(undefined),
+        term === ''
+          ? undefined
+          : sql`(lower(${id}) like ${containing(term)} or lower(${title}) like ${containing(term)})`,
+        visibility === undefined ? undefined : sql`${effectiveVisibility} = ${visibility}`,
+        set === undefined ? undefined : set ? isNotNull(packages.visibility) : isNull(packages.visibility),
+      );
+      const join = and(eq(listings.type, packages.type), eq(listings.packageId, packages.packageId));
+      const [rows, [counted]] = await Promise.all([
+        db
+          .select({
+            type: joinedType,
+            packageId: id,
+            title,
+            listing: listingState,
+            ownManifestUrl: packages.ownManifestUrl,
+            visibility: packages.visibility,
+            effective: effectiveVisibility,
+          })
+          .from(listings)
+          .fullJoin(packages, join)
+          .where(where)
+          .orderBy(id, joinedType)
+          .limit(limit)
+          .offset(offset),
+        db.select({ total: count() }).from(listings).fullJoin(packages, join).where(where),
+      ]);
+      return {
+        packages: rows.map(row => ({
+          ref: { type: row.type, id: row.packageId },
+          title: row.title,
+          listing: row.listing,
+          ownManifestUrl: row.ownManifestUrl,
+          visibility: row.visibility,
+          effective: row.effective,
+        })),
+        /* v8 ignore next -- a count without GROUP BY always gives one row */
+        total: counted?.total ?? 0,
+      };
+    },
+
+    async setVisibility(ref, visibility, by) {
+      // A world is not a package the catalogue lists.
+      if (ref.type === 'world') return undefined;
+      const { type } = ref;
+      return db.transaction(async tx => {
+        const where = and(eq(packages.type, type), eq(packages.packageId, ref.id));
+        const locked = () => tx.select({ visibility: packages.visibility }).from(packages).where(where).for('update');
+        let [row] = await locked();
+        if (row === undefined) {
+          // One Foundry VTT's listing has, that the catalogue never crawled, has no row of its own yet.
+          const [listed] = await tx
+            .select({ id: listings.id })
+            .from(listings)
+            .where(and(eq(listings.type, type), eq(listings.packageId, ref.id)));
+          if (listed === undefined) return undefined;
+          await tx.insert(packages).values({ type, packageId: ref.id }).onConflictDoNothing();
+          [row] = await locked();
+          /* v8 ignore next -- just inserted, in this transaction, or by another before it */
+          if (row === undefined) return undefined;
+        }
+        const before: Visibility | null = row.visibility;
+        await tx.update(packages).set({ visibility, visibilitySetAt: new Date() }).where(where);
+        const note = by.note?.trim() ?? '';
+        await tx.insert(adminAuditLog).values({
+          actorId: by.actorId,
+          action: 'package.set-visibility',
+          subject: packageKey(ref),
+          before: { visibility: before },
+          after: { visibility },
+          note: note === '' ? null : note,
+          requestId: by.requestId,
+        });
+        return { before, after: visibility };
+      });
+    },
+
+    async adminAudit({ subject, limit }) {
+      return db
+        .select()
+        .from(adminAuditLog)
+        .where(subject === undefined ? undefined : eq(adminAuditLog.subject, subject))
+        .orderBy(desc(adminAuditLog.id))
+        .limit(limit);
+    },
+
+    async privateOf(refs) {
+      if (refs.length === 0) return new Set();
+      const rows = await db
+        .select({ type: packages.type, packageId: packages.packageId })
+        .from(packages)
+        .leftJoin(listings, and(eq(listings.type, packages.type), eq(listings.packageId, packages.packageId)))
         .where(
           and(
-            ofListingType(type),
-            isNull(listings.delistedAt),
-            or(isNull(listings.status), ne(listings.status, 'archived')),
+            or(...refs.map(ref => and(eq(packages.type, ref.type), eq(packages.packageId, ref.id)))),
+            sql`${effectiveVisibility} = 'private'`,
           ),
         );
-      /* v8 ignore next -- an aggregate without GROUP BY always gives one row */
-      if (row === undefined || offered === undefined) throw new Error('The listing could not be counted');
-      return { count: offered.count, changedAt: row.changedAt };
+      return new Set(rows.map(row => packageKey({ type: row.type, id: row.packageId })));
     },
 
     async unknownOf(refs) {
@@ -903,19 +1078,45 @@ export function drizzleStore(db: Database): CatalogueStore {
       if (checks.length === 0) return;
       await db.transaction(async tx => {
         for (const check of checks) {
-          // One that failed keeps what was last read.
-          const found =
-            check.outcome === 'read'
-              ? {
-                  ownVersion: check.version,
-                  ownReadAt: at,
-                  ...(check.title !== undefined && { ownTitle: check.title }),
-                }
-              : check.outcome === 'none' && { ownVersion: null, ownReadAt: null };
+          const where = and(eq(packages.type, check.ref.type), eq(packages.packageId, check.ref.id));
+          if (check.outcome !== 'read') {
+            // One that failed keeps what was last read; one with no manifest of its own keeps no version.
+            const none = check.outcome === 'none' && { ownVersion: null, ownReadAt: null };
+            await tx
+              .update(packages)
+              .set({ ownCheckedAt: at, ...none })
+              .where(where);
+            continue;
+          }
+          const own = {
+            ownVersion: check.version,
+            ownManifestUrl: check.manifestUrl ?? null,
+            ownSummary: check.summary ?? null,
+            ownAuthor: check.author ?? null,
+            ownUrl: check.url ?? null,
+            ...(check.title !== undefined && { ownTitle: check.title }),
+          };
+          const [before] = await tx
+            .select({
+              ownVersion: packages.ownVersion,
+              ownManifestUrl: packages.ownManifestUrl,
+              ownSummary: packages.ownSummary,
+              ownAuthor: packages.ownAuthor,
+              ownUrl: packages.ownUrl,
+              ownTitle: packages.ownTitle,
+              ownReadAt: packages.ownReadAt,
+            })
+            .from(packages)
+            .where(where);
+          // When what it gives of the package changes, or it is first read, the listing's answer may change with it.
+          const changed =
+            before !== undefined &&
+            (before.ownReadAt === null ||
+              Object.entries(own).some(([key, value]) => before[key as keyof typeof own] !== value));
           await tx
             .update(packages)
-            .set({ ownCheckedAt: at, ...found })
-            .where(and(eq(packages.type, check.ref.type), eq(packages.packageId, check.ref.id)));
+            .set({ ownCheckedAt: at, ownReadAt: at, ...own, ...(changed && { ownChangedAt: at }) })
+            .where(where);
         }
       });
     },
