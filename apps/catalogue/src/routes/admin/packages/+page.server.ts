@@ -1,16 +1,10 @@
 import { packageKey } from '@mondarth/fvtt-package-catalogue-contract';
 import { error, fail, redirect } from '@sveltejs/kit';
 
-import { adminBy } from '#lib/server/admin.js';
+import { adminBy, CHANGES_SHOWN, PACKAGES_PER_PAGE } from '#lib/server/admin.js';
 
 import type { Visibility } from '#lib/server/store/types.js';
 import type { Actions, PageServerLoad } from './$types';
-
-/** How many packages a page shows. */
-export const PACKAGES_PER_PAGE = 50;
-
-/** How many of the latest changes the page shows. */
-export const CHANGES_SHOWN = 20;
 
 const VISIBILITIES: readonly Visibility[] = ['public', 'protected', 'private'];
 

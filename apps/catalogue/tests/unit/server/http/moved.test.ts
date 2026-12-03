@@ -36,6 +36,15 @@ describe('what moved to the accounts', () => {
     }
   });
 
+  // Regression: the catalogue's own admin page was sent to the accounts, as every page under /admin was.
+  it("keeps the catalogue's own admin pages, under the accounts' /admin", () => {
+    expect(hasMoved('/admin/packages')).toBe(false);
+    expect(hasMoved('/admin/packages/more')).toBe(false);
+    expect(hasMoved('/admin')).toBe(true);
+    expect(hasMoved('/admin/users')).toBe(true);
+    expect(hasMoved('/admin/packagesx')).toBe(true);
+  });
+
   it("leaves the catalogue's own alone, telling every page where the accounts are", async () => {
     const { resolve, run } = setUp();
     const { event, response } = run('/developers');
