@@ -1,3 +1,14 @@
+## [@mondarth/fvtt-package-catalogue-contract-v0.8.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-contract-v0.7.0...@mondarth/fvtt-package-catalogue-contract-v0.8.0) (2026-12-03)
+
+### Features
+
+* **contract:** mark listing packages Foundry VTT's listing lacks ([d302857](https://github.com/Mondarth/fvtt-package-catalogue/commit/d3028579c4ad0d2b03d8e800d38f6f7ad99f7063))
+
+### Build System
+
+* **deps-dev:** Bump @types/node from 24.19.2 to 24.19.4 ([81019fd](https://github.com/Mondarth/fvtt-package-catalogue/commit/81019fd5f29e7e9f9fa1282631b856207b5b738c))
+* **deps-dev:** Bump the vite group across 1 directory with 4 updates ([f46c87b](https://github.com/Mondarth/fvtt-package-catalogue/commit/f46c87b3b9f7db7aeb242fc854dead887f234215))
+
 ## [@mondarth/fvtt-package-catalogue-contract-v0.7.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-contract-v0.6.0...@mondarth/fvtt-package-catalogue-contract-v0.7.0) (2026-11-21)
 
 ### Features
