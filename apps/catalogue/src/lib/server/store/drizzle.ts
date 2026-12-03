@@ -24,6 +24,7 @@ import {
 } from 'drizzle-orm';
 
 import {
+  adminAuditLog,
   consistencyReports,
   coreReleases,
   crawlRequests,
@@ -50,7 +51,7 @@ import type {
 import type { SQL } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import type { IndexEntry } from '../refresh.js';
-import type { CatalogueStore, ListingType, PackageDetails, PackageReleases } from './types.js';
+import type { CatalogueStore, ListingType, PackageDetails, PackageReleases, Visibility } from './types.js';
 
 type ReleaseRow = typeof releases.$inferSelect;
 type GapRow = typeof sourceGaps.$inferSelect;
@@ -149,6 +150,20 @@ const effectiveVisibility = sql<'public' | 'protected' | 'private'>`(case
   when ${packages.ownReadAt} is not null and ${packages.ownManifestUrl} ~ ${PUBLIC_FORGES} then 'public'
   else 'protected'
 end)`;
+
+/** Where Foundry VTT's listing has the package, over the same join. */
+const listingState = sql<'offered' | 'archived' | 'delisted' | 'absent'>`(case
+  when ${listings.id} is null then 'absent'
+  when ${listings.delistedAt} is not null then 'delisted'
+  when coalesce(${listings.status}, '') = 'archived' then 'archived'
+  else 'offered'
+end)`;
+
+/**
+ * A search's text as a pattern matching any text that has it, in any case: its own `%`, `_` and `\` taken as
+ * written.
+ */
+const containing = (text: string): string => `%${text.toLowerCase().replaceAll(/[\\%_]/g, '\\$&')}%`;
 
 /** The package's type, from whichever side of the join has it. */
 const joinedType = sql<'module' | 'system' | 'world'>`coalesce(${listings.type}, ${packages.type})`;
@@ -891,6 +906,97 @@ export function drizzleStore(db: Database): CatalogueStore {
       /* v8 ignore next -- an aggregate without GROUP BY always gives one row */
       if (row === undefined) throw new Error('The listing could not be counted');
       return { count: row.count, changedAt: row.changedAt };
+    },
+
+    async adminPackages({ search, visibility, set, limit, offset }) {
+      const id = sql<string>`coalesce(${listings.packageId}, ${packages.packageId})`;
+      const title = sql<string | null>`coalesce(${listings.title}, ${packages.ownTitle}, ${packages.title})`;
+      const term = search.trim();
+      const where = and(
+        ofJoinedType(undefined),
+        term === ''
+          ? undefined
+          : sql`(lower(${id}) like ${containing(term)} or lower(${title}) like ${containing(term)})`,
+        visibility === undefined ? undefined : sql`${effectiveVisibility} = ${visibility}`,
+        set === undefined ? undefined : set ? isNotNull(packages.visibility) : isNull(packages.visibility),
+      );
+      const join = and(eq(listings.type, packages.type), eq(listings.packageId, packages.packageId));
+      const [rows, [counted]] = await Promise.all([
+        db
+          .select({
+            type: joinedType,
+            packageId: id,
+            title,
+            listing: listingState,
+            ownManifestUrl: packages.ownManifestUrl,
+            visibility: packages.visibility,
+            effective: effectiveVisibility,
+          })
+          .from(listings)
+          .fullJoin(packages, join)
+          .where(where)
+          .orderBy(id, joinedType)
+          .limit(limit)
+          .offset(offset),
+        db.select({ total: count() }).from(listings).fullJoin(packages, join).where(where),
+      ]);
+      return {
+        packages: rows.map(row => ({
+          ref: { type: row.type, id: row.packageId },
+          title: row.title,
+          listing: row.listing,
+          ownManifestUrl: row.ownManifestUrl,
+          visibility: row.visibility,
+          effective: row.effective,
+        })),
+        /* v8 ignore next -- a count without GROUP BY always gives one row */
+        total: counted?.total ?? 0,
+      };
+    },
+
+    async setVisibility(ref, visibility, by) {
+      // A world is not a package the catalogue lists.
+      if (ref.type === 'world') return undefined;
+      const { type } = ref;
+      return db.transaction(async tx => {
+        const where = and(eq(packages.type, type), eq(packages.packageId, ref.id));
+        const locked = () => tx.select({ visibility: packages.visibility }).from(packages).where(where).for('update');
+        let [row] = await locked();
+        if (row === undefined) {
+          // One Foundry VTT's listing has, that the catalogue never crawled, has no row of its own yet.
+          const [listed] = await tx
+            .select({ id: listings.id })
+            .from(listings)
+            .where(and(eq(listings.type, type), eq(listings.packageId, ref.id)));
+          if (listed === undefined) return undefined;
+          await tx.insert(packages).values({ type, packageId: ref.id }).onConflictDoNothing();
+          [row] = await locked();
+          /* v8 ignore next -- just inserted, in this transaction, or by another before it */
+          if (row === undefined) return undefined;
+        }
+        const before: Visibility | null = row.visibility;
+        await tx.update(packages).set({ visibility, visibilitySetAt: new Date() }).where(where);
+        const note = by.note?.trim() ?? '';
+        await tx.insert(adminAuditLog).values({
+          actorId: by.actorId,
+          action: 'package.set-visibility',
+          subject: packageKey(ref),
+          before: { visibility: before },
+          after: { visibility },
+          note: note === '' ? null : note,
+          requestId: by.requestId,
+        });
+        return { before, after: visibility };
+      });
+    },
+
+    async adminAudit({ subject, limit }) {
+      return db
+        .select()
+        .from(adminAuditLog)
+        .where(subject === undefined ? undefined : eq(adminAuditLog.subject, subject))
+        .orderBy(desc(adminAuditLog.id))
+        .limit(limit);
     },
 
     async privateOf(refs) {

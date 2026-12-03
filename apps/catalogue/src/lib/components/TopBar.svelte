@@ -2,11 +2,12 @@
   The bar along the top of every page: the language picker, and, at the far right, the way to sign in or register, at
   the accounts, which send the visitor back to this page; or, once signed in, the button showing the name the user is
   shown by, which opens their menu: their profile, their subscription and, for an admin, the admin pages, all at the
-  accounts, and signing out, here.
+  accounts; for an admin, the catalogue's own admin page, of its packages; and signing out, here.
 -->
 <script lang="ts">
   import { TopBar } from '@mondarth/ui';
 
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import LanguagePicker from '#lib/components/LanguagePicker.svelte';
   import { m } from '#lib/paraglide/messages.js';
@@ -39,7 +40,13 @@
           items: [
             { href: `${accounts}/profile${back}`, label: m.profile_link() },
             { href: `${accounts}/subscription${back}`, label: m.subscription_link() },
-            ...(user.admin ? [{ href: `${accounts}/admin`, label: m.admin_link() }] : []),
+            ...(user.admin
+              ? [
+                  { href: `${accounts}/admin`, label: m.admin_link() },
+                  // The catalogue's own admin page, here.
+                  { href: resolve('/admin/packages'), label: m.admin_packages_link() },
+                ]
+              : []),
             { action: '/sign-out', label: m.sign_out() },
           ],
         },

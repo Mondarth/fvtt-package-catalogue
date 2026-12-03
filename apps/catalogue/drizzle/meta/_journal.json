@@ -204,6 +204,13 @@
       "when": 1796232478926,
       "tag": "0028_package_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796312579011,
+      "tag": "0029_admin_audit_log",
+      "breakpoints": true
     }
   ]
 }

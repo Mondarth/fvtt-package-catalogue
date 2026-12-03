@@ -116,6 +116,17 @@ is answered by nothing (`store.privateOf`, in `gatherUniverse` and `recheck`), a
 know. The listing's ETag (`listingStamp`) counts the public packages, and changes with the listing's entries, what
 packages' own manifests give (`ownChangedAt`) and the visibilities set (`visibilitySetAt`).
 
+Admins set visibilities on the catalogue's own admin page, `/admin/packages` (`routes/admin/`), which the user menu
+links for an admin beside the accounts' admin pages. Like the accounts', it answers 404 to anyone but an admin signed
+in as themselves (`lib/server/admin.ts`, `adminBy`: an admin viewing the site as someone is that someone here), and
+its form action checks again, as actions do not run the layout's load. It finds every module and game system the
+catalogue knows, whatever its visibility (`store.adminPackages`, over the same join as the listing), by ID or title,
+filtered by visibility and by whether one was set. `store.setVisibility` sets one, or clears it for the default,
+making a `packages` row for a package only listed, and records it in `admin_audit_log` (migration `0029`) in the same
+transaction: who, what, which package (`subject`, its key), before and after, the admin's optional note, and the
+request's id. That table is shaped as the accounts' audit log; it is not named `audit_log`, as this database still
+holds the accounts' old one, frozen until it is dropped. The page shows the latest changes.
+
 An entry opened asks `/browse/details` for its release: its manifest's, if read; else the listing's, and, if the
 catalogue holds nothing of the package, it is queued to be crawled (`request`), the details say so, and the page asks
 again, less often each time, until the crawl brings them.

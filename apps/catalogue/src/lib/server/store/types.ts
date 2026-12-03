@@ -119,6 +119,24 @@ export interface CatalogueStore {
   /** Which of these packages are private, by key: to be answered as packages the catalogue does not know. */
   privateOf(refs: readonly PackageRef[]): Promise<ReadonlySet<string>>;
   /**
+   * Every module and game system the catalogue knows, whatever its visibility, for its admins: those Foundry VTT's
+   * listing has, offered, archived or delisted, and those it does not, by ID, a page at a time.
+   */
+  adminPackages(query: AdminPackageQuery): Promise<{ packages: AdminPackage[]; total: number }>;
+  /**
+   * Sets who a package is shown to, or, given null, clears what was set, so that its default applies; and records it
+   * in the admin audit log, in the same transaction.
+   *
+   * @returns What was set before and after, or undefined if the catalogue knows no such module or game system
+   */
+  setVisibility(
+    ref: PackageRef,
+    visibility: Visibility | null,
+    by: AdminAction,
+  ): Promise<{ before: Visibility | null; after: Visibility | null } | undefined>;
+  /** What admins have done, newest first: to one subject, such as `module:emma`, or to any. */
+  adminAudit(query: { readonly subject?: string; readonly limit: number }): Promise<AdminAuditRow[]>;
+  /**
    * What changes whenever the listing's answer may: how many public packages of the type there are, and when an entry of
    * Foundry VTT's listing, what a package's own manifest gives of it, or a visibility set, last changed. A response made
    * from the listing is the same while this is.
@@ -252,6 +270,60 @@ export interface BrowseRelease {
     readonly minimum: string | null;
     readonly maximum: string | null;
   }[];
+}
+
+/** Who a package is shown to: see `docs/api.md`, "Who sees a package". */
+export type Visibility = 'public' | 'protected' | 'private';
+
+/** Where Foundry VTT's listing has a package: offering it, archived, delisted, or not at all. */
+export type ListingState = 'offered' | 'archived' | 'delisted' | 'absent';
+
+/** A package, as its admins find it. */
+export interface AdminPackage {
+  readonly ref: PackageRef;
+  /** Its title: the listing's, else its own manifest's, if either gives one. */
+  readonly title: string | null;
+  readonly listing: ListingState;
+  /** Where its own manifest was last read from, if it was. */
+  readonly ownManifestUrl: string | null;
+  /** The visibility set, or null for its default. */
+  readonly visibility: Visibility | null;
+  /** Who it is shown to: what was set, else its default. */
+  readonly effective: Visibility;
+}
+
+/** Which packages admins look for. */
+export interface AdminPackageQuery {
+  /** Part of an ID or title, in any case; empty for any. */
+  readonly search: string;
+  /** Only those shown to these, in effect. */
+  readonly visibility?: Visibility | undefined;
+  /** Only those whose visibility was set (true), or that have their default (false). */
+  readonly set?: boolean | undefined;
+  readonly limit: number;
+  readonly offset: number;
+}
+
+/** Who did something admins may do, why, and in which request, for the admin audit log. */
+export interface AdminAction {
+  /** The admin's user id. */
+  readonly actorId: string;
+  /** Why, in their words, if they gave a reason: trimmed, and none if blank. */
+  readonly note: string | null;
+  readonly requestId: string | null;
+}
+
+/** An entry in the admin audit log. */
+export interface AdminAuditRow {
+  readonly id: number;
+  readonly at: Date;
+  readonly actorId: string;
+  readonly action: string;
+  readonly subject: string | null;
+  readonly before: unknown;
+  readonly after: unknown;
+  readonly note: string | null;
+  readonly requestId: string | null;
 }
 
 /** A package the catalogue's copy of Foundry VTT's listing offers. */

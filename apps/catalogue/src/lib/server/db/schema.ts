@@ -6,6 +6,7 @@
  * changes.
  */
 import {
+  bigserial,
   boolean,
   index,
   integer,
@@ -316,6 +317,36 @@ export const hypotheticals = pgTable(
     deletedAt: timestamp({ withTimezone: true }),
   },
   table => [index().on(table.projectRef)],
+);
+
+/**
+ * What admins have done in the catalogue, such as setting a package's visibility: who, as whom, what, to which
+ * package, how it was before and after, and why, if they said. Shaped as the accounts' audit log is; users are named by
+ * their ids alone, with no foreign key, as the accounts keep them. (`audit_log`, in this database, is the accounts'
+ * own, frozen until it is dropped: see below.)
+ */
+export const adminAuditLog = pgTable(
+  'admin_audit_log',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** The admin who did it. */
+    actorId: text().notNull(),
+    /** The user it was done as, while an admin viewed the site as them; none so far, as admins do this as themselves. */
+    asUserId: text(),
+    /** What was done, such as `package.set-visibility` (`store.setVisibility`). */
+    action: text().notNull(),
+    /** What it was done to, such as a package by its key, `module:emma`. */
+    subject: text(),
+    /** What it changed, from and to, such as a visibility. */
+    before: jsonb(),
+    after: jsonb(),
+    /** Why, in the admin's words, if they gave a reason. */
+    note: text(),
+    /** The request's id, as the logs give it. */
+    requestId: text(),
+  },
+  table => [index().on(table.at), index().on(table.subject)],
 );
 
 /**
