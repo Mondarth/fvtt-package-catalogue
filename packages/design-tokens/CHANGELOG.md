@@ -1,3 +1,10 @@
+## [@mondarth/design-tokens-v0.3.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/design-tokens-v0.3.0...@mondarth/design-tokens-v0.3.1) (2026-12-03)
+
+### Build System
+
+* **deps-dev:** Bump @terrazzo/plugin-css from 2.10.0 to 2.11.0 ([78d02fa](https://github.com/Mondarth/fvtt-package-catalogue/commit/78d02fa744000f25c401596600f59d3a8723ddb8))
+* **deps:** move to @terrazzo/cli 2.11.0, as plugin-css 2.11 needs ([2f28113](https://github.com/Mondarth/fvtt-package-catalogue/commit/2f2811311ab8da2e323599bfb3fa684b59f66655)), closes [#216](https://github.com/Mondarth/fvtt-package-catalogue/issues/216)
+
 ## [@mondarth/design-tokens-v0.3.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/design-tokens-v0.2.0...@mondarth/design-tokens-v0.3.0) (2026-12-01)
 
 ### Features
