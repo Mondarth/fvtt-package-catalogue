@@ -60,6 +60,8 @@ export default defineConfig({
         'src/lib/server/db/schema.ts',
         'src/lib/server/db/legacy/**',
         'src/worker/main.ts',
+        // Its thread's start: `servePlans`, which it calls, is tested; the E2E tests plan through the built thread.
+        'src/worker/plan-thread.ts',
       ],
       // lcov feeds Codecov, with paths from the repository root; json-summary feeds the CI job summary.
       reporter: ['text', 'html', ['lcov', { projectRoot: '../..' }], 'json-summary'],

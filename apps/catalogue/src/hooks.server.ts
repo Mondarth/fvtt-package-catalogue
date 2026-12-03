@@ -13,12 +13,13 @@ import {
   fetchGiven,
   http,
   log,
+  planner,
   store,
 } from '#lib/server/runtime.js';
 
 /** Request ids, logging, CORS and keys first; then what moved to the accounts, and the website's localisation. */
 export const handle = sequence(
-  createHandle({ store, apiKeys, accounts, ratePerMinute: apiRatePerMinute, log, http, fetchGiven }),
+  createHandle({ store, planner, apiKeys, accounts, ratePerMinute: apiRatePerMinute, log, http, fetchGiven }),
   createMovedHandle({ accountsUrl, accountsSiteUrl: accountsSite }),
   handleI18n,
 );
