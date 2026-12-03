@@ -1,3 +1,19 @@
+## [@mondarth/fvtt-package-catalogue-v0.20.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.19.0...@mondarth/fvtt-package-catalogue-v0.20.0) (2026-12-03)
+
+### Features
+
+* **catalogue:** let admins set package visibility, audited ([becb831](https://github.com/Mondarth/fvtt-package-catalogue/commit/becb83113009438581b524f2a0f9134e8c5c0ca2))
+* **catalogue:** list public packages Foundry VTT's listing lacks ([7789dda](https://github.com/Mondarth/fvtt-package-catalogue/commit/7789dda5d2f3f11983dc54e7651b5cf61285e917))
+
+### Bug Fixes
+
+* **catalogue:** give the Storybook its own $app/paths ([7d21c07](https://github.com/Mondarth/fvtt-package-catalogue/commit/7d21c076f2c337582ba387e417d4c30f928da59f))
+* **catalogue:** serve the admin packages page in the running app ([659c257](https://github.com/Mondarth/fvtt-package-catalogue/commit/659c25780928a045c3d51bcb358c2bf0ef9eb96a))
+
+### Build System
+
+* **deps-dev:** Bump vite from 8.3.8 to 8.4.0 in the vite group ([f4ea9b8](https://github.com/Mondarth/fvtt-package-catalogue/commit/f4ea9b889bed302ce9b15e93e8c87b9a964da70b))
+
 ## [@mondarth/fvtt-package-catalogue-v0.19.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.18.0...@mondarth/fvtt-package-catalogue-v0.19.0) (2026-11-30)
 
 ### Features
