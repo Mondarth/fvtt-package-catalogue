@@ -999,6 +999,25 @@ export function drizzleStore(db: Database): CatalogueStore {
         .limit(limit);
     },
 
+    async titlesOf(refs) {
+      if (refs.length === 0) return new Map();
+      const id = sql<string>`coalesce(${listings.packageId}, ${packages.packageId})`;
+      const rows = await db
+        .select({
+          type: joinedType,
+          packageId: id,
+          title: sql<string | null>`coalesce(${listings.title}, ${packages.ownTitle}, ${packages.title})`,
+        })
+        .from(listings)
+        .fullJoin(packages, and(eq(listings.type, packages.type), eq(listings.packageId, packages.packageId)))
+        .where(or(...refs.map(ref => sql`(${joinedType} = ${ref.type} and ${id} = ${ref.id})`)));
+      return new Map(
+        rows.flatMap(row =>
+          row.title === null ? [] : [[packageKey({ type: row.type, id: row.packageId }), row.title] as const],
+        ),
+      );
+    },
+
     async privateOf(refs) {
       if (refs.length === 0) return new Set();
       const rows = await db

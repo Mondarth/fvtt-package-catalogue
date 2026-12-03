@@ -1174,6 +1174,55 @@ describe("drizzleStore, keeping Foundry VTT's index", () => {
   });
 });
 
+describe('drizzleStore, for plans', () => {
+  const entry = (id: string, change: Partial<IndexEntry> = {}): IndexEntry => ({
+    ref: { type: 'module', id },
+    lastUpdated: at,
+    title: id,
+    premium: false,
+    archived: false,
+    details: NO_DETAILS,
+    ...change,
+  });
+
+  it("gives packages' titles, the listing's, else their own manifests', whatever their visibility", async () => {
+    const own = { type: 'module', id: 'own' } as const;
+    const untitled = { type: 'module', id: 'untitled' } as const;
+    await store.saveIndex(
+      [
+        entry('midi-qol', { title: 'Midi <b>QOL</b>' }),
+        entry('archived', { title: 'Archived', archived: true, details: { ...NO_DETAILS, status: 'archived' } }),
+      ],
+      at,
+    );
+    for (const ref of [MIDI, own, untitled])
+      await store.saveReleases(ref, [{ ...loaded, package: ref }], { source: 'crawl', at });
+    await store.saveOwnChecks(
+      [
+        { ref: own, outcome: 'read', version: '1.0.0', title: 'Its Own', changed: false },
+        { ref: MIDI, outcome: 'read', version: '13.0.4', title: 'Not the listing’s', changed: false },
+      ],
+      at,
+    );
+    await db.execute(sql`update packages set visibility = 'private' where package_id = 'own'`);
+    const titles = await store.titlesOf([
+      MIDI,
+      { type: 'module', id: 'archived' },
+      own,
+      untitled,
+      { type: 'module', id: 'nobody' },
+    ]);
+    expect(titles).toEqual(
+      new Map([
+        ['module:midi-qol', 'Midi <b>QOL</b>'],
+        ['module:archived', 'Archived'],
+        ['module:own', 'Its Own'],
+      ]),
+    );
+    expect(await store.titlesOf([])).toEqual(new Map());
+  });
+});
+
 describe('the migration that keeps unlisted releases', () => {
   it('queues every package held for one crawl, keeping why a queued one was asked for', async () => {
     const MIGRATION = '0002_recrawl-for-unlisted';

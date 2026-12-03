@@ -1,6 +1,7 @@
 import { httpClient } from '@mondarth/fvtt-resolver/sources';
 import type { RequestEvent } from '@sveltejs/kit';
 
+import { planInProcess } from '../../../src/lib/server/plan.js';
 import { mockStore } from './store.js';
 import { memoryLogger } from './logger.js';
 
@@ -35,6 +36,7 @@ export function fakeEvent<E extends RequestEvent = RequestEvent>({
     locals: {
       requestId: 'request-1',
       store: mockStore(),
+      planner: planInProcess,
       log: memoryLogger(),
       http: () => httpClient({ fetch: () => Promise.reject(new TypeError('No fetching in a test')) }),
       fetchGiven: () => Promise.resolve({ ok: false, reason: 'network' }),

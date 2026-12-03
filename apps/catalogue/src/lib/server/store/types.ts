@@ -116,6 +116,11 @@ export interface CatalogueStore {
    * A package's visibility, as set, comes before either.
    */
   listing(type?: ListingType): Promise<ListedEntry[]>;
+  /**
+   * The titles of these packages, by key, as Foundry VTT's listing gives them, else their own manifests: those that
+   * have one, whatever their visibility, as given, markup and all.
+   */
+  titlesOf(refs: readonly PackageRef[]): Promise<ReadonlyMap<string, string>>;
   /** Which of these packages are private, by key: to be answered as packages the catalogue does not know. */
   privateOf(refs: readonly PackageRef[]): Promise<ReadonlySet<string>>;
   /**

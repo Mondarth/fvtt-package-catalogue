@@ -41,7 +41,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "@terrazzo/cli": "^2.10.0",
+    "@terrazzo/cli": "^2.11.0",
     "@terrazzo/plugin-css": "^2.11.0",
     "@types/node": "^24.19.4",
     "@vitest/coverage-v8": "^5.1.2",
