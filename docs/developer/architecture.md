@@ -153,7 +153,15 @@ and refuse an admin viewing the site as someone; a user whose subscription lapse
 
 A hypothetical is kept as an overlay on its base (`hypotheticalSetup`): what it pins, at the versions pinned, the base's
 modules it removed and those it added; whatever it does not pin follows the base. **Planning** (`lib/server/plan.ts`,
-`POST /hypotheticals/{id}/plan`) gathers the universe of its game system and modules as a lookup does and resolves it
+`POST /hypotheticals/{id}/plan`) gathers the universe of its game system and modules as a lookup does (`gatherPlan`,
+which only waits on the database) and resolves it (`planFrom`, the resolver's work alone, as plain data in and out) on a
+thread of its own, so that the server's main thread, answering every other request, is not held by a solve that may
+take hundreds of milliseconds, or seconds. `lib/server/plan-pool.ts` keeps up to two plan threads
+(`build/worker/plan-thread.js`, built with the worker from `src/worker/plan-thread.ts`), started when first needed; it
+queues what they are busy for, and ends a thread that fails, exits or takes over a minute, failing its plan
+(`PlanFailed`, answered 503, no plan kept) and starting another for the next. The server passes it to routes as
+`locals.planner`; the development server, which builds no thread script, and the tests plan in process
+(`planInProcess`). The server does not start if built without the thread's script. It resolves
 with `@mondarth/fvtt-resolver`: each of its packages required, its pins pinned, and the rest at the newest versions that
 work with them. The game system versions a module declares are required, as EMMA requires them (`PLAN_POLICY`), not
 only preferred, as the resolver's default policy has it, so no plan takes a module made for another version of the system. The plan is each change from the base to the setup found, in the order to make it (Foundry VTT, the

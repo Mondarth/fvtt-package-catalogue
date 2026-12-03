@@ -22,7 +22,7 @@ import { plainText } from './browse.js';
 import { gatherUniverse } from './universe.js';
 
 import type { PackageRef } from '@mondarth/fvtt-package-catalogue-contract';
-import type { PackageVersion, Release, Requirements } from '@mondarth/fvtt-resolver';
+import type { PackageVersion, Release, Requirements, Universe } from '@mondarth/fvtt-resolver';
 import type { Plan, PlanStep, ProjectSetup } from '../projects.js';
 import type { CatalogueStore } from './store/types.js';
 
@@ -60,25 +60,55 @@ export function installOrder(modules: readonly Release[]): Release[] {
 }
 
 /**
- * Plans the way from a project's base to one of its hypotheticals.
+ * What a plan is made from, once gathered from the catalogue: all that making it needs, as plain data, so that a thread
+ * of its own can make it (`plan-pool.ts`), and the server's main thread is not held by the resolver while it does.
+ */
+export interface PlanInputs {
+  /** When it is planned, as the plan says. */
+  readonly plannedAt: string;
+  readonly base: ProjectSetup;
+  /** The hypothetical, as it is shown, with a game system. */
+  readonly setup: ProjectSetup & { readonly system: NonNullable<ProjectSetup['system']> };
+  /** Its game system and modules, and everything they need, all held. */
+  readonly universe: Universe;
+  /** The titles of every package the plan may name, by key, as the catalogue gives them. */
+  readonly titles: Readonly<Record<string, string>>;
+}
+
+/** What makes a plan from what was gathered: on the server's main thread, or a thread of its own. */
+export type Planner = (inputs: PlanInputs) => Promise<Plan>;
+
+/** Makes the plan here, on the thread that asks: for tests, and the development server, which has no plan threads. */
+export const planInProcess: Planner = inputs => Promise.resolve(planFrom(inputs));
+
+/** A package's title, as plain text, or its ID where it has none. */
+const titleIn =
+  (titles: Readonly<Record<string, string>>) =>
+  (key: string): string =>
+    key === CORE ? CORE_TITLE : plainText(titles[key] ?? '') || key.slice(key.indexOf(':') + 1);
+
+/**
+ * Gathers what a plan is made from, from the catalogue: its universe, and the titles it may name. Where there is
+ * nothing to plan, no game system, or the catalogue does not yet hold all it needs, that is the plan.
+ *
  * @param store - The catalogue
  * @param base - The project's base
  * @param setup - The hypothetical, as it is shown: its base, but what it pins, removes and adds
  * @param now - The time now
- * @returns The plan
+ * @returns What to plan from, or the plan
  */
-export async function planHypothetical(
+export async function gatherPlan(
   store: CatalogueStore,
   base: ProjectSetup,
   setup: ProjectSetup,
   now: Date = new Date(),
-): Promise<Plan> {
-  const made = (outcome: Plan['outcome']): Plan => ({ plannedAt: now.toISOString(), base, setup, outcome });
+): Promise<PlanInputs | Plan> {
+  const plannedAt = now.toISOString();
   const system = setup.system;
   // A world has a game system: without one, there is nothing to plan.
-  if (system === null) return made({ kind: 'impossible', noSystem: true, explanation: [] });
+  if (system === null)
+    return { plannedAt, base, setup, outcome: { kind: 'impossible', noSystem: true, explanation: [] } };
 
-  const pinned = setup.pinned ?? [];
   const systemRef: PackageRef = { type: 'system', id: system.id };
   const moduleRefs: PackageRef[] = setup.modules.map(({ id }) => ({ type: 'module', id }));
   const gathered = await gatherUniverse(store, [systemRef, ...moduleRefs], { now });
@@ -93,14 +123,57 @@ export async function planHypothetical(
     ...gathered.pending,
   ])
     named.set(packageKey(ref), ref);
-  const titles = await store.titlesOf([...named.values()]);
-  /** A package's title, as plain text, or its ID where it has none. */
-  const titleOf = (key: string): string =>
-    key === CORE ? CORE_TITLE : plainText(titles.get(key) ?? '') || key.slice(key.indexOf(':') + 1);
+  const titles = Object.fromEntries(await store.titlesOf([...named.values()]));
 
   // What the catalogue does not hold yet it has queued: until it holds them, there is no plan.
-  if (gathered.pending.length > 0)
-    return made({ kind: 'pending', packages: gathered.pending.map(ref => titleOf(packageKey(ref))) });
+  if (gathered.pending.length > 0) {
+    const titleOf = titleIn(titles);
+    return {
+      plannedAt,
+      base,
+      setup,
+      outcome: { kind: 'pending', packages: gathered.pending.map(ref => titleOf(packageKey(ref))) },
+    };
+  }
+  return { plannedAt, base, setup: { ...setup, system }, universe: gathered.universe, titles };
+}
+
+/**
+ * Plans the way from a project's base to one of its hypotheticals: gathers what it is made from, then has the planner
+ * make it.
+ *
+ * @param store - The catalogue
+ * @param base - The project's base
+ * @param setup - The hypothetical, as it is shown: its base, but what it pins, removes and adds
+ * @param now - The time now
+ * @param planner - What makes it: here, unless the server gives its plan threads
+ * @returns The plan
+ */
+export async function planHypothetical(
+  store: CatalogueStore,
+  base: ProjectSetup,
+  setup: ProjectSetup,
+  now: Date = new Date(),
+  planner: Planner = planInProcess,
+): Promise<Plan> {
+  const gathered = await gatherPlan(store, base, setup, now);
+  return 'outcome' in gathered ? gathered : planner(gathered);
+}
+
+/**
+ * Makes a plan from what was gathered, the resolver's work alone: no catalogue, no I/O. It takes as long as resolving
+ * takes, which may be long, so the server runs it on a thread of its own.
+ *
+ * @param inputs - What was gathered
+ * @returns The plan
+ */
+export function planFrom({ plannedAt, base, setup, universe, titles }: PlanInputs): Plan {
+  const made = (outcome: Plan['outcome']): Plan => ({ plannedAt, base, setup, outcome });
+  const { system } = setup;
+  const pinned = setup.pinned ?? [];
+  const systemRef: PackageRef = { type: 'system', id: system.id };
+  const moduleRefs: PackageRef[] = setup.modules.map(({ id }) => ({ type: 'module', id }));
+  const titleOf = titleIn(titles);
 
   const pins: PackageVersion[] = [
     ...(pinned.includes(PIN_CORE) && setup.core !== null ? [{ package: CORE, version: setup.core }] : []),
@@ -117,7 +190,7 @@ export async function planHypothetical(
   /** Why there is no setup, in the resolver's words, by the packages' titles, one sentence to a line. */
   const explanationOf = (failure: Parameters<typeof explain>[0]): string[] =>
     explanationText(explain(failure, messages)).split('\n').filter(Boolean);
-  const resolution = resolve(gathered.universe, requirements, { policy: PLAN_POLICY });
+  const resolution = resolve(universe, requirements, { policy: PLAN_POLICY });
   if (!resolution.ok) {
     if ('needs' in resolution)
       return made({
@@ -201,7 +274,7 @@ export async function planHypothetical(
    */
   const whyNot = (key: string, version: string): string[] => {
     const having = resolve(
-      gathered.universe,
+      universe,
       { ...requirements, pins: [...pins.filter(pin => pin.package !== key), { package: key, version }] },
       { policy: PLAN_POLICY },
     );
@@ -211,8 +284,8 @@ export async function planHypothetical(
   const newestOf = (key: string): string | undefined => {
     const known =
       key === CORE
-        ? gathered.universe.core.filter(release => release.channel === 'stable').map(release => release.version)
-        : gathered.universe.releases
+        ? universe.core.filter(release => release.channel === 'stable').map(release => release.version)
+        : universe.releases
             .filter(release => packageKey(release.package) === key && !looksLikePrerelease(release.version))
             .map(release => release.version);
     return known.sort((a, b) => foundryOrder.compare(b, a))[0];

@@ -18,9 +18,16 @@ import {
 import { httpAccounts } from '@mondarth/accounts-contract/client';
 
 import type { Accounts } from '@mondarth/accounts-contract';
+import type { Planner } from './plan.js';
+
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { Worker } from 'node:worker_threads';
 
 import { connect } from './db/connect.js';
 import { createLogger } from './log.js';
+import { planInProcess } from './plan.js';
+import { createPlanPool } from './plan-pool.js';
 import { lruCache, versionsOnly } from './lru-cache.js';
 import { safeFetch } from './safe-fetch.js';
 import { drizzleStore } from './store/drizzle.js';
@@ -62,3 +69,32 @@ export const http = () =>
 
 /** The most API requests one key or user may make in a minute. */
 export const apiRatePerMinute: number = API_RATE_PER_MINUTE;
+
+/** How many plans may be made at once, each on a thread of its own; more wait their turn. */
+const PLAN_THREADS = 2;
+
+/** How long a plan may take before its thread is ended and the plan failed. */
+const PLAN_TIMEOUT_MS = 60_000;
+
+/**
+ * The plan thread's script, built beside the server (`build/index.js`) into `build/worker/plan-thread.js`. A server
+ * built without it cannot plan off its main thread: it does not start.
+ */
+function planThreadFile(): string {
+  // Absolute, as `Worker` takes no other: the server is started as `node build/index.js`, a relative path.
+  const file = resolve(dirname(process.argv[1] ?? '.'), 'worker', 'plan-thread.js');
+  if (!existsSync(file)) throw new Error(`The plan thread's script is not at ${file}: build it with the worker`);
+  return file;
+}
+
+/**
+ * Makes plans off the main thread, on threads of their own; on the development server, which builds no thread script,
+ * here, as the tests do.
+ */
+export const planner: Planner = import.meta.env.DEV
+  ? planInProcess
+  : (() => {
+      const file = planThreadFile();
+      return createPlanPool({ start: () => new Worker(file), threads: PLAN_THREADS, timeoutMs: PLAN_TIMEOUT_MS, log })
+        .planner;
+    })();

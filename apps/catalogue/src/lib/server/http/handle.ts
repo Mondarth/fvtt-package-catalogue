@@ -18,11 +18,13 @@ import { keyMatcher } from './auth.js';
 import { addressOf } from './address.js';
 import { isApiPath } from './paths.js';
 import { apiError } from './respond.js';
+import { planInProcess } from '../plan.js';
 import { CATALOGUE_SERVICE } from '../signed-in.js';
 
 import type { HttpClient } from '@mondarth/fvtt-resolver/sources';
 import type { ApiKey, ApiKeyKind } from '../config.js';
 import type { Logger } from '../log.js';
+import type { Planner } from '../plan.js';
 import type { SafeFetched } from '../safe-fetch.js';
 import type { CatalogueStore } from '../store/types.js';
 
@@ -39,6 +41,8 @@ export type ApiCaller =
 /** What the `handle` hook works with. */
 export interface HandleOptions {
   readonly store: CatalogueStore;
+  /** Makes plans: on threads of their own, in the server; here, on the development server. */
+  readonly planner?: Planner | undefined;
   readonly apiKeys: readonly ApiKey[];
   /**
    * The accounts: who a user's token is for, what they are entitled to, and their use of the API, which is recorded
@@ -128,6 +132,7 @@ export function rateLimiter(perMinute: number, now: () => number): (who: string)
  */
 export function createHandle({
   store,
+  planner = planInProcess,
   apiKeys,
   accounts,
   ratePerMinute = 300,
@@ -175,6 +180,7 @@ export function createHandle({
     const started = clock();
     event.locals.requestId = id;
     event.locals.store = store;
+    event.locals.planner = planner;
     event.locals.log = log.child({ requestId: id });
     event.locals.http = http;
     event.locals.fetchGiven = fetchGiven;

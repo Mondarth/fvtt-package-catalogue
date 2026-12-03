@@ -11,11 +11,13 @@ import {
 import { POST as restoreHypothetical } from '../../../src/routes/hypotheticals/[id=id]/restore/+server.js';
 import { DELETE as resetPlan, POST as makePlan } from '../../../src/routes/hypotheticals/[id=id]/plan/+server.js';
 import { EMPTY_SETUP } from '../../../src/lib/projects.js';
+import { PlanFailed } from '../../../src/lib/server/plan-pool.js';
 import { invoke } from '../support/event.js';
 import { mockStore } from '../support/store.js';
 
 import type { Accounts, AccountUser, Entitlement } from '@mondarth/accounts-contract';
 import type { Project } from '../../../src/lib/projects.js';
+import type { Planner } from '../../../src/lib/server/plan.js';
 
 const ADA: AccountUser = { id: 'user-ada', handle: 'ada', nickname: 'Ada', role: 'user', impersonated: false };
 const ENTITLED: Entitlement = { service: 'catalogue', paidUntil: null, active: false, patreon: false, entitled: true };
@@ -45,12 +47,14 @@ function as(
     store = mockStore(),
     entitlement,
     accounts = accountsOf(user, entitlement),
+    planner,
   }: {
     method?: string;
     body?: unknown;
     store?: ReturnType<typeof mockStore>;
     entitlement?: Promise<Entitlement>;
     accounts?: Accounts | null;
+    planner?: Planner;
   } = {},
 ) {
   return {
@@ -59,7 +63,7 @@ function as(
     headers: { Cookie: 'session=c1', 'Content-Type': 'application/json' },
     ...(body !== undefined && { body: JSON.stringify(body) }),
     params: { id: 7 },
-    locals: { store, ...(accounts !== null && { accounts }) },
+    locals: { store, ...(accounts !== null && { accounts }), ...(planner !== undefined && { planner }) },
   };
 }
 
@@ -227,6 +231,70 @@ describe('POST and DELETE /hypotheticals/{id}/plan', () => {
     // What the catalogue does not hold, it waits for.
     expect(plan.outcome.kind).toBe('pending');
     expect(store.updateHypothetical).toHaveBeenCalledWith('user-ada', 7, { plan });
+  });
+
+  /** A store holding each package it is asked for, at one version, so that a plan has all it needs. */
+  function holdingAll() {
+    const store = mockStore();
+    store.projects.mockResolvedValue([
+      { ...project(1, 'Saturday table'), hypotheticals: [{ id: 7, name: 'Up to 14', setup: BASE, plan: null }] },
+    ]);
+    store.releasesOfEach.mockImplementation(refs =>
+      Promise.resolve(
+        new Map(
+          refs.map(ref => [
+            `${ref.type}:${ref.id}`,
+            {
+              releases: [
+                {
+                  package: ref,
+                  version: '1.0.0',
+                  compatibility: {},
+                  relationships: { requires: [], systems: [], conflicts: [], recommends: [] },
+                  protected: false,
+                  origin: 'https://example.com/manifest.json',
+                  detail: 'loaded' as const,
+                },
+              ],
+              asOf: new Date(0),
+              unavailable: null,
+            },
+          ]),
+        ),
+      ),
+    );
+    return store;
+  }
+
+  it('has the server’s planner make the plan, off its main thread, from what it gathered', async () => {
+    const store = holdingAll();
+    const made = {
+      plannedAt: '2026-12-03T09:00:00.000Z',
+      base: BASE,
+      setup: BASE,
+      outcome: { kind: 'ready' as const, steps: [], versions: {} },
+    };
+    const planner = vi.fn<Planner>(() => Promise.resolve(made));
+    const response = await invoke(makePlan, as(ADA, { store, planner }));
+    expect(await response.json()).toEqual(made);
+    const [given] = planner.mock.calls[0] ?? [];
+    expect(given?.titles).toEqual({});
+    expect(given?.universe.releases.map(release => release.package.id).sort()).toEqual(['dice-so-nice', 'dnd5e']);
+    expect(given?.setup.system).toEqual(BASE.system);
+    expect(store.updateHypothetical).toHaveBeenCalledWith('user-ada', 7, { plan: made });
+  });
+
+  it('says when the plan could not be made, keeping none', async () => {
+    const store = holdingAll();
+    const planner = vi.fn<Planner>(() => Promise.reject(new PlanFailed('The plan took too long')));
+    const response = await invoke(makePlan, as(ADA, { store, planner }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'The plan took too long' });
+    expect(store.updateHypothetical).not.toHaveBeenCalled();
+    // Anything else is the server's failure, as ever.
+    await expect(
+      invoke(makePlan, as(ADA, { store, planner: () => Promise.reject(new Error('Broken')) })),
+    ).rejects.toThrow('Broken');
   });
 
   it('says when there is no such hypothetical, or who may not plan', async () => {
