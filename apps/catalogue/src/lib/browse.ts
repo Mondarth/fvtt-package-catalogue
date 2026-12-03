@@ -225,6 +225,8 @@ export interface BrowseEntry {
   readonly tags: readonly string[];
   /** Whether it is sold, by Foundry VTT's listing. */
   readonly premium: boolean;
+  /** Whether Foundry VTT's listing has it: false for one shown as its own manifest is on a public forge. */
+  readonly listed: boolean;
   /** The versions that meet the filters, newest first: the first is the one shown until another is chosen. */
   readonly versions: readonly string[];
 }

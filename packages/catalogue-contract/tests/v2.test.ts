@@ -123,7 +123,27 @@ describe('ListingResponse', () => {
       ],
       asOf: '2026-11-05T09:00:00.000Z',
     };
-    expect(ListingResponse.parse(response)).toEqual(response);
+    // A catalogue before `listed` gives none: each package is one the listing offers.
+    const parsed = ListingResponse.parse(response);
+    expect(parsed).toEqual({ ...response, packages: response.packages.map(pkg => ({ ...pkg, listed: true })) });
+  });
+
+  it('marks a package public by other means as not on the listing', () => {
+    const pkg = {
+      package: { type: 'module', id: 'emma' },
+      title: 'EMMA',
+      summary: null,
+      author: 'Ulenar of Mondarth',
+      url: 'https://github.com/Mondarth/EMMA',
+      tags: [],
+      systems: [],
+      premium: false,
+      exclusive: false,
+      latest: '0.16.0',
+      versions: [],
+      listed: false,
+    };
+    expect(ListingResponse.parse({ packages: [pkg], asOf: null }).packages).toEqual([pkg]);
   });
 
   it('refuses a version with no version', () => {

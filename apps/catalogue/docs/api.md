@@ -112,10 +112,13 @@ more than an hour ago, which has no manifest of its own to check. A package chec
 as it was then, without asking its server, however many clients ask. A package not held is left out: look it up.
 
 `GET /api/v2/listing`, or `?type=module` or `?type=system`
-: Every package Foundry VTT's listing offers to install, as the catalogue keeps it, neither archived nor delisted:
-`{ packages, asOf }`, each package `{ package, title, summary, author, url, tags, systems, premium, exclusive,
-  latest, versions }`, where `versions` gives the newest version of each line of builds the listing lists, with its
-`minimum`, `maximum`, `verified`, `manifest` and `notes`. It is the same for every client, so it comes with an `ETag`
+: Every public package (see [Who sees a package](#who-sees-a-package)): `{ packages, asOf }`, each package `{ package,
+  title, summary, author, url, tags, systems, premium, exclusive, latest, versions, listed }`. One Foundry VTT's
+listing offers, neither archived nor delisted, has `"listed": true`, its details the listing's, and `versions` gives
+the newest version of each line of builds the listing lists, with its `minimum`, `maximum`, `verified`, `manifest`
+and `notes`. One public by other means has `"listed": false`: its details are what its own manifest gives, its
+`latest` the version that gives, and `versions` is empty, as Foundry VTT's installer does not offer it; install it by
+its manifest. It is the same for every client, so it comes with an `ETag`
 and `Cache-Control: max-age=300`: a client that sends the ETag back in `If-None-Match` is answered `304` while the
 listing has not changed. Whether the user owns a premium package is not the catalogue's to know: Foundry VTT says.
 
@@ -141,6 +144,21 @@ only a user's token, never a key.
 
 `GET /healthz`
 : `{ "status": "ok" }` while the server is up. It needs no key and does not touch the database.
+
+## Who sees a package
+
+Each package the catalogue knows is shown to some, as its visibility says:
+
+| Visibility | In the listing, and the website's search | In lookups, plans and rechecks                               |
+| ---------- | ---------------------------------------- | ------------------------------------------------------------ |
+| public     | yes                                      | yes                                                          |
+| protected  | no                                       | yes: for one installed already, or asked for by its manifest |
+| private    | no                                       | no: answered as a package the catalogue does not know        |
+
+A package's visibility, where the catalogue's maintainers set it, is theirs; otherwise it is public where Foundry VTT's
+listing offers it, protected where the listing has it archived or delisted, public where its own manifest is on a
+public forge (GitHub or GitLab), which the catalogue reads, as anyone may, without credentials, and protected
+otherwise: one installed from a server of its own, say.
 
 ## Errors
 

@@ -320,9 +320,37 @@ export type OwnCheck = {
       readonly version: string;
       /** The package's title, as the manifest gives it, if it gives one. */
       readonly title?: string;
+      /** The address the manifest was read from: on a public forge, the package is public by default. */
+      readonly manifestUrl?: string;
+      /** What the manifest gives of the package, where it does: its description, author(s), and project's page. */
+      readonly summary?: string;
+      readonly author?: string;
+      readonly url?: string;
     }
   | { readonly outcome: 'none' | 'failed' }
 );
+
+/** Text a manifest gives, trimmed; undefined for none, or for what is not text. */
+function manifestText(value: unknown): string | undefined {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  return trimmed === '' ? undefined : trimmed;
+}
+
+/**
+ * A manifest's author or authors, as one line: its `authors`, each a name or `{ name }`, or else the older `author`.
+ */
+function authorsOf(manifest: Readonly<Record<string, unknown>> | null): string | undefined {
+  const authors = manifest?.authors;
+  if (Array.isArray(authors)) {
+    const names = authors.flatMap(
+      author =>
+        manifestText(typeof author === 'object' && author !== null ? (author as { name?: unknown }).name : author) ??
+        [],
+    );
+    if (names.length > 0) return names.join(', ');
+  }
+  return manifestText(manifest?.author);
+}
 
 /**
  * Reads each package's own manifest, as Foundry VTT's updater reads it, for a version the catalogue does not hold: one
@@ -343,18 +371,23 @@ export async function checkOwnManifests(
       const url = ownManifest(releases);
       if (url === undefined) return { ref, outcome: 'none', changed: false };
       const fetched = await http.getJson(url, { maxAge: 0 });
-      const manifest = fetched.ok
-        ? (fetched.value as { readonly version?: unknown; readonly title?: unknown } | null)
-        : null;
+      const manifest = fetched.ok ? (fetched.value as Readonly<Record<string, unknown>> | null) : null;
       const version = manifest?.version;
       if (typeof version !== 'string' && typeof version !== 'number') return { ref, outcome: 'failed', changed: false };
       const given = String(version);
-      const title = typeof manifest?.title === 'string' ? manifest.title.trim() : '';
+      const title = manifestText(manifest?.title);
+      const summary = manifestText(manifest?.description);
+      const author = authorsOf(manifest);
+      const homepage = manifestText(manifest?.url);
       return {
         ref,
         outcome: 'read',
         version: given,
-        ...(title !== '' && { title }),
+        manifestUrl: url,
+        ...(title !== undefined && { title }),
+        ...(summary !== undefined && { summary }),
+        ...(author !== undefined && { author }),
+        ...(homepage !== undefined && { url: homepage }),
         changed: !releases.some(release => sameVersion(release.version, given)),
       };
     }),

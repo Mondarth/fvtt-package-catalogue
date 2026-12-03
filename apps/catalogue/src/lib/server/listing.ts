@@ -1,6 +1,6 @@
 /**
- * Foundry VTT's listing, as the catalogue keeps it: every package it offers to install, for a client such as EMMA's
- * Install sections, which read it from here rather than from Foundry VTT. The same for every client, so the answer is
+ * The public packages, for a client such as EMMA's Install sections, which read them from here rather than from Foundry
+ * VTT: every package Foundry VTT's listing offers, and those public by other means, marked as not listed. The same for every client, so the answer is
  * made once for each version of the listing, and given with an ETag.
  */
 import { CoreResponse, ListedPackage, ListingResponse } from '@mondarth/fvtt-package-catalogue-contract';
@@ -29,6 +29,7 @@ function listedPackages(entries: readonly ListedEntry[]): ListedPackage[] {
       exclusive: entry.exclusive,
       latest: entry.latest,
       versions: entry.versions,
+      listed: entry.listed,
     });
     return read.success ? [read.data] : [];
   });

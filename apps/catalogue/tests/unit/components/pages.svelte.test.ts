@@ -42,6 +42,7 @@ describe('the home page', () => {
     summary: null,
     tags: ['dice'],
     premium: false,
+    listed: true,
     versions: ['5.2.1', '5.0.4'],
   } as const;
   const homeData = (

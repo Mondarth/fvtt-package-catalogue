@@ -153,6 +153,16 @@ describe('recheck', () => {
     expect(store.detailsOf).toHaveBeenCalledOnce();
   });
 
+  // A private package is answered as one the catalogue does not know: neither checked nor given.
+  it('leaves out private packages, as packages it does not hold', async () => {
+    const store = storeOf({ 'module:secret': {} });
+    store.privateOf.mockResolvedValue(new Set(['module:secret']));
+    const { fetch, http } = serving({});
+    expect(await recheck(store, [ref('secret')], { http, now: NOW })).toEqual({ packages: [], pending: [] });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(store.requestCrawl).not.toHaveBeenCalled();
+  });
+
   it('keeps what was last read when the manifest cannot be read', async () => {
     const before = new Date(NOW.getTime() - 60 * MINUTE);
     const store = storeOf({ 'module:broken': { ownVersion: '1.0.0', ownReadAt: before, ownCheckedAt: before } });

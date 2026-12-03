@@ -255,5 +255,6 @@
   "plan_reason_not_newer": "{newer}, la más reciente, no puede tenerse con el resto:",
   "plan_reason_newer_preferred": "{newer}, la más reciente, podría tenerse, pero solo con versiones más antiguas de otros paquetes: el plan prefiere las más recientes del resto.",
   "plan_unlisted": "No está en el listado de paquetes de Foundry: su autor lo ha publicado en otro sitio, como GitLab, antes que en el listado, así que el instalador de Foundry no lo ofrece.",
-  "plan_unlisted_label": "No está en el listado de Foundry"
+  "plan_unlisted_label": "No está en el listado de Foundry",
+  "browse_unlisted_package": "No está en el listado de paquetes de Foundry: su autor lo publica en otro sitio, como GitHub, así que el instalador de Foundry no lo ofrece. Instálalo con su manifiesto."
 }

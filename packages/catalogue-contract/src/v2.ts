@@ -162,13 +162,20 @@ export const ListedPackage = z.object({
   latest: Version.nullable(),
   /** A version for each line of builds, as the listing lists them. */
   versions: z.array(ListedVersion),
+  /**
+   * Whether Foundry VTT's listing offers it: false for a package public by other means, as one whose author publishes
+   * it on a public forge ahead of the listing, its details then from its own manifest. True where a catalogue before
+   * this field gives none.
+   */
+  listed: z.boolean().default(true),
 });
 export type ListedPackage = z.infer<typeof ListedPackage>;
 
 /**
- * `GET /api/v2/listing`, or `?type=module` or `?type=system` for one type: every package Foundry VTT's listing offers,
- * neither archived nor delisted. The same for every client, so it is given with an `ETag`, and answered `304` while it
- * has not changed.
+ * `GET /api/v2/listing`, or `?type=module` or `?type=system` for one type: every public package, those Foundry VTT's
+ * listing offers, neither archived nor delisted, and those public by other means (`listed: false`), unless their
+ * visibility, as set, keeps them out. The same for every client, so it is given with an `ETag`, and answered `304`
+ * while it has not changed.
  */
 export const ListingResponse = z.object({
   packages: z.array(ListedPackage),
