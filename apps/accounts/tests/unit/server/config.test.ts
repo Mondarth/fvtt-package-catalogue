@@ -4,6 +4,8 @@ import {
   AdminUserIds,
   AppOrigins,
   AuthSecret,
+  CatalogueKey,
+  CatalogueUrl,
   CookieDomain,
   DatabaseUrl,
   InternalApiKeys,
@@ -105,6 +107,15 @@ describe('Patreon', () => {
     expect(PatreonCampaignId.parse('123')).toBe('123');
     expect(PatreonUrl.parse(undefined)).toBeUndefined();
     expect(PatreonUrl.safeParse('not a url').success).toBe(false);
+  });
+});
+
+describe('CatalogueUrl and CatalogueKey', () => {
+  it("read the catalogue's address on the deployment's network, without a trailing slash, and the accounts' key to it", () => {
+    expect(CatalogueUrl.parse('http://app:3000/')).toBe('http://app:3000');
+    expect(CatalogueUrl.safeParse('ftp://app').success).toBe(false);
+    expect(CatalogueKey.parse('k'.repeat(32))).toBe('k'.repeat(32));
+    expect(CatalogueKey.safeParse('short').success).toBe(false);
   });
 });
 

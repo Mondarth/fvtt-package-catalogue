@@ -1,4 +1,4 @@
-import { FAKE_PROVIDER_URL } from '../environment.js';
+import { FAKE_CATALOGUE_URL, FAKE_PROVIDER_URL } from '../environment.js';
 import { expect, test } from '../fixtures.js';
 import { messagesOf } from '../messages.js';
 import { choose, profileButton, signOut } from '../profile-menu.js';
@@ -76,20 +76,52 @@ test('signing out ends the session', async ({ page }, info) => {
   await expect(page.getByRole('heading', { level: 1, name: en.sign_in_heading })).toBeVisible();
 });
 
-test('deleting the profile removes it, once the box is ticked: signing in again makes a new one', async ({
-  page,
-}, info) => {
-  const name = nameFor('erin', info);
-  const profile = await signInAs(page, name);
-  const handle = (await profile.textContent())?.trim() ?? '';
-  await choose(page, en.profile_link);
+// One after the other: the catalogue's stand-in is told to refuse the next deletion, which another's must not take.
+test.describe('deleting the profile', () => {
+  test.describe.configure({ mode: 'serial' });
 
-  const deletion = page.getByRole('region', { name: en.delete_heading });
-  await deletion.getByRole('checkbox', { name: en.delete_confirm }).check();
-  await deletion.getByRole('button', { name: en.delete_button }).click();
-  await expect(page.getByRole('heading', { level: 1, name: en.sign_in_heading })).toBeVisible();
+  test('deleting the profile removes it, once the box is ticked: signing in again makes a new one', async ({
+    page,
+  }, info) => {
+    const name = nameFor('erin', info);
+    const profile = await signInAs(page, name);
+    const handle = (await profile.textContent())?.trim() ?? '';
+    await choose(page, en.profile_link);
 
-  const again = await signInAs(page, name);
-  await expect(again).toHaveText(HANDLE);
-  await expect(again).not.toHaveText(handle);
+    const deletion = page.getByRole('region', { name: en.delete_heading });
+    await deletion.getByRole('checkbox', { name: en.delete_confirm }).check();
+    await deletion.getByRole('button', { name: en.delete_button }).click();
+    await expect(page.getByRole('heading', { level: 1, name: en.sign_in_heading })).toBeVisible();
+
+    const again = await signInAs(page, name);
+    await expect(again).toHaveText(HANDLE);
+    await expect(again).not.toHaveText(handle);
+  });
+
+  test("deleting the profile deletes its catalogue data, and keeps the profile while the catalogue can't be reached", async ({
+    page,
+    request,
+  }, info) => {
+    const name = nameFor('fay', info);
+    const profile = await signInAs(page, name);
+    const handle = (await profile.textContent())?.trim() ?? '';
+    await choose(page, en.profile_link);
+    const deletion = page.getByRole('region', { name: en.delete_heading });
+
+    // Unreachable: nothing is deleted, and the page says so.
+    await request.get(`${FAKE_CATALOGUE_URL}/unreachable`);
+    await deletion.getByRole('checkbox', { name: en.delete_confirm }).check();
+    await deletion.getByRole('button', { name: en.delete_button }).click();
+    await expect(page.getByRole('alert')).toHaveText(en.delete_catalogue);
+    // Still signed in, as the same profile.
+    await expect(profileButton(page)).toContainText(handle);
+
+    // Reached: the catalogue is asked to delete their data, and the profile goes.
+    const before = (await (await request.get(`${FAKE_CATALOGUE_URL}/deleted`)).json()) as string[];
+    await deletion.getByRole('checkbox', { name: en.delete_confirm }).check();
+    await deletion.getByRole('button', { name: en.delete_button }).click();
+    await expect(page.getByRole('heading', { level: 1, name: en.sign_in_heading })).toBeVisible();
+    const after = (await (await request.get(`${FAKE_CATALOGUE_URL}/deleted`)).json()) as string[];
+    expect(after).toHaveLength(before.length + 1);
+  });
 });

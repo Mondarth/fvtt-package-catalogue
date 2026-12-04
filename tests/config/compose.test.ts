@@ -115,6 +115,16 @@ describe('the production deployment', () => {
     );
   });
 
+  it("lets the accounts alone reach the catalogue's internal API, on the same network, with a key of their own", () => {
+    expect(accounts?.environment).toMatchObject({
+      CATALOGUE_URL: 'http://app:3000',
+      CATALOGUE_KEY: '${ACCOUNTS_CATALOGUE_KEY:?set ACCOUNTS_CATALOGUE_KEY in .env}',
+    });
+    // The one key, each side: not the catalogue's key to the accounts.
+    expect(app?.environment?.INTERNAL_API_KEYS).toBe(accounts?.environment?.CATALOGUE_KEY);
+    expect(app?.environment?.INTERNAL_API_KEYS).not.toBe(app?.environment?.ACCOUNTS_KEY);
+  });
+
   it('lets docs.mondarth.com, deployed apart, reach the accounts alone, on a network it joins by name', () => {
     expect(compose.networks?.['docs-accounts']).toEqual({ internal: true, name: 'mondarth-docs-accounts' });
     const onIt = Object.entries(compose.services).filter(([, service]) =>

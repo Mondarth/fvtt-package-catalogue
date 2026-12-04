@@ -4,6 +4,8 @@ import {
   AdminUserIds,
   AppOrigins,
   AuthSecret,
+  CatalogueKey,
+  CatalogueUrl,
   CookieDomain,
   DatabaseUrl,
   InternalApiKeys,
@@ -101,6 +103,15 @@ export const variables = defineEnvVars({
   AUTH_TEST_PROVIDER_URL: {
     description: 'A stand-in sign-in provider, for the end-to-end tests alone. Never set in a deployment.',
     schema: TestProviderUrl,
+  },
+  CATALOGUE_URL: {
+    description:
+      "The catalogue's address on the deployment's own network, such as http://app:3000, for its internal API: a profile's catalogue data is deleted with it.",
+    schema: CatalogueUrl,
+  },
+  CATALOGUE_KEY: {
+    description: "The accounts' key to the catalogue's internal API: one of its INTERNAL_API_KEYS.",
+    schema: CatalogueKey,
   },
   INTERNAL_API_KEYS: {
     description:

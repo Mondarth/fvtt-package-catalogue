@@ -46,7 +46,7 @@
   "profile_none": "None",
   "sign_out": "Sign out",
   "delete_heading": "Delete your profile",
-  "delete_explanation": "This removes your profile, the providers you sign in with and every session, all at once. A one-way hash of your email address and sign-in accounts is kept, against abuse (see what we store). It cannot be undone.",
+  "delete_explanation": "This removes your profile, the providers you sign in with and every session, and, in the catalogue, your saved filters, projects, stars and favourites, all at once. A one-way hash of your email address and sign-in accounts is kept, against abuse (see what we store). It cannot be undone.",
   "delete_confirm": "I understand that this cannot be undone",
   "delete_button": "Delete profile",
   "delete_unconfirmed": "Tick the box to confirm that you want your profile deleted.",
@@ -503,5 +503,6 @@
   "privacy_processor_patreon_what": "your Patreon account, your pledges and their payments, for your membership of Mondarth's Patreon and its billing.",
   "privacy_processor_stripe_what": "your payments for subscription time, your billing address and payment details, and the receipts and invoices it sends you, as the merchant of record.",
   "privacy_processor_policy": "Its privacy policy",
-  "footer_version": "Version {version}"
+  "footer_version": "Version {version}",
+  "delete_catalogue": "Your profile could not be deleted just now: the catalogue, which keeps your saved filters, projects, stars and favourites, could not be reached. Nothing was deleted. Try again shortly."
 }
