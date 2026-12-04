@@ -113,6 +113,49 @@
 </Story>
 
 <Story
+  name="A subscriber's favourites"
+  args={{
+    entries: ENTRIES.slice(0, 2),
+    total: 2,
+    starred: [],
+    onStar: fn(),
+    memory: starMemory(),
+    favourites: new Set(['module:tidy5e-sheet']),
+    onFavourite: fn(() => Promise.resolve()),
+  }}
+  play={async ({ canvas, args }) => {
+    // Theirs, the heart filled; another, not. Pressed, the page is told, which keeps them.
+    await expect(canvas.getByRole('button', { name: 'Favourite Tidy 5e Sheets' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const dice = canvas.getByRole('button', { name: 'Favourite Dice So Nice!' });
+    await expect(dice).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(dice);
+    await expect(args.onFavourite).toHaveBeenCalledWith(ENTRIES[0], true);
+  }} />
+
+<Story
+  name="A favourite failing"
+  args={{
+    entries: ENTRIES.slice(0, 1),
+    total: 1,
+    favourites: new Set<string>(),
+    onFavourite: fn(() => Promise.reject(new Error('Unreachable'))),
+  }}
+  play={async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Favourite Dice So Nice!' }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('The favourite could not be saved.');
+  }} />
+
+<Story
+  name="No subscription, no hearts"
+  args={{ entries: ENTRIES.slice(0, 1), total: 1, starred: [], onStar: fn(), onFavourite: fn() }}
+  play={async ({ canvas }) => {
+    await expect(canvas.queryByRole('button', { name: /^Favourite/ })).toBeNull();
+  }} />
+
+<Story
   name="Signed out, stars shown"
   args={{ entries: ENTRIES.slice(0, 1), total: 1 }}
   play={async ({ canvas }) => {

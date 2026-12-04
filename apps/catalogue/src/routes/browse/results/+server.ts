@@ -1,7 +1,6 @@
 import { readFilters, readPage } from '#lib/browse.js';
 import { browseIndex, searchIndex } from '#lib/server/browse.js';
-import { userBy } from '#lib/server/signed-in.js';
-import { withStarred } from '#lib/server/stars.js';
+import { viewerOf, withStarred } from '#lib/server/stars.js';
 
 import type { RequestHandler } from './$types';
 
@@ -11,12 +10,9 @@ import type { RequestHandler } from './$types';
  * them the user signed in, if anyone, starred.
  */
 export const GET: RequestHandler = async ({ url, locals, request }) => {
-  const [index, user] = await Promise.all([
-    browseIndex(locals.store),
-    userBy(locals.accounts, request.headers.get('cookie'), locals.log),
-  ]);
+  const [index, viewer] = await Promise.all([browseIndex(locals.store), viewerOf({ locals, request })]);
   const page = searchIndex(index, readFilters(url.searchParams), readPage(url.searchParams));
   // With which of them the user signed in starred, theirs alone: never kept.
-  const results = await withStarred(locals.store, user?.id ?? null, page);
+  const results = await withStarred(locals.store, viewer, page);
   return Response.json(results, { headers: { 'cache-control': 'no-store' } });
 };

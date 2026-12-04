@@ -305,6 +305,22 @@ export const packageStars = pgTable(
 );
 
 /**
+ * A package a subscriber made a favourite of, as the catalogue is browsed: one each, at most, which they may take back.
+ * Listed in their own part of the catalogue, in the order made.
+ */
+export const packageFavourites = pgTable(
+  'package_favourites',
+  {
+    /** The user's id, as the accounts give it. */
+    userId: text().notNull(),
+    type: packageType().notNull(),
+    packageId: text().notNull(),
+    favouritedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [primaryKey({ columns: [table.userId, table.type, table.packageId] })],
+);
+
+/**
  * A subscriber's project: its base setup, as `ProjectSetup` (lib/projects.ts) gives it. One deleted is kept a while,
  * marked, so that its deleting can be undone, its hypotheticals with it.
  */

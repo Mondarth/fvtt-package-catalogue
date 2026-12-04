@@ -25,6 +25,7 @@ import {
 
 import {
   adminAuditLog,
+  packageFavourites,
   packageStars,
   consistencyReports,
   coreReleases,
@@ -1062,6 +1063,30 @@ export function drizzleStore(db: Database): CatalogueStore {
       const [counted] = await db.select({ stars: count() }).from(packageStars).where(of);
       /* v8 ignore next -- a count without GROUP BY always gives one row */
       return counted?.stars ?? 0;
+    },
+
+    async favouritesOf(userId) {
+      const rows = await db
+        .select({ type: packageFavourites.type, packageId: packageFavourites.packageId })
+        .from(packageFavourites)
+        .where(eq(packageFavourites.userId, userId))
+        .orderBy(asc(packageFavourites.favouritedAt), asc(packageFavourites.type), asc(packageFavourites.packageId));
+      return rows.map(row => ({ type: row.type, id: row.packageId }));
+    },
+
+    async setFavourite(userId, ref, favourite) {
+      if (favourite)
+        await db.insert(packageFavourites).values({ userId, type: ref.type, packageId: ref.id }).onConflictDoNothing();
+      else
+        await db
+          .delete(packageFavourites)
+          .where(
+            and(
+              eq(packageFavourites.userId, userId),
+              eq(packageFavourites.type, ref.type),
+              eq(packageFavourites.packageId, ref.id),
+            ),
+          );
     },
 
     async privateOf(refs) {

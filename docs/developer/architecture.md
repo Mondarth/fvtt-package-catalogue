@@ -116,6 +116,13 @@ count, and forgotten once one gives another. Which of the packages shown the use
 The search may be ordered by stars (`sort=stars`, "Most starred"): the most starred first, those of as many stars in
 their usual order.
 
+A subscriber may make a package one of their favourites (`POST /favourites`, `package_favourites`, migration `0031`):
+a heart beside its stars (`PackageFavourite`), filled while it is one, which only a subscriber sees. Their favourites,
+those the index still shows, in the order made, are given to the home page whole (`favouritesFor`), to a subscriber,
+and, read-only, to one whose subscription lapsed; the page keeps them, so a heart pressed shows at once, in the list and
+in the **Favourites** of their own part of the catalogue (`YourCatalogue`), and as it was if it could not be saved.
+There, a favourite selected, or its menu's Show, searches for it, and its menu takes it from their favourites.
+
 What is browsed, as what `/api/v2/listing` gives, is the public packages (`store.listing`): those Foundry VTT's
 listing offers, and those public by other means, marked `listed: false`, their details what their own manifest gives
 (`ownTitle`, `ownSummary`, `ownAuthor`, `ownUrl`, kept by the worker's checks of packages' own manifests). Who sees

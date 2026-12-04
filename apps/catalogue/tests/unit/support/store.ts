@@ -33,6 +33,8 @@ export function mockStore(): { [K in keyof CatalogueStore]: ReturnType<typeof vi
     starCounts: vi.fn<CatalogueStore['starCounts']>().mockResolvedValue(new Map()),
     starredOf: vi.fn<CatalogueStore['starredOf']>().mockResolvedValue(new Set()),
     setStar: vi.fn<CatalogueStore['setStar']>().mockResolvedValue(0),
+    favouritesOf: vi.fn<CatalogueStore['favouritesOf']>().mockResolvedValue([]),
+    setFavourite: vi.fn<CatalogueStore['setFavourite']>().mockResolvedValue(undefined),
     adminPackages: vi.fn<CatalogueStore['adminPackages']>().mockResolvedValue({ packages: [], total: 0 }),
     setVisibility: vi.fn<CatalogueStore['setVisibility']>().mockResolvedValue(undefined),
     adminAudit: vi.fn<CatalogueStore['adminAudit']>().mockResolvedValue([]),

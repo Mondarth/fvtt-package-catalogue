@@ -14,6 +14,7 @@
   import { tagName } from '#lib/browse.js';
   import { m } from '#lib/paraglide/messages.js';
   import UnlistedMark from '../projects/UnlistedMark.svelte';
+  import PackageFavourite from './PackageFavourite.svelte';
   import PackageStars from './PackageStars.svelte';
   import ReleaseDetails from './ReleaseDetails.svelte';
 
@@ -34,6 +35,8 @@
     star?:
       | { readonly count: number; readonly starred: boolean | null; readonly onToggle?: (() => void) | undefined }
       | undefined;
+    /** Whether it is one of the subscriber's favourites, with the way to change it; none, and no heart is shown. */
+    favourite?: { readonly favourite: boolean; readonly onToggle: () => void } | undefined;
     /** The project open, to add the package to at the version chosen: its name, and how; none while none is open. */
     addTo?:
       | {
@@ -45,7 +48,7 @@
       | undefined;
   }
 
-  let { entry, loadDetails, expanded = $bindable(false), pollEvery = 5000, addTo, star }: Props = $props();
+  let { entry, loadDetails, expanded = $bindable(false), pollEvery = 5000, addTo, star, favourite }: Props = $props();
 
   /** The longest it waits between asks, and how long it goes on asking, in milliseconds. */
   const POLL_MOST = 30_000;
@@ -142,10 +145,15 @@
       </button>
     </h3>
     <code class="id">{entry.id}</code>
-    {#if star !== undefined}
+    {#if star !== undefined || favourite !== undefined}
       <!-- What the user can do with the package, before what it is and which version. -->
       <span class="actions">
-        <PackageStars title={entry.title} count={star.count} starred={star.starred} onToggle={star.onToggle} />
+        {#if star !== undefined}
+          <PackageStars title={entry.title} count={star.count} starred={star.starred} onToggle={star.onToggle} />
+        {/if}
+        {#if favourite !== undefined}
+          <PackageFavourite title={entry.title} favourite={favourite.favourite} onToggle={favourite.onToggle} />
+        {/if}
       </span>
     {/if}
     <span class="badges">

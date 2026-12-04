@@ -313,5 +313,13 @@
   "stars_count": "{count} stars",
   "stars_toggle": "Star {title}, {count} stars",
   "stars_sign_in": "Sign in to award a star.",
-  "stars_failed": "The star could not be saved."
+  "stars_failed": "The star could not be saved.",
+  "favourite_toggle": "Favourite {title}",
+  "favourite_failed": "The favourite could not be saved.",
+  "favourites_heading": "Favourites",
+  "favourites_none": "None yet",
+  "favourite_show": "Show",
+  "favourite_remove": "Remove from favourites",
+  "favourite_actions": "Actions for the favourite {name}",
+  "favourite_removed": "{name} is no longer a favourite."
 }
