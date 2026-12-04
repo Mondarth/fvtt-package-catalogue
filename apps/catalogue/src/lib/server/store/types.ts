@@ -154,10 +154,15 @@ export interface CatalogueStore {
   adminAudit(query: { readonly subject?: string; readonly limit: number }): Promise<AdminAuditRow[]>;
   /**
    * What changes whenever the listing's answer may: how many public packages of the type there are, and when an entry of
-   * Foundry VTT's listing, what a package's own manifest gives of it, or a visibility set, last changed. A response made
-   * from the listing is the same while this is.
+   * Foundry VTT's listing, what a package's own manifest gives of it, or a visibility set, last changed; and the stars of
+   * the type's packages, how many in all and when the latest was given, which a star given or taken back changes. A
+   * response made from the listing is the same while this is.
    */
-  listingStamp(type?: ListingType): Promise<{ readonly count: number; readonly changedAt: Date | null }>;
+  listingStamp(type?: ListingType): Promise<{
+    readonly count: number;
+    readonly changedAt: Date | null;
+    readonly stars: { readonly total: number; readonly latest: Date | null };
+  }>;
   /**
    * Every release held of every package available, as the catalogue is browsed by: its version, the Foundry VTT
    * versions it declares, and the game systems it declares with theirs. Its other relationships are not given: they are

@@ -21,6 +21,9 @@ import type { CatalogueStore } from '../../../../src/lib/server/store/types.js';
 
 const MIDI = { type: 'module', id: 'midi-qol' } as const;
 
+/** The stars of a listing none has starred. */
+const NO_STARS = { total: 0, latest: null };
+
 const loaded: Release = {
   package: MIDI,
   version: '13.0.4',
@@ -530,16 +533,16 @@ describe("drizzleStore, giving Foundry VTT's listing", () => {
   });
 
   it('gives a stamp that changes whenever the copy of the listing does', async () => {
-    expect(await store.listingStamp()).toEqual({ count: 0, changedAt: null });
+    expect(await store.listingStamp()).toEqual({ count: 0, changedAt: null, stars: NO_STARS });
     await store.saveIndex(index, at);
-    expect(await store.listingStamp('module')).toEqual({ count: 1, changedAt: at });
-    expect(await store.listingStamp()).toEqual({ count: 2, changedAt: at });
+    expect(await store.listingStamp('module')).toEqual({ count: 1, changedAt: at, stars: NO_STARS });
+    expect(await store.listingStamp()).toEqual({ count: 2, changedAt: at, stars: NO_STARS });
     // Archived later: one fewer offered, and changed then.
     await store.saveIndex(
       [entry('midi-qol', { details: { ...NO_DETAILS, status: 'archived' } }), ...index.slice(1)],
       later,
     );
-    expect(await store.listingStamp('module')).toEqual({ count: 0, changedAt: later });
+    expect(await store.listingStamp('module')).toEqual({ count: 0, changedAt: later, stars: NO_STARS });
   });
 });
 
@@ -664,9 +667,9 @@ describe('drizzleStore, for packages Foundry VTT does not list', () => {
 
   it("changes the listing's stamp when one comes to be listed, or its details change", async () => {
     await store.saveReleases(EMMA, [emmaRelease], { source: 'crawl', at });
-    expect(await store.listingStamp('module')).toEqual({ count: 0, changedAt: null });
+    expect(await store.listingStamp('module')).toEqual({ count: 0, changedAt: null, stars: NO_STARS });
     await ownRead(EMMA, emmaRelease.manifest ?? '');
-    expect(await store.listingStamp('module')).toEqual({ count: 1, changedAt: at });
+    expect(await store.listingStamp('module')).toEqual({ count: 1, changedAt: at, stars: NO_STARS });
     // Read again, unchanged: the stamp is as it was.
     await store.saveOwnChecks(
       [
@@ -684,7 +687,7 @@ describe('drizzleStore, for packages Foundry VTT does not list', () => {
       ],
       later,
     );
-    expect(await store.listingStamp('module')).toEqual({ count: 1, changedAt: at });
+    expect(await store.listingStamp('module')).toEqual({ count: 1, changedAt: at, stars: NO_STARS });
   });
 });
 

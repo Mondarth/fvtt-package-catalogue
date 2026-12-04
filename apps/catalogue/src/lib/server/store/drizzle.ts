@@ -906,7 +906,20 @@ export function drizzleStore(db: Database): CatalogueStore {
         .where(ofJoinedType(type));
       /* v8 ignore next -- an aggregate without GROUP BY always gives one row */
       if (row === undefined) throw new Error('The listing could not be counted');
-      return { count: row.count, changedAt: row.changedAt };
+      // The stars: given, the latest is later; taken back, there are fewer.
+      const [starred] = await db
+        .select({
+          total: count(),
+          latest: max(packageStars.starredAt),
+        })
+        .from(packageStars)
+        .where(type === undefined ? inArray(packageStars.type, ['module', 'system']) : eq(packageStars.type, type));
+      return {
+        count: row.count,
+        changedAt: row.changedAt,
+        /* v8 ignore next -- an aggregate without GROUP BY always gives one row */
+        stars: { total: starred?.total ?? 0, latest: starred?.latest ?? null },
+      };
     },
 
     async adminPackages({ search, visibility, set, limit, offset }) {

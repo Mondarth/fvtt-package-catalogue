@@ -123,9 +123,33 @@ describe('ListingResponse', () => {
       ],
       asOf: '2026-11-05T09:00:00.000Z',
     };
-    // A catalogue before `listed` gives none: each package is one the listing offers.
+    // A catalogue before `listed` and `stars` gives neither: each package is one the listing offers, with no stars.
     const parsed = ListingResponse.parse(response);
-    expect(parsed).toEqual({ ...response, packages: response.packages.map(pkg => ({ ...pkg, listed: true })) });
+    expect(parsed).toEqual({
+      ...response,
+      packages: response.packages.map(pkg => ({ ...pkg, listed: true, stars: 0 })),
+    });
+  });
+
+  it('gives how many users starred each package, and refuses what is no count', () => {
+    const pkg = {
+      package: { type: 'module', id: 'dice-so-nice' },
+      title: 'Dice So Nice!',
+      summary: null,
+      author: null,
+      url: null,
+      tags: [],
+      systems: [],
+      premium: false,
+      exclusive: false,
+      latest: null,
+      versions: [],
+      listed: true,
+      stars: 412,
+    };
+    expect(ListingResponse.parse({ packages: [pkg], asOf: null }).packages).toEqual([pkg]);
+    for (const stars of [-1, 1.5, '3'])
+      expect(ListingResponse.safeParse({ packages: [{ ...pkg, stars }], asOf: null }).success).toBe(false);
   });
 
   it('marks a package public by other means as not on the listing', () => {
@@ -142,6 +166,7 @@ describe('ListingResponse', () => {
       latest: '0.16.0',
       versions: [],
       listed: false,
+      stars: 0,
     };
     expect(ListingResponse.parse({ packages: [pkg], asOf: null }).packages).toEqual([pkg]);
   });
