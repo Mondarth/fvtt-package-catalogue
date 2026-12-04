@@ -14,6 +14,7 @@ import {
   INTERNAL_PATHS,
   entitlementSchema,
   serviceUseSchema,
+  missingUsersResponse,
   signOutResponse,
   accountUserSchema,
   userResponse,
@@ -109,6 +110,11 @@ export function httpAccounts({ url, key, fetch: fetching = fetch, clock = Date.n
       ),
     async used(user, use) {
       await post(INTERNAL_PATHS.use, { user: accountUserSchema.encode(user), use: serviceUseSchema.encode(use) });
+    },
+    async missingUsers(userIds) {
+      // Never kept: what is asked is whether profiles are gone, now.
+      const { missing } = await ask(INTERNAL_PATHS.missingUsers, { userIds }, missingUsersResponse);
+      return missing;
     },
     async signOut(cookie) {
       const { setCookies } = await ask(INTERNAL_PATHS.signOut, { cookie }, signOutResponse);

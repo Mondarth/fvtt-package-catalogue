@@ -42,6 +42,7 @@ function served() {
     entitlement: vi.fn<Accounts['entitlement']>(() => Promise.resolve(ENTITLEMENT)),
     used: vi.fn<Accounts['used']>(() => Promise.resolve()),
     signOut: vi.fn<Accounts['signOut']>(cookie => Promise.resolve(cookie.includes('session=c1') ? [CLEARED] : [])),
+    missingUsers: vi.fn<Accounts['missingUsers']>(userIds => Promise.resolve(userIds.filter(id => id !== USER.id))),
   };
   const handle = internalApi(accounts, { keys: ['old-key', 'app-key'] });
   const fetching = vi.fn((input: string | URL | Request, init?: RequestInit) =>
@@ -219,5 +220,32 @@ describe('the internal API, as served', () => {
 
   it('is never served without a key', () => {
     expect(() => internalApi(served().accounts, { keys: [] })).toThrow('at least one key');
+  });
+});
+
+describe('which users there are not, through the internal API', () => {
+  it('names those of the ids asked of that no profile has, as one deleted', async () => {
+    const { accounts, fetching } = served();
+    const client = httpAccounts({ url: 'http://accounts', key: 'app-key', fetch: fetching });
+    expect(await client.missingUsers([USER.id, 'user-gone', 'user-gone-too'])).toEqual(['user-gone', 'user-gone-too']);
+    expect(accounts.missingUsers).toHaveBeenCalledWith([USER.id, 'user-gone', 'user-gone-too']);
+    // Asked again, the accounts are asked anew: nothing is kept.
+    await client.missingUsers([USER.id]);
+    expect(accounts.missingUsers).toHaveBeenCalledTimes(2);
+  });
+
+  it('is asked of a thousand ids at most, each one given, and refuses what is not', async () => {
+    const { handle } = served();
+    expect((await handle(call(INTERNAL_PATHS.missingUsers, { userIds: [] }))).status).toBe(400);
+    expect((await handle(call(INTERNAL_PATHS.missingUsers, { userIds: [''] }))).status).toBe(400);
+    const many = Array.from({ length: 1001 }, (_, i) => `user-${String(i)}`);
+    expect((await handle(call(INTERNAL_PATHS.missingUsers, { userIds: many }))).status).toBe(400);
+    expect((await handle(call(INTERNAL_PATHS.missingUsers, { userIds: many.slice(0, 1000) }))).status).toBe(200);
+  });
+
+  it('says the accounts are unavailable where their answer cannot be read', async () => {
+    const unreadable = vi.fn(() => Promise.resolve(Response.json({ missing: 'all' }))) as unknown as typeof fetch;
+    const client = httpAccounts({ url: 'http://accounts', key: 'app-key', fetch: unreadable });
+    await expect(client.missingUsers(['user-gone'])).rejects.toBeInstanceOf(AccountsUnavailable);
   });
 });
