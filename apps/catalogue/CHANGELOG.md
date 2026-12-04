@@ -1,3 +1,16 @@
+## [@mondarth/fvtt-package-catalogue-v0.21.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.20.1...@mondarth/fvtt-package-catalogue-v0.21.0) (2026-12-04)
+
+### Features
+
+* **catalogue:** give each package's stars in the API's listing ([49b94c4](https://github.com/Mondarth/fvtt-package-catalogue/commit/49b94c4b0326086466f3adb38e83a32e61e2c3aa))
+* **catalogue:** let subscribers keep favourite packages ([79ccdaa](https://github.com/Mondarth/fvtt-package-catalogue/commit/79ccdaaef3588d8308ca33a64efd60c3db5030bb))
+* **catalogue:** let users star packages, and order the search by stars ([aa33438](https://github.com/Mondarth/fvtt-package-catalogue/commit/aa33438d0cbd1a96db2817ef514a3532fc64b418))
+
+### Bug Fixes
+
+* **catalogue:** keep the user's own star in counts and in the order ([1ec59c5](https://github.com/Mondarth/fvtt-package-catalogue/commit/1ec59c5180fb6541c76b461745d364194684598a))
+* **catalogue:** search again when the filters are applied unchanged ([c6e3763](https://github.com/Mondarth/fvtt-package-catalogue/commit/c6e3763aa4e1c2c406f64f0dd9140ebc3a3f3b1f))
+
 ## [@mondarth/fvtt-package-catalogue-v0.20.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.20.0...@mondarth/fvtt-package-catalogue-v0.20.1) (2026-12-03)
 
 ### Performance Improvements
