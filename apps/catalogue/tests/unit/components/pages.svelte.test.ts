@@ -43,6 +43,7 @@ describe('the home page', () => {
     tags: ['dice'],
     premium: false,
     listed: true,
+    stars: 12,
     versions: ['5.2.1', '5.0.4'],
   } as const;
   const homeData = (
@@ -66,6 +67,7 @@ describe('the home page', () => {
       total: 26,
       page: 1,
       pages: 2,
+      starred: signedIn === null ? null : ['module:dice-so-nice'],
     },
   });
   const home = (
@@ -132,6 +134,46 @@ describe('the home page', () => {
     expect(screen.getByText(en.browse_no_version)).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith('/browse/details?type=module&id=dice-so-nice&version=5.2.1');
+    vi.unstubAllGlobals();
+  });
+
+  // Regression: Apply with the filters as they were went to the page already shown, which SvelteKit took as no change,
+  // so a package starred since was not ordered by its stars.
+  it('searches again when the filters are applied, even as they are', () => {
+    navigation.goto.mockClear();
+    home();
+    // In the drawer, closed over the content in a page as narrow as a test's: pressed as it is.
+    const apply = screen.getAllByRole('button', { name: en.browse_apply, hidden: true })[0];
+    if (apply === undefined) throw new globalThis.Error('No Apply');
+    apply.click();
+    apply.click();
+    expect(navigation.goto).toHaveBeenCalledTimes(2);
+    expect(navigation.goto).toHaveBeenLastCalledWith('/?q=dice', { refreshAll: true });
+  });
+
+  it('gives a package the star of the user signed in, through the catalogue, or says it could not', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(Response.json({ stars: 11, starred: false })));
+    vi.stubGlobal('fetch', fetch);
+    home(USER);
+    // Theirs, as the page said: taken back, it is as the catalogue answers.
+    const dice = screen.getAllByRole('button', { name: /^Star Dice So Nice!/ })[0];
+    if (dice === undefined) throw new globalThis.Error('No star');
+    expect(dice).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(dice);
+    expect(fetch).toHaveBeenCalledWith('/stars', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'module', id: 'dice-so-nice', starred: false }),
+    });
+    await waitFor(() => {
+      expect(dice).toHaveAttribute('aria-pressed', 'false');
+    });
+    expect(dice).toHaveTextContent('11');
+    // Refused, it is as it was.
+    fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await userEvent.click(dice);
+    expect(await screen.findByText(en.stars_failed)).toBeInTheDocument();
+    expect(dice).toHaveAttribute('aria-pressed', 'false');
     vi.unstubAllGlobals();
   });
 
@@ -209,9 +251,9 @@ describe('the home page', () => {
       vi.stubGlobal('fetch', fetch);
       home(USER, SAVED);
       await choose('Saved Filter 1', en.saved_filter_apply);
-      expect(navigation.goto).toHaveBeenCalledWith('/?q=dice');
+      expect(navigation.goto).toHaveBeenCalledWith('/?q=dice', { refreshAll: true });
       await choose('Everything', en.saved_filter_apply);
-      expect(navigation.goto).toHaveBeenLastCalledWith('/');
+      expect(navigation.goto).toHaveBeenLastCalledWith('/', { refreshAll: true });
       await choose('Saved Filter 1', en.saved_filter_rename);
       await userEvent.keyboard('Dice{Enter}');
       expect(fetch).toHaveBeenLastCalledWith('/saved-filters/1', {

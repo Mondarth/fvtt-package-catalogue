@@ -306,5 +306,12 @@
   "admin_column_admin": "Admin",
   "admin_column_from": "From",
   "admin_column_to": "To",
-  "admin_column_note": "Note"
+  "admin_column_note": "Note",
+  "browse_sort_legend": "Order",
+  "browse_sort_relevance": "Best match",
+  "browse_sort_stars": "Most starred",
+  "stars_count": "{count} stars",
+  "stars_toggle": "Star {title}, {count} stars",
+  "stars_sign_in": "Sign in to award a star.",
+  "stars_failed": "The star could not be saved."
 }

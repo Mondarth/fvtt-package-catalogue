@@ -25,6 +25,7 @@ import {
 
 import {
   adminAuditLog,
+  packageStars,
   consistencyReports,
   coreReleases,
   crawlRequests,
@@ -1016,6 +1017,38 @@ export function drizzleStore(db: Database): CatalogueStore {
           row.title === null ? [] : [[packageKey({ type: row.type, id: row.packageId }), row.title] as const],
         ),
       );
+    },
+
+    async starCounts() {
+      const rows = await db
+        .select({ type: packageStars.type, packageId: packageStars.packageId, stars: count() })
+        .from(packageStars)
+        .groupBy(packageStars.type, packageStars.packageId);
+      return new Map(rows.map(row => [packageKey({ type: row.type, id: row.packageId }), row.stars]));
+    },
+
+    async starredOf(userId, refs) {
+      if (refs.length === 0) return new Set();
+      const rows = await db
+        .select({ type: packageStars.type, packageId: packageStars.packageId })
+        .from(packageStars)
+        .where(
+          and(
+            eq(packageStars.userId, userId),
+            or(...refs.map(ref => and(eq(packageStars.type, ref.type), eq(packageStars.packageId, ref.id)))),
+          ),
+        );
+      return new Set(rows.map(row => packageKey({ type: row.type, id: row.packageId })));
+    },
+
+    async setStar(userId, ref, starred) {
+      const of = and(eq(packageStars.type, ref.type), eq(packageStars.packageId, ref.id));
+      if (starred)
+        await db.insert(packageStars).values({ userId, type: ref.type, packageId: ref.id }).onConflictDoNothing();
+      else await db.delete(packageStars).where(and(eq(packageStars.userId, userId), of));
+      const [counted] = await db.select({ stars: count() }).from(packageStars).where(of);
+      /* v8 ignore next -- a count without GROUP BY always gives one row */
+      return counted?.stars ?? 0;
     },
 
     async privateOf(refs) {

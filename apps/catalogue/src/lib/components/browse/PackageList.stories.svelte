@@ -3,7 +3,10 @@
   import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
   import { ENTRIES, UNLISTED_ENTRY, loadSample, samplePage } from '../../../../tests/support/browse-samples.js';
+  import { starMemory } from '#lib/star-memory.svelte.js';
   import PackageList from './PackageList.svelte';
+
+  import type { BrowseEntry } from '#lib/browse.js';
 
   /** The catalogue's list: the packages that meet the search and filters, and how many do. */
   /** A page loader that fails the first time it is asked, and answers after. */
@@ -30,6 +33,94 @@
     await expect(canvas.getAllByRole('heading', { level: 3 })).toHaveLength(ENTRIES.length);
     // One page, and so no way to others.
     await expect(canvas.queryByRole('navigation', { name: 'Pages' })).toBeNull();
+  }} />
+
+<Story
+  name="Starring"
+  args={{
+    entries: ENTRIES.slice(0, 2),
+    total: 2,
+    starred: ['module:tidy5e-sheet'],
+    // The catalogue counts others' stars since, as the index does not yet.
+    onStar: fn((entry: BrowseEntry, starred: boolean) =>
+      Promise.resolve({ stars: entry.stars + (starred ? 10 : -10), starred }),
+    ),
+    memory: starMemory(),
+  }}
+  play={async ({ canvas, args }) => {
+    // Theirs, pressed; the other, not.
+    const tidy = canvas.getByRole('button', { name: /^Star Tidy 5e Sheets/ });
+    const dice = canvas.getByRole('button', { name: /^Star Dice So Nice!/ });
+    await expect(tidy).toHaveAttribute('aria-pressed', 'true');
+    await expect(dice).toHaveAttribute('aria-pressed', 'false');
+    await expect(dice).toHaveTextContent('412');
+    // Given, the count it had and the user's star: theirs, whatever others' the catalogue counts since.
+    await userEvent.click(dice);
+    await expect(dice).toHaveTextContent('413');
+    await expect(dice).toHaveAttribute('aria-pressed', 'true');
+    await expect(args.onStar).toHaveBeenCalledWith(ENTRIES[0], true);
+    // Once the catalogue has answered.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await expect(dice).toHaveTextContent('413');
+    // Taken back: the count it had, less theirs.
+    await userEvent.click(tidy);
+    await expect(tidy).toHaveTextContent('86');
+    await expect(tidy).toHaveAttribute('aria-pressed', 'false');
+  }} />
+
+<Story
+  name="Starring, failing"
+  args={{
+    entries: ENTRIES.slice(0, 1),
+    total: 1,
+    starred: [],
+    onStar: fn(() => Promise.reject(new Error('Unreachable'))),
+    memory: starMemory(),
+  }}
+  play={async ({ canvas }) => {
+    // It could not be saved: as it was, and the list says so.
+    const dice = canvas.getByRole('button', { name: /^Star Dice So Nice!/ });
+    await userEvent.click(dice);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('The star could not be saved.');
+    await expect(dice).toHaveAttribute('aria-pressed', 'false');
+    await expect(dice).toHaveTextContent('412');
+  }} />
+
+<Story
+  name="Starred on a page added"
+  args={{
+    entries: samplePage(1, 2).entries,
+    total: 8,
+    pages: 2,
+    starred: [],
+    onStar: fn(),
+    memory: starMemory(),
+    loadPage: fn((page: number) => Promise.resolve({ ...samplePage(page, 2), starred: ['module:dice-so-nice-2'] })),
+  }}
+  play={async ({ canvas }) => {
+    // A page added says which of its packages the user starred, as the first did of its own.
+    await userEvent.click(canvas.getByRole('link', { name: 'More packages' }));
+    const added = await canvas.findByRole('button', { name: /^Star Dice So Nice! 2,/ });
+    await expect(added).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('button', { name: /^Star Dice So Nice! 1,/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  }}>
+  {#snippet template(args)}
+    <div style:height="200px" style:overflow="auto"><PackageList {...args} /></div>
+  {/snippet}
+</Story>
+
+<Story
+  name="Signed out, stars shown"
+  args={{ entries: ENTRIES.slice(0, 1), total: 1 }}
+  play={async ({ canvas }) => {
+    // The count, and how to give a star: no toggle.
+    await expect(canvas.getByRole('button', { name: '412 stars' })).toHaveAccessibleDescription(
+      'Sign in to award a star.',
+    );
+    await expect(canvas.queryByRole('button', { pressed: false })).toBeNull();
   }} />
 
 <Story

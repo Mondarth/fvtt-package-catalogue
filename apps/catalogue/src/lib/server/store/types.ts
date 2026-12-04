@@ -121,6 +121,17 @@ export interface CatalogueStore {
    * have one, whatever their visibility, as given, markup and all.
    */
   titlesOf(refs: readonly PackageRef[]): Promise<ReadonlyMap<string, string>>;
+  /** How many stars each package was given, by key: those with any. */
+  starCounts(): Promise<ReadonlyMap<string, number>>;
+  /** Which of these packages a user starred, by key. */
+  starredOf(userId: string, refs: readonly PackageRef[]): Promise<ReadonlySet<string>>;
+  /**
+   * Gives a package a user's star, or takes it back: one each, at most, so giving it again, or taking back none, changes
+   * nothing.
+   *
+   * @returns How many stars the package has now
+   */
+  setStar(userId: string, ref: PackageRef, starred: boolean): Promise<number>;
   /** Which of these packages are private, by key: to be answered as packages the catalogue does not know. */
   privateOf(refs: readonly PackageRef[]): Promise<ReadonlySet<string>>;
   /**

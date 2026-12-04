@@ -306,5 +306,12 @@
   "admin_column_admin": "Administrador",
   "admin_column_from": "De",
   "admin_column_to": "A",
-  "admin_column_note": "Nota"
+  "admin_column_note": "Nota",
+  "browse_sort_legend": "Orden",
+  "browse_sort_relevance": "Mejor coincidencia",
+  "browse_sort_stars": "Más estrellas",
+  "stars_count": "{count} estrellas",
+  "stars_toggle": "Dar una estrella a {title}, {count} estrellas",
+  "stars_sign_in": "Inicia sesión para dar una estrella.",
+  "stars_failed": "No se pudo guardar la estrella."
 }

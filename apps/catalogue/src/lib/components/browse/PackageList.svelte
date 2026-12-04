@@ -8,15 +8,18 @@
 <script lang="ts">
   import { Button } from '@mondarth/ui';
   import { untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
 
   import { resolve } from '$app/paths';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import { stars } from '#lib/star-memory.svelte.js';
   import PackageEntry from './PackageEntry.svelte';
 
   import { PAGE_PARAM } from '#lib/browse.js';
 
-  import type { BrowseEntry, BrowseResults, LoadDetails } from '#lib/browse.js';
+  import type { BrowseEntry, BrowseResults, LoadDetails, StarAnswer } from '#lib/browse.js';
+  import type { StarMemory } from '#lib/star-memory.svelte.js';
 
   interface Props {
     /** The packages to show: this page's. */
@@ -32,6 +35,15 @@
     query?: string;
     /** Asks for a page of the results, to add as the list scrolls on; none, and the list goes page by page. */
     loadPage?: ((page: number) => Promise<BrowseResults>) | undefined;
+    /** Which of the packages shown the user signed in starred, by key; none for someone not signed in. */
+    starred?: readonly string[] | null;
+    /**
+     * Gives a package the user's star, or takes it back, answering with its stars now; none, and the stars are shown
+     * but cannot be changed.
+     */
+    onStar?: ((entry: BrowseEntry, starred: boolean) => Promise<StarAnswer>) | undefined;
+    /** The stars the user changed, kept across searches: the page's own, unless given. */
+    memory?: StarMemory;
     /** The project open, which each package can be added to; none while none is open. */
     addTo?:
       | {
@@ -42,7 +54,19 @@
       | undefined;
   }
 
-  let { entries, total, loadDetails, page = 1, pages = 1, query = '', loadPage, addTo }: Props = $props();
+  let {
+    entries,
+    total,
+    loadDetails,
+    page = 1,
+    pages = 1,
+    query = '',
+    loadPage,
+    addTo,
+    starred = null,
+    onStar,
+    memory = stars,
+  }: Props = $props();
 
   /** The pages added as the list scrolled on, and the last of them. */
   let added: BrowseEntry[] = $state([]);
@@ -51,10 +75,49 @@
   let failed = $state(false);
 
   const keyOf = (entry: BrowseEntry) => `${entry.type}:${entry.id}`;
+
+  /** Those starred of the pages added, as each said, for the user signed in. */
+  const starredAdded = new SvelteSet<string>();
+
+  /** Whether the user starred a package, as its page says; null for someone not signed in. */
+  const pageStarred = (key: string): boolean | null =>
+    starred === null ? null : starred.includes(key) || starredAdded.has(key);
+
+  /** A package's stars, and whether the user starred it: with their own change, until the index counts it. */
+  const starOf = (entry: BrowseEntry) => memory.shown(keyOf(entry), entry.stars, pageStarred(keyOf(entry)));
+
+  /**
+   * Gives a package the user's star, or takes it back: shown at once, and kept in its count until the index counts it;
+   * as it was, if the catalogue could not save it.
+   * @param entry - The package
+   * @param save - Asks the catalogue
+   */
+  async function toggleStar(
+    entry: BrowseEntry,
+    save: (entry: BrowseEntry, starred: boolean) => Promise<StarAnswer>,
+  ): Promise<void> {
+    const key = keyOf(entry);
+    const change = memory.toggle(key, entry.stars, pageStarred(key) === true);
+    try {
+      await save(entry, change.starred);
+      starFailed = false;
+    } catch {
+      change.undo();
+      starFailed = true;
+    }
+  }
+
+  /** Whether a star could not be saved, which the list says until another is. */
+  let starFailed = $state(false);
   /** Every package shown: the first page's, and those added, each once. */
   const shownEntries = $derived.by(() => {
     const keys = new Set(entries.map(keyOf));
     return [...entries, ...added.filter(entry => !keys.has(keyOf(entry)))];
+  });
+
+  // A change the index now counts, its page giving another count, is forgotten.
+  $effect(() => {
+    for (const entry of shownEntries) memory.settle(keyOf(entry), entry.stars);
   });
 
   /**
@@ -68,6 +131,7 @@
       const next = await load(last + 1);
       const keys = new Set([...entries, ...added].map(keyOf));
       added = [...added, ...next.entries.filter(entry => !keys.has(keyOf(entry)))];
+      for (const key of next.starred ?? []) starredAdded.add(key);
       last = next.page;
     } catch {
       failed = true;
@@ -136,6 +200,7 @@
   <header class="head">
     <h2 id="{id}-heading">{m.browse_list_heading()}</h2>
     <p class="count" role="status">{m.browse_count({ count: total.toLocaleString(getLocale()) })}</p>
+    {#if starFailed}<p class="failed" role="alert">{m.stars_failed()}</p>{/if}
   </header>
   {#if entries.length === 0}
     <div class="none">
@@ -145,7 +210,26 @@
   {:else}
     <ul class="entries">
       {#each shownEntries as entry (keyOf(entry))}
-        <li><PackageEntry {entry} {loadDetails} {addTo} /></li>
+        {@const star = starOf(entry)}
+        {@const mine = star.starred}
+        {@const save = onStar}
+        <li>
+          <PackageEntry
+            {entry}
+            {loadDetails}
+            {addTo}
+            star={{
+              count: star.count,
+              starred: mine,
+              // Theirs to change, signed in, where there is a way to save it.
+              onToggle:
+                mine === null || save === undefined
+                  ? undefined
+                  : () => {
+                      void toggleStar(entry, save);
+                    },
+            }} />
+        </li>
       {/each}
     </ul>
     {#if page > 1 || last < pages}

@@ -15,6 +15,7 @@
   import { filtersQuery, PAGE_PARAM, SAVED_FILTERS } from '#lib/browse.js';
   import { BROWSE_DRAWER_ID, getBrowseDrawer } from '#lib/browse-drawer.js';
   import PackageList from '#lib/components/browse/PackageList.svelte';
+  import { setStar } from '#lib/stars-client.js';
   import SearchFilters from '#lib/components/browse/SearchFilters.svelte';
   import SignInBanner from '#lib/components/browse/SignInBanner.svelte';
   import YourCatalogue from '#lib/components/browse/YourCatalogue.svelte';
@@ -102,12 +103,21 @@
     });
 
   /**
+   * Searches with these filters: the home page with them, its data asked for again even if it is the page shown, so
+   * that applying the same filters again shows what changed since, such as a package starred.
+   * @param query - The search and filters, as the URL's query
+   */
+  function search(query: string): void {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the home page, resolved, with the query
+    void goto(`${resolve('/')}${query === '' ? '' : `?${query}`}`, { refreshAll: true });
+  }
+
+  /**
    * Applies a saved filter: its search and filters, entered and applied, as the filters' own Apply does.
    * @param filter - The filter
    */
   function apply(filter: SavedFilter): void {
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the home page, resolved, with the filter's query
-    void goto(`${resolve('/')}${filter.query === '' ? '' : `?${filter.query}`}`);
+    search(filter.query);
   }
 
   const rename = (filter: SavedFilter, name: string) => changing(() => renameFilter(filter, name));
@@ -179,7 +189,7 @@
     bind:open={browseDrawer.open}>
     {#snippet drawer()}
       {#if data.savedFilters === null}
-        <SearchFilters filters={data.filters} options={data.options} />
+        <SearchFilters filters={data.filters} options={data.options} onSearch={search} />
       {:else}
         <!-- Their own part of the catalogue above the filters, the share between them theirs to set, and kept. -->
         <SplitPanes direction="rows" share={0.3} label={m.your_panel_resize()} storageKey="catalogue:drawer-panes">
@@ -202,7 +212,11 @@
               {projectActions} />
           {/snippet}
           {#snippet second()}
-            <SearchFilters filters={data.filters} options={data.options} onSave={(query: string) => void save(query)} />
+            <SearchFilters
+              filters={data.filters}
+              options={data.options}
+              onSave={(query: string) => void save(query)}
+              onSearch={search} />
           {/snippet}
         </SplitPanes>
       {/if}
@@ -228,6 +242,8 @@
             query={filtersQuery(data.filters)}
             {loadDetails}
             {loadPage}
+            starred={data.results.starred}
+            onStar={setStar}
             addTo={workspace.project !== undefined && editing
               ? {
                   name: workspace.hypothetical?.name ?? workspace.project.name,

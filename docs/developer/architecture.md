@@ -104,6 +104,18 @@ read with `@mondarth/fvtt-resolver`'s ranges, as EMMA reads them: a generation i
 keeps the modules that declare it, and of their releases those whose declared versions of it meet the filters, or
 whose versions of it are not known, not yet read from their manifests.
 
+Each package can be starred: a signed-in user gives it their star, at most one, or takes it back (`POST /stars`,
+`package_stars`, migration `0030`, `lib/server/stars.ts`), and its entry shows how many users starred it
+(`PackageStars`, before its markers and versions): a toggle, the star filled while theirs is given, for someone signed
+in; for anyone else, a mark whose callout says to sign in. A package's count is in the browse index
+(`store.starCounts`), so a minute old at most, as other users' stars are. The user's own change shows at once and is
+kept in the count until the index counts it (`lib/star-memory.svelte.ts`): remembered with the count the index gave
+when it was made, across searches, it is shown as that count with their star given or taken while pages give the same
+count, and forgotten once one gives another. Which of the packages shown the user starred is asked of the store for each page
+(`withStarred`: the home page's load and `/browse/results`), never kept. Only a package the index holds can be starred.
+The search may be ordered by stars (`sort=stars`, "Most starred"): the most starred first, those of as many stars in
+their usual order.
+
 What is browsed, as what `/api/v2/listing` gives, is the public packages (`store.listing`): those Foundry VTT's
 listing offers, and those public by other means, marked `listed: false`, their details what their own manifest gives
 (`ownTitle`, `ownSummary`, `ownAuthor`, `ownUrl`, kept by the worker's checks of packages' own manifests). Who sees

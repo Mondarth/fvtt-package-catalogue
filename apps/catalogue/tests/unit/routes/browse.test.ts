@@ -55,12 +55,15 @@ describe('the home page', () => {
             tags: ['dice'],
             premium: false,
             listed: true,
+            stars: 0,
             versions: ['5.2.1'],
           },
         ],
         total: 1,
         page: 1,
         pages: 1,
+        // Signed out: none starred.
+        starred: null,
       },
       savedFilters: null,
       deletedFilters: null,
@@ -100,6 +103,21 @@ describe('the home page, for someone signed in', () => {
     expect(store.deletedHypotheticals).toHaveBeenCalledWith('user-ada', expect.any(Date));
     expect(result).toMatchObject({ coreVersions: ['14.360', '13.351', '13.348'] });
   });
+
+  it('says which of the packages shown they starred', async () => {
+    const store = storeWithDice();
+    store.starredOf.mockResolvedValue(new Set(['module:dice-so-nice']));
+    const accounts = {
+      userOfSession: vi.fn<Accounts['userOfSession']>(() =>
+        Promise.resolve({ id: 'user-ada', handle: 'ada', nickname: null, role: 'user', impersonated: false }),
+      ),
+    } as unknown as Accounts;
+    const result = await load(
+      fakeEvent<PageServerLoadEvent>({ headers: { Cookie: 'session=c1' }, locals: { store, accounts } }),
+    );
+    expect(result).toMatchObject({ results: { starred: ['module:dice-so-nice'] } });
+    expect(store.starredOf).toHaveBeenCalledWith('user-ada', [{ type: 'module', id: 'dice-so-nice' }]);
+  });
 });
 
 describe('GET /browse/results', () => {
@@ -110,7 +128,29 @@ describe('GET /browse/results', () => {
     });
     expect(response.headers.get('cache-control')).toBe('no-store');
     // One page of them, and so the first, however far past it the query asks.
-    expect(await response.json()).toMatchObject({ total: 1, page: 1, pages: 1, entries: [{ id: 'dice-so-nice' }] });
+    expect(await response.json()).toMatchObject({
+      total: 1,
+      page: 1,
+      pages: 1,
+      entries: [{ id: 'dice-so-nice' }],
+      starred: null,
+    });
+  });
+
+  it('says which of them the user signed in starred', async () => {
+    const store = storeWithDice();
+    store.starredOf.mockResolvedValue(new Set(['module:dice-so-nice']));
+    const accounts = {
+      userOfSession: vi.fn<Accounts['userOfSession']>(() =>
+        Promise.resolve({ id: 'user-ada', handle: 'ada', nickname: null, role: 'user', impersonated: false }),
+      ),
+    } as unknown as Accounts;
+    const response = await invoke(results, {
+      url: 'http://catalogue.test/browse/results?q=dice',
+      headers: { Cookie: 'session=c1' },
+      locals: { store, accounts },
+    });
+    expect(await response.json()).toMatchObject({ starred: ['module:dice-so-nice'] });
   });
 });
 
