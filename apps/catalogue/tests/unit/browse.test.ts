@@ -25,7 +25,16 @@ describe('the search and filters in the URL', () => {
       systemMax: '5.x',
       tags: ['dice', 'sheets'],
       tagMatch: 'any',
+      sort: 'relevance',
     });
+  });
+
+  it('order by relevance, unless the most starred first is asked for', () => {
+    expect(readFilters(new URLSearchParams('sort=stars')).sort).toBe('stars');
+    expect(readFilters(new URLSearchParams('sort=newest')).sort).toBe('relevance');
+    expect(filtersQuery({ ...NO_FILTERS, query: 'dice', sort: 'stars' })).toBe('q=dice&sort=stars');
+    // Relevance is the default, and goes without saying.
+    expect(filtersQuery({ ...NO_FILTERS, sort: 'relevance' })).toBe('');
   });
 
   it('match any of the tags, unless all are asked for', () => {

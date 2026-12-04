@@ -133,6 +133,7 @@ describe('the index', () => {
       tags: ['sheets', 'zero-ai'],
       premium: false,
       listed: true,
+      stars: 0,
     });
   });
 
@@ -207,8 +208,34 @@ describe('a search', () => {
       tags: ['dice', 'visuals'],
       premium: false,
       listed: true,
+      stars: 0,
       versions: ['5.2.1', '4.6.0'],
     });
+    // None for the user signed in: the routes say which they starred.
+    expect(results.starred).toBeNull();
+  });
+
+  it('puts the most starred first, if asked, as many as found, the rest in their order', () => {
+    const starred = buildIndex(
+      LISTING,
+      HELD,
+      [13, 12, 14, 13],
+      new Map([
+        ['module:midi-qol', 3],
+        ['system:dnd5e', 7],
+        ['module:tidy5e-sheet', 3],
+      ]),
+    );
+    const order = (filters: Partial<BrowseFilters>) =>
+      searchIndex(starred, { ...NO_FILTERS, ...filters }, 1).entries.map(entry => [entry.id, entry.stars]);
+    const relevance = order({});
+    const byStars = order({ sort: 'stars' });
+    expect(byStars.slice(0, 3)).toEqual([
+      ['dnd5e', 7],
+      // Of as many stars, as they were.
+      ...relevance.filter(([, stars]) => stars === 3),
+    ]);
+    expect(byStars.slice(3)).toEqual(relevance.filter(([, stars]) => stars === 0));
   });
 
   it('finds every word, in the ID, title, author or summary, what it names first', () => {
@@ -296,6 +323,7 @@ describe('a search', () => {
       total: 0,
       page: 1,
       pages: 1,
+      starred: null,
     });
   });
 });
@@ -305,7 +333,10 @@ describe('the index, as kept', () => {
     const store = mockStore();
     store.listing.mockResolvedValue(LISTING);
     store.coreReleases.mockResolvedValue([{ version: '13.351', generation: 13, channel: 'stable' }]);
+    store.starCounts.mockResolvedValue(new Map([['module:midi-qol', 2]]));
     const first = await browseIndex(store, 1000);
+    // With each package's stars, as they were when it was made.
+    expect(first.byKey.get('module:midi-qol')?.entry.stars).toBe(2);
     expect(await browseIndex(store, 1000 + INDEX_MAX_AGE - 1)).toBe(first);
     expect(store.listing).toHaveBeenCalledTimes(1);
     expect(first.options.generations).toEqual([13]);

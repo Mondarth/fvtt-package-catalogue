@@ -15,6 +15,7 @@
   import { filtersQuery, PAGE_PARAM, SAVED_FILTERS } from '#lib/browse.js';
   import { BROWSE_DRAWER_ID, getBrowseDrawer } from '#lib/browse-drawer.js';
   import PackageList from '#lib/components/browse/PackageList.svelte';
+  import { setStar } from '#lib/stars-client.js';
   import SearchFilters from '#lib/components/browse/SearchFilters.svelte';
   import SignInBanner from '#lib/components/browse/SignInBanner.svelte';
   import YourCatalogue from '#lib/components/browse/YourCatalogue.svelte';
@@ -228,6 +229,8 @@
             query={filtersQuery(data.filters)}
             {loadDetails}
             {loadPage}
+            starred={data.results.starred}
+            onStar={setStar}
             addTo={workspace.project !== undefined && editing
               ? {
                   name: workspace.hypothetical?.name ?? workspace.project.name,

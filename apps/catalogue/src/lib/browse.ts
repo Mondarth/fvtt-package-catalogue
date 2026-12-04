@@ -25,7 +25,12 @@ export interface BrowseFilters {
   readonly tags: readonly string[];
   /** Whether a package qualifies with any of the tags, or only with all of them. */
   readonly tagMatch: TagMatch;
+  /** How what is found is ordered: by how well it meets the search, or the most starred first. */
+  readonly sort: BrowseSort;
 }
+
+/** How what is found is ordered: by how well it meets the search, else by title; or the most starred first. */
+export type BrowseSort = 'relevance' | 'stars';
 
 /** How a package's tags must meet those chosen: with any of them, or all. */
 export type TagMatch = 'any' | 'all';
@@ -44,6 +49,7 @@ export const NO_FILTERS: BrowseFilters = {
   systemMax: '',
   tags: [],
   tagMatch: 'any',
+  sort: 'relevance',
 };
 
 /** The URL's parameter for each filter: short, as they are seen and shared. */
@@ -57,6 +63,7 @@ export const PARAMS = {
   systemMax: 'system-max',
   tags: 'tag',
   tagMatch: 'tag-match',
+  sort: 'sort',
 } as const satisfies Record<keyof BrowseFilters, string>;
 
 /** The longest a version, an ID or the search may be: more is no version, and only a burden. */
@@ -119,6 +126,7 @@ export function readFilters(params: URLSearchParams): BrowseFilters {
     systemMax: text(params.get(PARAMS.systemMax)),
     tags: [...new Set(tags)].sort(),
     tagMatch: params.get(PARAMS.tagMatch) === 'all' ? 'all' : 'any',
+    sort: params.get(PARAMS.sort) === 'stars' ? 'stars' : 'relevance',
   };
 }
 
@@ -137,6 +145,8 @@ export function filtersQuery(filters: BrowseFilters): string {
   for (const tag of filters.tags) params.append(PARAMS.tags, tag);
   // Any is the default, and goes without saying.
   if (filters.tagMatch === 'all') params.set(PARAMS.tagMatch, 'all');
+  // Relevance is the default, and goes without saying.
+  if (filters.sort === 'stars') params.set(PARAMS.sort, 'stars');
   return params.toString();
 }
 
@@ -227,6 +237,8 @@ export interface BrowseEntry {
   readonly premium: boolean;
   /** Whether Foundry VTT's listing has it: false for one shown as its own manifest is on a public forge. */
   readonly listed: boolean;
+  /** How many users starred it. */
+  readonly stars: number;
   /** The versions that meet the filters, newest first: the first is the one shown until another is chosen. */
   readonly versions: readonly string[];
 }
@@ -280,6 +292,14 @@ export interface BrowseResults {
   readonly page: number;
   /** How many pages there are; at least 1. */
   readonly pages: number;
+  /** Which of the packages shown the user signed in starred, by key; none for someone not signed in. */
+  readonly starred: readonly string[] | null;
+}
+
+/** What giving a package a star, or taking it back, answers: its stars now, and whether the user's is among them. */
+export interface StarAnswer {
+  readonly stars: number;
+  readonly starred: boolean;
 }
 
 /** The URL's parameter for the page of the results. */

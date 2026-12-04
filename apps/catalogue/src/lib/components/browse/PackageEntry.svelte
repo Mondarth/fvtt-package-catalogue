@@ -14,6 +14,7 @@
   import { tagName } from '#lib/browse.js';
   import { m } from '#lib/paraglide/messages.js';
   import UnlistedMark from '../projects/UnlistedMark.svelte';
+  import PackageStars from './PackageStars.svelte';
   import ReleaseDetails from './ReleaseDetails.svelte';
 
   import type { BrowseEntry, LoadDetails, ReleaseDetails as Details } from '#lib/browse.js';
@@ -26,6 +27,13 @@
     expanded?: boolean;
     /** How long it first waits to ask again while the package is crawled, in milliseconds. */
     pollEvery?: number;
+    /**
+     * Its stars, and whether the user signed in starred it (null for someone not), with the way to star it or not; none,
+     * and no stars are shown.
+     */
+    star?:
+      | { readonly count: number; readonly starred: boolean | null; readonly onToggle?: (() => void) | undefined }
+      | undefined;
     /** The project open, to add the package to at the version chosen: its name, and how; none while none is open. */
     addTo?:
       | {
@@ -37,7 +45,7 @@
       | undefined;
   }
 
-  let { entry, loadDetails, expanded = $bindable(false), pollEvery = 5000, addTo }: Props = $props();
+  let { entry, loadDetails, expanded = $bindable(false), pollEvery = 5000, addTo, star }: Props = $props();
 
   /** The longest it waits between asks, and how long it goes on asking, in milliseconds. */
   const POLL_MOST = 30_000;
@@ -134,6 +142,12 @@
       </button>
     </h3>
     <code class="id">{entry.id}</code>
+    {#if star !== undefined}
+      <!-- What the user can do with the package, before what it is and which version. -->
+      <span class="actions">
+        <PackageStars title={entry.title} count={star.count} starred={star.starred} onToggle={star.onToggle} />
+      </span>
+    {/if}
     <span class="badges">
       <Badge tone={entry.type === 'system' ? 'info' : 'neutral'}>
         {entry.type === 'system' ? m.browse_type_system() : m.browse_type_module()}
@@ -210,6 +224,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--mdr-space-2) var(--mdr-space-3);
+    align-items: center;
+  }
+
+  .actions {
+    display: inline-flex;
+    gap: var(--mdr-space-1);
     align-items: center;
   }
 

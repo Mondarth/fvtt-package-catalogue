@@ -34,7 +34,9 @@
     const form = canvas.getByRole('search', { name: 'Search the catalogue' });
     if (!(form instanceof HTMLFormElement)) throw new Error('No form');
     await expect(form).toHaveAttribute('method', 'get');
-    await expect(sent(form)).toBe('q=&type=all&core-min=&core-max=&system=&system-min=&system-max=&tag-match=any');
+    await expect(sent(form)).toBe(
+      'q=&type=all&sort=relevance&core-min=&core-max=&system=&system-min=&system-max=&tag-match=any',
+    );
     // Each filter, chosen, is sent as the URL names it.
     await userEvent.type(canvas.getByRole('searchbox', { name: 'Search' }), 'dice');
     await userEvent.click(canvas.getByRole('radio', { name: 'Modules' }));
@@ -52,7 +54,7 @@
     await userEvent.click(canvas.getByRole('checkbox', { name: /Sheets/ }));
     await userEvent.click(canvas.getByRole('radio', { name: 'All of them' }));
     await expect(sent(form)).toBe(
-      'q=dice&type=module&core-min=12.343&core-max=&system=dnd5e&system-min=&system-max=&tag-match=all&tag=sheets&tag=dice',
+      'q=dice&type=module&sort=relevance&core-min=12.343&core-max=&system=dnd5e&system-min=&system-max=&tag-match=all&tag=sheets&tag=dice',
     );
     await expect(canvas.getByRole('link', { name: 'Clear all' })).toHaveAttribute('href', '/');
   }} />
@@ -70,11 +72,13 @@
       systemMax: '5.2.4',
       tags: ['sheets'],
       tagMatch: 'all',
+      sort: 'stars',
     },
   }}
   play={async ({ canvas }) => {
     await expect(canvas.getByRole('searchbox', { name: 'Search' })).toHaveValue('sheet');
     await expect(canvas.getByRole('radio', { name: 'Game systems' })).toBeChecked();
+    await expect(canvas.getByRole('radio', { name: 'Most starred' })).toBeChecked();
     const [coreMin, coreMax] = canvas.getAllByRole('combobox', { name: /From|To/ });
     await expect(coreMin).toHaveValue('12');
     await expect(coreMax).toHaveValue('13');

@@ -43,6 +43,7 @@ describe('the home page', () => {
     tags: ['dice'],
     premium: false,
     listed: true,
+    stars: 12,
     versions: ['5.2.1', '5.0.4'],
   } as const;
   const homeData = (
@@ -66,6 +67,7 @@ describe('the home page', () => {
       total: 26,
       page: 1,
       pages: 2,
+      starred: signedIn === null ? null : ['module:dice-so-nice'],
     },
   });
   const home = (
@@ -132,6 +134,32 @@ describe('the home page', () => {
     expect(screen.getByText(en.browse_no_version)).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith('/browse/details?type=module&id=dice-so-nice&version=5.2.1');
+    vi.unstubAllGlobals();
+  });
+
+  it('gives a package the star of the user signed in, through the catalogue, or says it could not', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(Response.json({ stars: 11, starred: false })));
+    vi.stubGlobal('fetch', fetch);
+    home(USER);
+    // Theirs, as the page said: taken back, it is as the catalogue answers.
+    const dice = screen.getAllByRole('button', { name: /^Star Dice So Nice!/ })[0];
+    if (dice === undefined) throw new globalThis.Error('No star');
+    expect(dice).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(dice);
+    expect(fetch).toHaveBeenCalledWith('/stars', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'module', id: 'dice-so-nice', starred: false }),
+    });
+    await waitFor(() => {
+      expect(dice).toHaveAttribute('aria-pressed', 'false');
+    });
+    expect(dice).toHaveTextContent('11');
+    // Refused, it is as it was.
+    fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await userEvent.click(dice);
+    expect(await screen.findByText(en.stars_failed)).toBeInTheDocument();
+    expect(dice).toHaveAttribute('aria-pressed', 'false');
     vi.unstubAllGlobals();
   });
 

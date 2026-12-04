@@ -96,6 +96,16 @@
         {/each}
       </fieldset>
 
+      <fieldset class="choice">
+        <legend>{m.browse_sort_legend()}</legend>
+        {#each [['relevance', m.browse_sort_relevance()], ['stars', m.browse_sort_stars()]] as const as [sort, label] (sort)}
+          <label>
+            <input type="radio" name={PARAMS.sort} value={sort} checked={filters.sort === sort} />
+            {label}
+          </label>
+        {/each}
+      </fieldset>
+
       <fieldset>
         <legend>{m.browse_core_legend()}</legend>
         <div class="range">

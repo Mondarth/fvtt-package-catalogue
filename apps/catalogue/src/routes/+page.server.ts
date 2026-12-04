@@ -4,13 +4,14 @@ import { readFilters, readPage, SAVED_FILTERS } from '#lib/browse.js';
 import { PROJECTS } from '#lib/projects.js';
 import { browseIndex, searchIndex } from '#lib/server/browse.js';
 import { userBy } from '#lib/server/signed-in.js';
+import { withStarred } from '#lib/server/stars.js';
 import { restorableSince } from '#lib/server/undo-window.js';
 
 import type { PageServerLoad } from './$types';
 
 /**
  * The catalogue, browsed: the page of packages the search and filters in the URL find, what the filters offer, and,
- * for someone signed in, the filters they saved and their projects, and those of each they deleted in the last day,
+ * for someone signed in, which of the packages shown they starred, the filters they saved and their projects, and those of each they deleted in the last day,
  * which can be restored.
  */
 export const load: PageServerLoad = async ({ url, locals, request, depends }) => {
@@ -24,7 +25,7 @@ export const load: PageServerLoad = async ({ url, locals, request, depends }) =>
   return {
     filters,
     options: index.options,
-    results: searchIndex(index, filters, readPage(url.searchParams)),
+    results: await withStarred(locals.store, user?.id ?? null, searchIndex(index, filters, readPage(url.searchParams))),
     savedFilters: user === null ? null : await locals.store.savedFilters(user.id),
     deletedFilters: user === null ? null : await locals.store.deletedFilters(user.id, restorableSince(new Date())),
     projects: user === null ? null : await locals.store.projects(user.id),

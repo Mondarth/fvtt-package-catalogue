@@ -211,6 +211,13 @@
       "when": 1796312579011,
       "tag": "0029_admin_audit_log",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796393172253,
+      "tag": "0030_package_stars",
+      "breakpoints": true
     }
   ]
 }

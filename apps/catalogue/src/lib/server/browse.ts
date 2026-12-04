@@ -176,6 +176,7 @@ export function buildIndex(
   listing: readonly ListedEntry[],
   held: readonly BrowseRelease[],
   generations: readonly number[],
+  stars: ReadonlyMap<string, number> = new Map(),
 ): BrowseIndex {
   const heldOf = Map.groupBy(held, release => packageKey(release.package));
   const packages = listing
@@ -196,6 +197,7 @@ export function buildIndex(
             tags: listed.tags,
             premium: listed.premium,
             listed: listed.listed,
+            stars: stars.get(packageKey(listed.ref)) ?? 0,
           },
           listedSystems: listed.systems,
           url: listed.url,
@@ -248,12 +250,13 @@ const indexes = new WeakMap<CatalogueStore, { readonly at: number; readonly inde
 export function browseIndex(store: CatalogueStore, now = Date.now()): Promise<BrowseIndex> {
   const kept = indexes.get(store);
   if (kept !== undefined && now - kept.at < INDEX_MAX_AGE) return kept.index;
-  const index = Promise.all([store.listing(), store.browseReleases(), store.coreReleases()]).then(
-    ([listing, held, core]) =>
+  const index = Promise.all([store.listing(), store.browseReleases(), store.coreReleases(), store.starCounts()]).then(
+    ([listing, held, core, stars]) =>
       buildIndex(
         listing,
         held,
         core.map(release => release.generation),
+        stars,
       ),
   );
   indexes.set(store, { at: now, index });
@@ -331,6 +334,8 @@ export function searchIndex(index: BrowseIndex, filters: BrowseFilters, page: nu
   const query = words.join(' ');
   // The index is in title order; a search puts what it names first.
   if (query !== '') found.sort((a, b) => rank(a.pkg, query) - rank(b.pkg, query));
+  // The most starred first, if asked: of as many stars, as they were (Array.prototype.sort is stable).
+  if (filters.sort === 'stars') found.sort((a, b) => b.pkg.entry.stars - a.pkg.entry.stars);
   const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
   const shown = Math.min(page, pages);
   return {
@@ -338,6 +343,8 @@ export function searchIndex(index: BrowseIndex, filters: BrowseFilters, page: nu
     total: found.length,
     page: shown,
     pages,
+    // Which the user starred is theirs, not the index's: the routes say.
+    starred: null,
   };
 }
 
