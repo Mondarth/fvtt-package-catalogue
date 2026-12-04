@@ -1,3 +1,9 @@
+## [@mondarth/fvtt-package-catalogue-contract-v0.9.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-contract-v0.8.1...@mondarth/fvtt-package-catalogue-contract-v0.9.0) (2026-12-04)
+
+### Features
+
+* **contract:** give each listed package's stars ([089b0cc](https://github.com/Mondarth/fvtt-package-catalogue/commit/089b0ccde401e94eefd6a563c7c5b0c9ccb939fa))
+
 ## [@mondarth/fvtt-package-catalogue-contract-v0.8.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-contract-v0.8.0...@mondarth/fvtt-package-catalogue-contract-v0.8.1) (2026-12-03)
 
 ### Build System
