@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
 import { userEvent } from '@testing-library/user-event';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
@@ -59,6 +59,7 @@ describe('the home page', () => {
     deletedProjects: signedIn === null ? null : [],
     deletedHypotheticals: signedIn === null ? null : [],
     coreVersions: signedIn === null ? null : ['14.360', '13.351'],
+    favourites: signedIn === null ? null : [],
     accountsSite: SITE,
     filters: { ...NO_FILTERS, query: 'dice' },
     options: { generations: [13], systems: [], tags: [{ id: 'dice', count: 1 }] },
@@ -149,6 +150,70 @@ describe('the home page', () => {
     apply.click();
     expect(navigation.goto).toHaveBeenCalledTimes(2);
     expect(navigation.goto).toHaveBeenLastCalledWith('/?q=dice', { refreshAll: true });
+  });
+
+  describe("a subscriber's favourites", () => {
+    const DND = { type: 'system', id: 'dnd5e', title: 'Dungeons & Dragons Fifth Edition' } as const;
+    const withFavourites = () => render(Home, { data: { ...homeData(USER), favourites: [DND] } });
+    const heart = () => {
+      const found = screen.getAllByRole('button', { name: en.favourite_toggle.replace('{title}', 'Dice So Nice!') })[0];
+      if (found === undefined) throw new globalThis.Error('No heart');
+      return found;
+    };
+    const listed = (title: string) => screen.queryByRole('treeitem', { name: new RegExp(`^${title}`), hidden: true });
+    /** Chooses an entry of a node's menu, from the keyboard. */
+    async function choose(name: string, choice: string): Promise<void> {
+      screen.getByRole('treeitem', { name: new RegExp(`^${name}`), hidden: true }).focus();
+      await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+      await userEvent.click(await screen.findByRole('menuitem', { name: choice, hidden: true }));
+    }
+
+    it('are kept as their hearts are pressed, at once, in the list and their own part of the catalogue', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(Response.json({ favourite: true })));
+      vi.stubGlobal('fetch', fetch);
+      withFavourites();
+      expect(listed('Dungeons & Dragons Fifth Edition')).toBeInTheDocument();
+      expect(heart()).toHaveAttribute('aria-pressed', 'false');
+      heart().click();
+      await waitFor(() => {
+        expect(heart()).toHaveAttribute('aria-pressed', 'true');
+      });
+      expect(listed('Dice So Nice!')).toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledWith('/favourites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'module', id: 'dice-so-nice', favourite: true }),
+      });
+      // Refused, as it was, and the list says so.
+      fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
+      heart().click();
+      expect(await screen.findByText(en.favourite_failed)).toBeInTheDocument();
+      expect(heart()).toHaveAttribute('aria-pressed', 'true');
+      expect(listed('Dice So Nice!')).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
+
+    it('are shown, searched for, and taken back from their own part of the catalogue, saying so', async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(Response.json({ favourite: false })));
+      vi.stubGlobal('fetch', fetch);
+      navigation.goto.mockClear();
+      withFavourites();
+      const dnd = listed('Dungeons & Dragons Fifth Edition');
+      if (dnd === null) throw new globalThis.Error('No favourite');
+      await choose('Dungeons & Dragons Fifth Edition', en.favourite_show);
+      expect(navigation.goto).toHaveBeenLastCalledWith('/?q=dnd5e&type=system', { refreshAll: true });
+      await choose('Dungeons & Dragons Fifth Edition', en.favourite_remove);
+      expect(await screen.findByText(en.favourite_removed.replace('{name}', DND.title))).toBeInTheDocument();
+      expect(listed('Dungeons & Dragons Fifth Edition')).not.toBeInTheDocument();
+      // Refused, it says so.
+      fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
+      cleanup();
+      withFavourites();
+      await choose('Dungeons & Dragons Fifth Edition', en.favourite_remove);
+      expect(await screen.findByText(en.favourite_failed)).toBeInTheDocument();
+      expect(listed('Dungeons & Dragons Fifth Edition')).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
   });
 
   it('gives a package the star of the user signed in, through the catalogue, or says it could not', async () => {

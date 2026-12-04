@@ -296,6 +296,13 @@ export interface BrowseResults {
   readonly starred: readonly string[] | null;
 }
 
+/** A package a subscriber made a favourite of, as their own part of the catalogue lists it. */
+export interface FavouritePackage {
+  readonly type: 'module' | 'system';
+  readonly id: string;
+  readonly title: string;
+}
+
 /** What giving a package a star, or taking it back, answers: its stars now, and whether the user's is among them. */
 export interface StarAnswer {
   readonly stars: number;

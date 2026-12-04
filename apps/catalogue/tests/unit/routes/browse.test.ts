@@ -65,6 +65,7 @@ describe('the home page', () => {
         // Signed out: none starred.
         starred: null,
       },
+      favourites: null,
       savedFilters: null,
       deletedFilters: null,
       projects: null,
@@ -117,6 +118,59 @@ describe('the home page, for someone signed in', () => {
     );
     expect(result).toMatchObject({ results: { starred: ['module:dice-so-nice'] } });
     expect(store.starredOf).toHaveBeenCalledWith('user-ada', [{ type: 'module', id: 'dice-so-nice' }]);
+  });
+});
+
+/** Accounts that say Ada is signed in, and where she stands with the subscription. */
+function accountsFor(standing: 'active' | 'lapsed' | 'none') {
+  return {
+    userOfSession: vi.fn<Accounts['userOfSession']>(() =>
+      Promise.resolve({ id: 'user-ada', handle: 'ada', nickname: null, role: 'user', impersonated: false }),
+    ),
+    entitlement: vi.fn<Accounts['entitlement']>(() =>
+      Promise.resolve({
+        service: 'catalogue',
+        entitled: standing === 'active',
+        active: standing === 'active',
+        patreon: false,
+        paidUntil: standing === 'none' ? null : new Date('2026-12-31T00:00:00.000Z'),
+      }),
+    ),
+  } as unknown as Accounts;
+}
+
+describe('the home page, for a subscriber', () => {
+  const homeFor = (standing: 'active' | 'lapsed' | 'none', store = storeWithDice()) =>
+    load(
+      fakeEvent<PageServerLoadEvent>({
+        headers: { Cookie: 'session=c1' },
+        locals: { store, accounts: accountsFor(standing) },
+      }),
+    );
+
+  it('lists their favourites, those the catalogue shows, by title', async () => {
+    const store = storeWithDice();
+    store.favouritesOf.mockResolvedValue([
+      { type: 'module', id: 'dice-so-nice' },
+      // One the catalogue no longer shows is left out.
+      { type: 'module', id: 'gone' },
+    ]);
+    expect(await homeFor('active', store)).toMatchObject({
+      favourites: [{ type: 'module', id: 'dice-so-nice', title: 'Dice So Nice!' }],
+    });
+    expect(store.favouritesOf).toHaveBeenCalledWith('user-ada');
+  });
+
+  it('lists a lapsed subscriber’s favourites, to keep, but offers no more', async () => {
+    const store = storeWithDice();
+    store.favouritesOf.mockResolvedValue([{ type: 'module', id: 'dice-so-nice' }]);
+    expect(await homeFor('lapsed', store)).toMatchObject({ favourites: [{ id: 'dice-so-nice' }] });
+  });
+
+  it('has none for someone who never subscribed', async () => {
+    const store = storeWithDice();
+    expect(await homeFor('none', store)).toMatchObject({ favourites: null });
+    expect(store.favouritesOf).not.toHaveBeenCalled();
   });
 });
 

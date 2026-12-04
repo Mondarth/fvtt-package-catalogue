@@ -42,6 +42,10 @@
      * but cannot be changed.
      */
     onStar?: ((entry: BrowseEntry, starred: boolean) => Promise<StarAnswer>) | undefined;
+    /** The subscriber's favourites, by key; none, and no hearts are shown, as for anyone not subscribed. */
+    favourites?: ReadonlySet<string> | null;
+    /** Makes a package one of the subscriber's favourites, or takes it back; failing, the list says so. */
+    onFavourite?: ((entry: BrowseEntry, favourite: boolean) => Promise<void>) | undefined;
     /** The stars the user changed, kept across searches: the page's own, unless given. */
     memory?: StarMemory;
     /** The project open, which each package can be added to; none while none is open. */
@@ -65,6 +69,8 @@
     addTo,
     starred = null,
     onStar,
+    favourites = null,
+    onFavourite,
     memory = stars,
   }: Props = $props();
 
@@ -104,6 +110,28 @@
     } catch {
       change.undo();
       starFailed = true;
+    }
+  }
+
+  /** Whether a favourite could not be saved, which the list says until another is. */
+  let favouriteFailed = $state(false);
+
+  /**
+   * Makes a package one of the subscriber's favourites, or takes it back, saying so if it could not be saved.
+   * @param entry - The package
+   * @param want - Whether it is to be one
+   * @param save - Saves it
+   */
+  async function toggleFavourite(
+    entry: BrowseEntry,
+    want: boolean,
+    save: (entry: BrowseEntry, favourite: boolean) => Promise<void>,
+  ): Promise<void> {
+    try {
+      await save(entry, want);
+      favouriteFailed = false;
+    } catch {
+      favouriteFailed = true;
     }
   }
 
@@ -201,6 +229,7 @@
     <h2 id="{id}-heading">{m.browse_list_heading()}</h2>
     <p class="count" role="status">{m.browse_count({ count: total.toLocaleString(getLocale()) })}</p>
     {#if starFailed}<p class="failed" role="alert">{m.stars_failed()}</p>{/if}
+    {#if favouriteFailed}<p class="failed" role="alert">{m.favourite_failed()}</p>{/if}
   </header>
   {#if entries.length === 0}
     <div class="none">
@@ -213,6 +242,8 @@
         {@const star = starOf(entry)}
         {@const mine = star.starred}
         {@const save = onStar}
+        {@const keep = onFavourite}
+        {@const isFavourite = favourites?.has(keyOf(entry)) === true}
         <li>
           <PackageEntry
             {entry}
@@ -228,7 +259,15 @@
                   : () => {
                       void toggleStar(entry, save);
                     },
-            }} />
+            }}
+            favourite={favourites === null || keep === undefined
+              ? undefined
+              : {
+                  favourite: isFavourite,
+                  onToggle: () => {
+                    void toggleFavourite(entry, !isFavourite, keep);
+                  },
+                }} />
         </li>
       {/each}
     </ul>

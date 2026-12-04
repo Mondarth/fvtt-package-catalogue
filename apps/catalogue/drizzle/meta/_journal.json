@@ -218,6 +218,13 @@
       "when": 1796393172253,
       "tag": "0030_package_stars",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796405926357,
+      "tag": "0031_package_favourites",
+      "breakpoints": true
     }
   ]
 }

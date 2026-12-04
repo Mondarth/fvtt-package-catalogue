@@ -132,6 +132,13 @@ export interface CatalogueStore {
    * @returns How many stars the package has now
    */
   setStar(userId: string, ref: PackageRef, starred: boolean): Promise<number>;
+  /** The packages a user made favourites of, in the order made. */
+  favouritesOf(userId: string): Promise<PackageRef[]>;
+  /**
+   * Makes a package one of a user's favourites, or takes it back: one each, at most, so making it again, or taking back
+   * none, changes nothing.
+   */
+  setFavourite(userId: string, ref: PackageRef, favourite: boolean): Promise<void>;
   /** Which of these packages are private, by key: to be answered as packages the catalogue does not know. */
   privateOf(refs: readonly PackageRef[]): Promise<ReadonlySet<string>>;
   /**

@@ -12,10 +12,10 @@
   import { goto, invalidate } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { filtersQuery, PAGE_PARAM, SAVED_FILTERS } from '#lib/browse.js';
+  import { filtersQuery, NO_FILTERS, PAGE_PARAM, SAVED_FILTERS } from '#lib/browse.js';
   import { BROWSE_DRAWER_ID, getBrowseDrawer } from '#lib/browse-drawer.js';
   import PackageList from '#lib/components/browse/PackageList.svelte';
-  import { setStar } from '#lib/stars-client.js';
+  import { setFavourite, setStar } from '#lib/stars-client.js';
   import SearchFilters from '#lib/components/browse/SearchFilters.svelte';
   import SignInBanner from '#lib/components/browse/SignInBanner.svelte';
   import YourCatalogue from '#lib/components/browse/YourCatalogue.svelte';
@@ -29,6 +29,7 @@
   import { deleteFilter, renameFilter, restoreFilter, saveFilter } from '#lib/saved-filters.js';
 
   import type {
+    FavouritePackage,
     BrowseEntry,
     BrowseResults,
     DeletedFilter,
@@ -110,6 +111,47 @@
   function search(query: string): void {
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the home page, resolved, with the query
     void goto(`${resolve('/')}${query === '' ? '' : `?${query}`}`, { refreshAll: true });
+  }
+
+  /** The subscriber's favourites, as the page was given them, then as changed here. */
+  let favourites = $derived(data.favourites);
+  /** Which packages are their favourites, for the list's hearts: a subscriber's alone. */
+  const favouriteKeys = $derived(
+    data.signedIn?.subscription === 'active' && favourites !== null
+      ? new Set(favourites.map(favourite => `${favourite.type}:${favourite.id}`))
+      : null,
+  );
+
+  /**
+   * Makes a package one of the subscriber's favourites, or takes it back: shown at once, in the list and their own
+   * part of the catalogue; as it was, if it could not be saved, which is thrown on.
+   * @param favourite - The package
+   * @param want - Whether it is to be one
+   */
+  async function changeFavourite(favourite: FavouritePackage, want: boolean): Promise<void> {
+    // Hearts, and their list, are shown only with favourites: there are some to change.
+    const before = favourites ?? [];
+    const others = before.filter(kept => kept.type !== favourite.type || kept.id !== favourite.id);
+    favourites = want ? [...others, favourite] : others;
+    try {
+      await setFavourite(favourite, want);
+    } catch (error) {
+      favourites = before;
+      throw error;
+    }
+  }
+
+  /**
+   * Takes a favourite from the subscriber's favourites, from their own part of the catalogue, saying so.
+   * @param favourite - The package
+   */
+  async function removeFavourite(favourite: FavouritePackage): Promise<void> {
+    try {
+      await changeFavourite(favourite, false);
+      tell(m.favourite_removed({ name: favourite.title }));
+    } catch {
+      tell(m.favourite_failed());
+    }
   }
 
   /**
@@ -209,7 +251,12 @@
               restorableProjects={data.deletedProjects?.length ?? 0}
               restorableHypotheticals={(data.deletedHypotheticals ?? []).map(deleted => deleted.projectId)}
               open={workspace.node}
-              {projectActions} />
+              {projectActions}
+              {favourites}
+              onShowFavourite={(favourite: FavouritePackage) => {
+                search(filtersQuery({ ...NO_FILTERS, query: favourite.id, type: favourite.type }));
+              }}
+              onRemoveFavourite={(favourite: FavouritePackage) => void removeFavourite(favourite)} />
           {/snippet}
           {#snippet second()}
             <SearchFilters
@@ -244,6 +291,9 @@
             {loadPage}
             starred={data.results.starred}
             onStar={setStar}
+            favourites={favouriteKeys}
+            onFavourite={(entry: BrowseEntry, want: boolean) =>
+              changeFavourite({ type: entry.type, id: entry.id, title: entry.title }, want)}
             addTo={workspace.project !== undefined && editing
               ? {
                   name: workspace.hypothetical?.name ?? workspace.project.name,
