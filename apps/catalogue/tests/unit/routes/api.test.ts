@@ -90,7 +90,11 @@ describe('GET /api/v2/listing', () => {
 
   it('gives the listing of the type asked for, with an ETag, and 304 to a client that has it', async () => {
     const store = mockStore();
-    store.listingStamp.mockResolvedValue({ count: 0, changedAt: new Date('2026-11-05T08:00:00Z') });
+    store.listingStamp.mockResolvedValue({
+      count: 0,
+      changedAt: new Date('2026-11-05T08:00:00Z'),
+      stars: { total: 0, latest: null },
+    });
     const response = await get('?type=system', store);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ packages: [], asOf: '2026-11-05T08:00:00.000Z' });

@@ -113,12 +113,13 @@ as it was then, without asking its server, however many clients ask. A package n
 
 `GET /api/v2/listing`, or `?type=module` or `?type=system`
 : Every public package (see [Who sees a package](#who-sees-a-package)): `{ packages, asOf }`, each package `{ package,
-  title, summary, author, url, tags, systems, premium, exclusive, latest, versions, listed }`. One Foundry VTT's
+  title, summary, author, url, tags, systems, premium, exclusive, latest, versions, listed, stars }`, `stars`
+being how many users starred it on the catalogue's website. One Foundry VTT's
 listing offers, neither archived nor delisted, has `"listed": true`, its details the listing's, and `versions` gives
 the newest version of each line of builds the listing lists, with its `minimum`, `maximum`, `verified`, `manifest`
 and `notes`. One public by other means has `"listed": false`: its details are what its own manifest gives, its
 `latest` the version that gives, and `versions` is empty, as Foundry VTT's installer does not offer it; install it by
-its manifest. It is the same for every client, so it comes with an `ETag`
+its manifest. It is the same for every client, so it comes with an `ETag`, which changes with the listing and with its stars,
 and `Cache-Control: max-age=300`: a client that sends the ETag back in `If-None-Match` is answered `304` while the
 listing has not changed. Whether the user owns a premium package is not the catalogue's to know: Foundry VTT says.
 

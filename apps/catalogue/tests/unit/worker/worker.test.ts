@@ -675,7 +675,7 @@ describe("the worker, comparing the catalogue with Foundry VTT's index", () => {
   /** A worker whose copy of the index holds it. */
   const listing = () => {
     const set = setUp();
-    set.store.listingStamp.mockResolvedValue({ count: 1, changedAt: NOW });
+    set.store.listingStamp.mockResolvedValue({ count: 1, changedAt: NOW, stars: { total: 0, latest: null } });
     return set;
   };
 
@@ -725,7 +725,7 @@ describe("the worker, comparing the catalogue with Foundry VTT's index", () => {
     expect(store.consistencyInputs).not.toHaveBeenCalled();
     expect(store.startRun).not.toHaveBeenCalledWith('consistency', expect.anything());
     // The first refresh has kept the index: the next pass compares.
-    store.listingStamp.mockResolvedValue({ count: 7708, changedAt: NOW });
+    store.listingStamp.mockResolvedValue({ count: 7708, changedAt: NOW, stars: { total: 0, latest: null } });
     await worker.drain();
     expect(store.consistencyInputs).toHaveBeenCalledOnce();
     expect(store.startRun).toHaveBeenCalledWith('consistency', NOW);

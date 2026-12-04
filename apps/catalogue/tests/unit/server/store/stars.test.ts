@@ -52,4 +52,21 @@ describe('drizzleStore, for stars', () => {
     expect(await store.starredOf('user-ada', [])).toEqual(new Set());
     expect(await store.starredOf('user-cy', [DICE, MIDI])).toEqual(new Set());
   });
+
+  it("change the listing's stamp, of their type, as a star is given or taken back", async () => {
+    const stamp = async (type: 'module' | 'system') => (await store.listingStamp(type)).stars;
+    expect(await stamp('module')).toEqual({ total: 0, latest: null });
+    await store.setStar('user-ada', DICE, true);
+    const given = await stamp('module');
+    expect(given.total).toBe(1);
+    expect(given.latest).toBeInstanceOf(Date);
+    // Of another type, none.
+    expect(await stamp('system')).toEqual({ total: 0, latest: null });
+    await store.setStar('user-ada', DICE, false);
+    expect(await stamp('module')).toEqual({ total: 0, latest: null });
+    // Of both types, those of both.
+    await store.setStar('user-ada', DND, true);
+    await store.setStar('user-bob', MIDI, true);
+    expect((await store.listingStamp()).stars.total).toBe(2);
+  });
 });

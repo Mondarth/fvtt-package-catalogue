@@ -1,9 +1,10 @@
 /**
  * The public packages, for a client such as EMMA's Install sections, which read them from here rather than from Foundry
- * VTT: every package Foundry VTT's listing offers, and those public by other means, marked as not listed. The same for every client, so the answer is
- * made once for each version of the listing, and given with an ETag.
+ * VTT: every package Foundry VTT's listing offers, and those public by other means, marked as not listed, each with how
+ * many users starred it. The same for every client, so the answer is made once for each version of the listing and its
+ * stars, and given with an ETag.
  */
-import { CoreResponse, ListedPackage, ListingResponse } from '@mondarth/fvtt-package-catalogue-contract';
+import { CoreResponse, ListedPackage, ListingResponse, packageKey } from '@mondarth/fvtt-package-catalogue-contract';
 import { createHash } from 'node:crypto';
 
 import type { CatalogueStore, ListedEntry, ListingType } from './store/types.js';
@@ -15,7 +16,7 @@ export const LISTING_MAX_AGE = 300;
 export const CORE_MAX_AGE = 3600;
 
 /** The listing's entries as the contract gives them; one that breaks it, as an entry the index gives oddly, is left out. */
-function listedPackages(entries: readonly ListedEntry[]): ListedPackage[] {
+function listedPackages(entries: readonly ListedEntry[], stars: ReadonlyMap<string, number>): ListedPackage[] {
   return entries.flatMap(entry => {
     const read = ListedPackage.safeParse({
       package: entry.ref,
@@ -30,6 +31,7 @@ function listedPackages(entries: readonly ListedEntry[]): ListedPackage[] {
       latest: entry.latest,
       versions: entry.versions,
       listed: entry.listed,
+      stars: stars.get(packageKey(entry.ref)) ?? 0,
     });
     return read.success ? [read.data] : [];
   });
@@ -50,8 +52,9 @@ export async function listingOf(
   store: CatalogueStore,
   type: ListingType | undefined,
 ): Promise<{ etag: string; body: () => Promise<string> }> {
-  const { count, changedAt } = await store.listingStamp(type);
-  const etag = `"listing-${type ?? 'all'}-${String(count)}-${String(changedAt?.getTime() ?? 0)}"`;
+  const { count, changedAt, stars } = await store.listingStamp(type);
+  // Its stars too: a star given makes the latest later, and one taken back makes them fewer.
+  const etag = `"listing-${type ?? 'all'}-${String(count)}-${String(changedAt?.getTime() ?? 0)}-${String(stars.total)}-${String(stars.latest?.getTime() ?? 0)}"`;
   return {
     etag,
     body: async () => {
@@ -59,7 +62,7 @@ export async function listingOf(
       if (kept !== undefined) return kept;
       const body = JSON.stringify(
         ListingResponse.parse({
-          packages: listedPackages(await store.listing(type)),
+          packages: listedPackages(...(await Promise.all([store.listing(type), store.starCounts()]))),
           asOf: changedAt?.toISOString() ?? null,
         }),
       );
