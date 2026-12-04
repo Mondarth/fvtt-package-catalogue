@@ -137,6 +137,20 @@ describe('the home page', () => {
     vi.unstubAllGlobals();
   });
 
+  // Regression: Apply with the filters as they were went to the page already shown, which SvelteKit took as no change,
+  // so a package starred since was not ordered by its stars.
+  it('searches again when the filters are applied, even as they are', () => {
+    navigation.goto.mockClear();
+    home();
+    // In the drawer, closed over the content in a page as narrow as a test's: pressed as it is.
+    const apply = screen.getAllByRole('button', { name: en.browse_apply, hidden: true })[0];
+    if (apply === undefined) throw new globalThis.Error('No Apply');
+    apply.click();
+    apply.click();
+    expect(navigation.goto).toHaveBeenCalledTimes(2);
+    expect(navigation.goto).toHaveBeenLastCalledWith('/?q=dice', { refreshAll: true });
+  });
+
   it('gives a package the star of the user signed in, through the catalogue, or says it could not', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(Response.json({ stars: 11, starred: false })));
     vi.stubGlobal('fetch', fetch);
@@ -237,9 +251,9 @@ describe('the home page', () => {
       vi.stubGlobal('fetch', fetch);
       home(USER, SAVED);
       await choose('Saved Filter 1', en.saved_filter_apply);
-      expect(navigation.goto).toHaveBeenCalledWith('/?q=dice');
+      expect(navigation.goto).toHaveBeenCalledWith('/?q=dice', { refreshAll: true });
       await choose('Everything', en.saved_filter_apply);
-      expect(navigation.goto).toHaveBeenLastCalledWith('/');
+      expect(navigation.goto).toHaveBeenLastCalledWith('/', { refreshAll: true });
       await choose('Saved Filter 1', en.saved_filter_rename);
       await userEvent.keyboard('Dice{Enter}');
       expect(fetch).toHaveBeenLastCalledWith('/saved-filters/1', {

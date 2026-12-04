@@ -22,9 +22,14 @@
     options: FilterOptions;
     /** Saves the search and filters as they are entered, as the home page's URL query; none, for someone not signed in. */
     onSave?: ((query: string) => void) | undefined;
+    /**
+     * Searches with what is entered, as the home page's URL query, each time it is applied, even as it was; none, and
+     * the form is sent as it is, to the home page.
+     */
+    onSearch?: ((query: string) => void) | undefined;
   }
 
-  let { filters, options, onSave }: Props = $props();
+  let { filters, options, onSave, onSearch }: Props = $props();
 
   /**
    * What is entered, whether applied or not, written as the page writes its URL.
@@ -44,6 +49,20 @@
       : (event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
           const { form } = event.currentTarget;
           if (form !== null) saveTo(entered(form));
+        };
+  });
+
+  /**
+   * Searching, where the page gives the way: what is entered, from the form, each time it is applied, even as it was,
+   * which a navigation to the page already shown would not reload. Without, the form is sent as it is.
+   */
+  const submit = $derived.by(() => {
+    const searchWith = onSearch;
+    return searchWith === undefined
+      ? undefined
+      : (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+          event.preventDefault();
+          searchWith(entered(event.currentTarget));
         };
   });
 
@@ -76,7 +95,13 @@
   }
 </script>
 
-<form class="filters" role="search" aria-label={m.browse_form_label()} method="get" action={resolve('/')}>
+<form
+  class="filters"
+  role="search"
+  aria-label={m.browse_form_label()}
+  method="get"
+  action={resolve('/')}
+  onsubmit={submit}>
   {#key cleared}
     <!-- The fields scroll on their own, above the buttons, which so never cover any of them. -->
     <div class="fields">

@@ -29,6 +29,19 @@
 </script>
 
 <Story
+  name="Applied as it was"
+  args={{ filters: { ...NO_FILTERS, query: 'dice', sort: 'stars' }, onSearch: fn() }}
+  play={async ({ canvas, args }) => {
+    // Applied, and applied again with nothing changed: each a search, as the page's URL writes it, so that what changed
+    // since, such as a package starred, is shown.
+    const apply = canvas.getByRole('button', { name: 'Apply' });
+    await userEvent.click(apply);
+    await userEvent.click(apply);
+    await expect(args.onSearch).toHaveBeenCalledTimes(2);
+    await expect(args.onSearch).toHaveBeenLastCalledWith('q=dice&sort=stars');
+  }} />
+
+<Story
   name="Nothing chosen"
   play={async ({ canvas }) => {
     const form = canvas.getByRole('search', { name: 'Search the catalogue' });
