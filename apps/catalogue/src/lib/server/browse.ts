@@ -62,7 +62,8 @@ interface IndexedVersion {
 
 /** A package, as it is browsed. */
 interface IndexedPackage {
-  readonly entry: Omit<BrowseEntry, 'versions'>;
+  /** What the list shows of it: changed in place as its stars are (`noteStars`), all else as the index was made. */
+  entry: Omit<BrowseEntry, 'versions'>;
   /** The game systems the listing says it is for. */
   readonly listedSystems: readonly string[];
   /** Its own page. */
@@ -265,6 +266,28 @@ export function browseIndex(store: CatalogueStore, now = Date.now()): Promise<Br
     if (indexes.get(store)?.index === index) indexes.delete(store);
   });
   return index;
+}
+
+/**
+ * Counts a package's stars as they are now, in the index kept, at once: given or taken back, a star is so in the
+ * search's order straight away, as in what it shows, not when the index is next made. One being made counts it once it
+ * is, as it may have read the stars before the star was saved. A package the index does not hold is left out.
+ *
+ * @param store - The catalogue, whose index it is
+ * @param ref - The package
+ * @param count - Its stars now
+ */
+export function noteStars(store: CatalogueStore, ref: PackageRef, count: number): void {
+  const kept = indexes.get(store);
+  if (kept === undefined) return;
+  kept.index.then(
+    index => {
+      const pkg = index.byKey.get(packageKey(ref));
+      if (pkg !== undefined) pkg.entry = { ...pkg.entry, stars: count };
+    },
+    // One that failed is not kept, and has no stars to count.
+    () => undefined,
+  );
 }
 
 /**

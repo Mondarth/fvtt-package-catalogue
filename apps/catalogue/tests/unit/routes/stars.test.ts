@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { browseIndex } from '../../../src/lib/server/browse.js';
 import { POST as star } from '../../../src/routes/stars/+server.js';
 import { invoke } from '../support/event.js';
 import { mockStore } from '../support/store.js';
@@ -53,6 +54,9 @@ describe('POST /stars', () => {
     expect(given.status).toBe(200);
     expect(await given.json()).toEqual({ stars: 5, starred: true });
     expect(store.setStar).toHaveBeenCalledWith('user-ada', { type: 'module', id: 'dice-so-nice' }, true);
+    // Counted at once in the index the search orders by.
+    await Promise.resolve();
+    expect((await browseIndex(store)).byKey.get('module:dice-so-nice')?.entry.stars).toBe(5);
     const taken = await post({ type: 'module', id: 'dice-so-nice', starred: false }, store);
     expect(await taken.json()).toEqual({ stars: 5, starred: false });
     expect(store.setStar).toHaveBeenLastCalledWith('user-ada', { type: 'module', id: 'dice-so-nice' }, false);

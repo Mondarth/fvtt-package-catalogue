@@ -3,6 +3,7 @@
   import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
   import { ENTRIES, UNLISTED_ENTRY, loadSample, samplePage } from '../../../../tests/support/browse-samples.js';
+  import { starMemory } from '#lib/star-memory.svelte.js';
   import PackageList from './PackageList.svelte';
 
   import type { BrowseEntry } from '#lib/browse.js';
@@ -40,9 +41,11 @@
     entries: ENTRIES.slice(0, 2),
     total: 2,
     starred: ['module:tidy5e-sheet'],
+    // The catalogue counts others' stars since, as the index does not yet.
     onStar: fn((entry: BrowseEntry, starred: boolean) =>
       Promise.resolve({ stars: entry.stars + (starred ? 10 : -10), starred }),
     ),
+    memory: starMemory(),
   }}
   play={async ({ canvas, args }) => {
     // Theirs, pressed; the other, not.
@@ -51,13 +54,17 @@
     await expect(tidy).toHaveAttribute('aria-pressed', 'true');
     await expect(dice).toHaveAttribute('aria-pressed', 'false');
     await expect(dice).toHaveTextContent('412');
-    // Given, it shows at once, then as the catalogue answers, with others' stars since.
+    // Given, the count it had and the user's star: theirs, whatever others' the catalogue counts since.
     await userEvent.click(dice);
-    await waitFor(() => expect(dice).toHaveTextContent('422'));
+    await expect(dice).toHaveTextContent('413');
     await expect(dice).toHaveAttribute('aria-pressed', 'true');
     await expect(args.onStar).toHaveBeenCalledWith(ENTRIES[0], true);
+    // Once the catalogue has answered.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await expect(dice).toHaveTextContent('413');
+    // Taken back: the count it had, less theirs.
     await userEvent.click(tidy);
-    await waitFor(() => expect(tidy).toHaveTextContent('77'));
+    await expect(tidy).toHaveTextContent('86');
     await expect(tidy).toHaveAttribute('aria-pressed', 'false');
   }} />
 
@@ -68,6 +75,7 @@
     total: 1,
     starred: [],
     onStar: fn(() => Promise.reject(new Error('Unreachable'))),
+    memory: starMemory(),
   }}
   play={async ({ canvas }) => {
     // It could not be saved: as it was, and the list says so.
@@ -86,6 +94,7 @@
     pages: 2,
     starred: [],
     onStar: fn(),
+    memory: starMemory(),
     loadPage: fn((page: number) => Promise.resolve({ ...samplePage(page, 2), starred: ['module:dice-so-nice-2'] })),
   }}
   play={async ({ canvas }) => {

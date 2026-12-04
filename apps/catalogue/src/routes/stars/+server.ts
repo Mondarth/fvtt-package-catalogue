@@ -1,6 +1,6 @@
 import { packageKey } from '@mondarth/fvtt-package-catalogue-contract';
 
-import { browseIndex } from '#lib/server/browse.js';
+import { browseIndex, noteStars } from '#lib/server/browse.js';
 import { filterOwner } from '#lib/server/saved-filters.js';
 import { StarRequest } from '#lib/server/stars.js';
 
@@ -21,5 +21,7 @@ export const POST: RequestHandler = async event => {
   if (!(await browseIndex(event.locals.store)).byKey.has(packageKey({ type, id })))
     return Response.json({ error: 'No such package' }, { status: 404 });
   const stars = await event.locals.store.setStar(user.id, { type, id }, starred);
+  // Counted at once, in what the search shows and orders by, not when the index is next made.
+  noteStars(event.locals.store, { type, id }, stars);
   return Response.json({ stars, starred });
 };

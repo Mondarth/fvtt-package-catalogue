@@ -108,8 +108,10 @@ Each package can be starred: a signed-in user gives it their star, at most one, 
 `package_stars`, migration `0030`, `lib/server/stars.ts`), and its entry shows how many users starred it
 (`PackageStars`, before its markers and versions): a toggle, the star filled while theirs is given, for someone signed
 in; for anyone else, a mark whose callout says to sign in. A package's count is in the browse index
-(`store.starCounts`), so a minute old at most, as other users' stars are; the user's own star shows at once, and the
-toggle answers with the count then. Which of the packages shown the user starred is asked of the store for each page
+(`store.starCounts`), so a minute old at most, as other users' stars are. The user's own change shows at once and is
+kept in the count until the index counts it (`lib/star-memory.svelte.ts`): remembered with the count the index gave
+when it was made, across searches, it is shown as that count with their star given or taken while pages give the same
+count, and forgotten once one gives another. Which of the packages shown the user starred is asked of the store for each page
 (`withStarred`: the home page's load and `/browse/results`), never kept. Only a package the index holds can be starred.
 The search may be ordered by stars (`sort=stars`, "Most starred"): the most starred first, those of as many stars in
 their usual order.

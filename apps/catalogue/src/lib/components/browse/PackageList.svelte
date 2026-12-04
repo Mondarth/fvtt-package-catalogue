@@ -8,16 +8,18 @@
 <script lang="ts">
   import { Button } from '@mondarth/ui';
   import { untrack } from 'svelte';
-  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import { SvelteSet } from 'svelte/reactivity';
 
   import { resolve } from '$app/paths';
   import { m } from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import { stars } from '#lib/star-memory.svelte.js';
   import PackageEntry from './PackageEntry.svelte';
 
   import { PAGE_PARAM } from '#lib/browse.js';
 
   import type { BrowseEntry, BrowseResults, LoadDetails, StarAnswer } from '#lib/browse.js';
+  import type { StarMemory } from '#lib/star-memory.svelte.js';
 
   interface Props {
     /** The packages to show: this page's. */
@@ -40,6 +42,8 @@
      * but cannot be changed.
      */
     onStar?: ((entry: BrowseEntry, starred: boolean) => Promise<StarAnswer>) | undefined;
+    /** The stars the user changed, kept across searches: the page's own, unless given. */
+    memory?: StarMemory;
     /** The project open, which each package can be added to; none while none is open. */
     addTo?:
       | {
@@ -61,6 +65,7 @@
     addTo,
     starred = null,
     onStar,
+    memory = stars,
   }: Props = $props();
 
   /** The pages added as the list scrolled on, and the last of them. */
@@ -73,41 +78,31 @@
 
   /** Those starred of the pages added, as each said, for the user signed in. */
   const starredAdded = new SvelteSet<string>();
-  /** Each package's stars, and whether the user starred it, as changed here, over what the pages said. */
-  const changed = new SvelteMap<string, { count: number; starred: boolean }>();
 
-  /** A package's stars, and whether the user starred it: as changed here, else as its page said. */
-  function starOf(entry: BrowseEntry): { count: number; starred: boolean | null } {
-    const key = keyOf(entry);
-    return (
-      changed.get(key) ?? {
-        count: entry.stars,
-        starred: starred === null ? null : starred.includes(key) || starredAdded.has(key),
-      }
-    );
-  }
+  /** Whether the user starred a package, as its page says; null for someone not signed in. */
+  const pageStarred = (key: string): boolean | null =>
+    starred === null ? null : starred.includes(key) || starredAdded.has(key);
+
+  /** A package's stars, and whether the user starred it: with their own change, until the index counts it. */
+  const starOf = (entry: BrowseEntry) => memory.shown(keyOf(entry), entry.stars, pageStarred(keyOf(entry)));
 
   /**
-   * Gives a package the user's star, or takes it back: shown at once, then as the catalogue answers; as it was, if the
-   * catalogue could not.
+   * Gives a package the user's star, or takes it back: shown at once, and kept in its count until the index counts it;
+   * as it was, if the catalogue could not save it.
    * @param entry - The package
-   * @param before - Its stars, and whether the user starred it, as shown
    * @param save - Asks the catalogue
    */
   async function toggleStar(
     entry: BrowseEntry,
-    before: { readonly count: number; readonly starred: boolean },
     save: (entry: BrowseEntry, starred: boolean) => Promise<StarAnswer>,
   ): Promise<void> {
     const key = keyOf(entry);
-    const want = !before.starred;
-    changed.set(key, { count: Math.max(0, before.count + (want ? 1 : -1)), starred: want });
+    const change = memory.toggle(key, entry.stars, pageStarred(key) === true);
     try {
-      const answer = await save(entry, want);
-      changed.set(key, { count: answer.stars, starred: answer.starred });
+      await save(entry, change.starred);
       starFailed = false;
     } catch {
-      changed.set(key, before);
+      change.undo();
       starFailed = true;
     }
   }
@@ -118,6 +113,11 @@
   const shownEntries = $derived.by(() => {
     const keys = new Set(entries.map(keyOf));
     return [...entries, ...added.filter(entry => !keys.has(keyOf(entry)))];
+  });
+
+  // A change the index now counts, its page giving another count, is forgotten.
+  $effect(() => {
+    for (const entry of shownEntries) memory.settle(keyOf(entry), entry.stars);
   });
 
   /**
@@ -226,7 +226,7 @@
                 mine === null || save === undefined
                   ? undefined
                   : () => {
-                      void toggleStar(entry, { count: star.count, starred: mine }, save);
+                      void toggleStar(entry, save);
                     },
             }} />
         </li>
