@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -12,8 +13,22 @@ export interface PackageRelease {
 }
 
 /**
- * The directory of every package in the workspace: the applications under `apps/` and the libraries under `packages/`,
- * as git tracks them, so that a directory holding only what a tool generated is none.
+ * Whether a package is never released: private, as only the workspace uses it, such as the catalogue's internal
+ * contract, and with no release configuration. A private one with one, as an application, is released (its image and
+ * documentation); a public one must have one.
+ *
+ * @param dir - The package's directory
+ * @returns Whether it is never released
+ */
+function unreleased(dir: string): boolean {
+  const manifest = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8')) as { private?: boolean };
+  return manifest.private === true && !existsSync(resolve(dir, 'release.config.js'));
+}
+
+/**
+ * The directory of every package in the workspace that is released: the applications under `apps/` and the libraries
+ * under `packages/`, as git tracks them, so that a directory holding only what a tool generated is none; but not one
+ * that is never released ({@link unreleased}).
  */
 export const packageDirs: string[] = execFileSync(
   'git',
@@ -22,7 +37,8 @@ export const packageDirs: string[] = execFileSync(
 )
   .split('\n')
   .filter(path => path !== '')
-  .map(path => dirname(path));
+  .map(path => dirname(path))
+  .filter(dir => !unreleased(dir));
 
 /** Every workspace package with its release configuration. */
 export async function packageReleases(): Promise<PackageRelease[]> {
