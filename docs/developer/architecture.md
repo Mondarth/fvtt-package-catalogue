@@ -510,6 +510,7 @@ The catalogue's:
 | `LOG_LEVEL`    | no       | `debug`, `info` (the default), `warn` or `error`           |
 | `ACCOUNTS_URL` | yes      | The accounts' address on the deployment's network, for their internal API |
 | `ACCOUNTS_KEY` | yes      | The catalogue's key to the internal API: 32 characters or more |
+| `INTERNAL_API_KEYS` | no | The accounts' keys to the catalogue's own internal API, separated by commas, each 32 characters or more; unset, it is not there |
 | `ACCOUNTS_SITE_URL` | yes | The accounts' address as visitors reach it                 |
 | `MIGRATIONS_DIR` | no (worker) | Where the migrations are; `drizzle` by default      |
 
@@ -522,6 +523,8 @@ The accounts':
 | `AUTH_SECRET`  | yes      | Signs their cookies and encrypts providers' tokens: 32 characters or more |
 | `SITE_URL`     | yes      | Their address as visitors reach it                         |
 | `INTERNAL_API_KEYS` | yes | The other applications' keys to the internal API, separated by commas |
+| `CATALOGUE_URL` | yes | The catalogue's address on the deployment's network, for its internal API |
+| `CATALOGUE_KEY` | yes | The accounts' key to the catalogue's internal API: one of its `INTERNAL_API_KEYS` |
 | `COOKIE_DOMAIN` | no      | The domain the session cookie is set on, shared by every application's subdomain |
 | `APP_ORIGINS`  | no       | The other applications' origins, which visitors are sent back to once signed in |
 | `AUTH_<PROVIDER>_ID`, `AUTH_<PROVIDER>_SECRET` | no | A provider's app, for `GITHUB`, `GOOGLE`, `DISCORD` and `PATREON`; each is offered only with both |

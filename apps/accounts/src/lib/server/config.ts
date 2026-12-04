@@ -102,6 +102,12 @@ const list = z
       .filter(entry => entry !== ''),
   );
 
+/** The catalogue's address on the deployment's own network, such as `http://app:3000`, for its internal API. */
+export const CatalogueUrl = z.url({ protocol: /^https?$/ }).transform(url => url.replace(/\/+$/, ''));
+
+/** The accounts' key to the catalogue's internal API: one of its `INTERNAL_API_KEYS`. */
+export const CatalogueKey = z.string().min(32, 'CATALOGUE_KEY must be at least 32 characters');
+
 /**
  * The keys the other applications call the internal API with, separated by commas; at least one, several so that a
  * key can be rotated. Each at least 32 characters, long and random.

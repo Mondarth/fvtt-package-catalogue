@@ -13,12 +13,14 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/design-tokens/package.json packages/design-tokens/
 COPY packages/ui/package.json packages/ui/
 COPY packages/accounts-contract/package.json packages/accounts-contract/
+COPY packages/catalogue-internal-contract/package.json packages/catalogue-internal-contract/
 COPY apps/accounts/package.json apps/accounts/
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @mondarth/accounts...
 COPY tsconfig.base.json ./
 COPY packages/design-tokens packages/design-tokens
 COPY packages/ui packages/ui
 COPY packages/accounts-contract packages/accounts-contract
+COPY packages/catalogue-internal-contract packages/catalogue-internal-contract
 COPY apps/accounts apps/accounts
 # The install ran no scripts, so the design tokens' CSS, which the theme imports, is built here.
 RUN pnpm --filter @mondarth/design-tokens build
@@ -26,6 +28,7 @@ RUN pnpm --filter @mondarth/design-tokens build
 # satisfy the build; the server reads, and validates, the real values when it starts.
 RUN DATABASE_URL=postgres://build:build@localhost:5432/build AUTH_SECRET=build-only-placeholder-not-a-secret-0000 \
     SITE_URL=http://build.invalid INTERNAL_API_KEYS=build-only-placeholder-not-a-key-000000 \
+    CATALOGUE_URL=http://build.invalid CATALOGUE_KEY=build-only-placeholder-not-a-key-000000 \
     pnpm --filter @mondarth/accounts build
 
 # The runtime's package.json, written here so that the image's own stage runs nothing, and needs no emulation.

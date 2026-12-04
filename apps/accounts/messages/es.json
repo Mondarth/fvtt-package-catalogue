@@ -46,7 +46,7 @@
   "profile_none": "Ninguno",
   "sign_out": "Cerrar sesión",
   "delete_heading": "Eliminar tu perfil",
-  "delete_explanation": "Esto elimina tu perfil, los proveedores con los que inicias sesión y todas las sesiones, de una vez. Se conserva un hash unidireccional de tu dirección de correo y de tus cuentas de inicio de sesión, contra el abuso (consulta qué guardamos). No se puede deshacer.",
+  "delete_explanation": "Esto elimina tu perfil, los proveedores con los que inicias sesión y todas las sesiones, y, en el catálogo, tus filtros guardados, proyectos, estrellas y favoritos, de una vez. Se conserva un hash unidireccional de tu dirección de correo y de tus cuentas de inicio de sesión, contra el abuso (consulta qué guardamos). No se puede deshacer.",
   "delete_confirm": "Entiendo que esto no se puede deshacer",
   "delete_button": "Eliminar perfil",
   "delete_unconfirmed": "Marca la casilla para confirmar que quieres eliminar tu perfil.",
@@ -503,5 +503,6 @@
   "privacy_processor_patreon_what": "tu cuenta de Patreon, tus aportaciones y sus pagos, para tu membresía en el Patreon de Mondarth y su cobro.",
   "privacy_processor_stripe_what": "tus pagos de tiempo de suscripción, tu dirección de facturación y tus datos de pago, y los recibos y facturas que te envía, como comerciante registrado.",
   "privacy_processor_policy": "Su política de privacidad",
-  "footer_version": "Versión {version}"
+  "footer_version": "Versión {version}",
+  "delete_catalogue": "No se pudo borrar tu perfil ahora mismo: no se pudo contactar con el catálogo, que guarda tus filtros, proyectos, estrellas y favoritos. No se borró nada. Inténtalo de nuevo en un momento."
 }

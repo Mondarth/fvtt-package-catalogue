@@ -123,5 +123,5 @@ From the repository root:
 
 `pnpm build` needs each application's environment set, as SvelteKit validates it while it builds (see
 {ref}`environment`): the catalogue's `DATABASE_URL`, `API_KEYS`, `ACCOUNTS_URL`, `ACCOUNTS_SITE_URL` and `ACCOUNTS_KEY`,
-and the accounts' `DATABASE_URL`, `AUTH_SECRET`, `SITE_URL` and `INTERNAL_API_KEYS`. Each `.env` from its
+and the accounts' `DATABASE_URL`, `AUTH_SECRET`, `SITE_URL`, `INTERNAL_API_KEYS`, `CATALOGUE_URL` and `CATALOGUE_KEY`. Each `.env` from its
 `.env.example` does, for its own application.

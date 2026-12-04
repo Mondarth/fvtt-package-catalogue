@@ -274,6 +274,9 @@ importers:
       '@mondarth/accounts-contract':
         specifier: workspace:*
         version: link:../../packages/accounts-contract
+      '@mondarth/catalogue-internal-contract':
+        specifier: workspace:*
+        version: link:../../packages/catalogue-internal-contract
       '@mondarth/ui':
         specifier: workspace:*
         version: link:../../packages/ui

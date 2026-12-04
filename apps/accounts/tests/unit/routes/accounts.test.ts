@@ -190,6 +190,11 @@ describe('POST /profile/delete', () => {
     expect(response.headers.get('Location')).toBe('/profile?problem=stale');
   });
 
+  it('says the profile was kept when the catalogue, which keeps its data, could not be reached', async () => {
+    const response = await post('yes', () => Promise.resolve(answer({ code: 'CATALOGUE_UNAVAILABLE' }, 503)));
+    expect(response.headers.get('Location')).toBe('/profile?problem=catalogue');
+  });
+
   it('fails on any other refusal', async () => {
     for (const body of [{ code: 'USER_NOT_FOUND' }, {}]) {
       const error = await thrown(() => post('yes', () => Promise.resolve(answer(body, 400))));
@@ -414,6 +419,10 @@ describe('the profile page', () => {
       },
       problem: 'stale',
       saved: true,
+    });
+    // The catalogue unreachable as the profile was to be deleted.
+    await expect(loaded('http://catalogue.test/profile?problem=catalogue')).resolves.toMatchObject({
+      problem: 'catalogue',
     });
     await expect(
       loaded('http://catalogue.test/profile?problem=other', {

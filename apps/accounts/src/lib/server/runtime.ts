@@ -15,6 +15,8 @@ import {
   AUTH_PATREON_SECRET,
   AUTH_SECRET,
   AUTH_TEST_PROVIDER_URL,
+  CATALOGUE_KEY,
+  CATALOGUE_URL,
   COOKIE_DOMAIN,
   DATABASE_URL,
   INTERNAL_API_KEYS,
@@ -31,6 +33,7 @@ import {
   STRIPE_WEBHOOK_SECRET,
 } from '$app/env/private';
 import { internalApi } from '@mondarth/accounts-contract/server';
+import { httpCatalogue } from '@mondarth/catalogue-internal-contract/client';
 
 import { accessRecorder } from './accounts/access.js';
 import { auditStore } from './accounts/audit.js';
@@ -106,6 +109,8 @@ export const auth = createAuth({
   adminUserIds,
   audit,
   identities,
+  // A profile's catalogue data is deleted with it, over the catalogue's internal API.
+  catalogue: httpCatalogue({ url: CATALOGUE_URL, key: CATALOGUE_KEY }),
 });
 
 /** Patreon, if it is a way to be subscribed. */

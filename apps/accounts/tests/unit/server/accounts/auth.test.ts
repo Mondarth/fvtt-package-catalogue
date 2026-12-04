@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CatalogueUnavailable } from '@mondarth/catalogue-internal-contract/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   AUTH_PATH,
@@ -12,6 +13,7 @@ import { knownIdentitiesOf } from '../../../../src/lib/server/accounts/identitie
 import { accounts, knownIdentities, users } from '../../../../src/lib/server/accounts/schema.js';
 import { testDatabase } from '../../support/pglite.js';
 
+import type { CatalogueInternal } from '@mondarth/catalogue-internal-contract';
 import type { Database } from '../../../../src/lib/server/db/database.js';
 
 const SECRET = 'a-test-secret-a-test-secret-a-test-secret';
@@ -180,5 +182,38 @@ describe('createAuth', () => {
     await db.insert(accounts).values({ id: 'direct', providerId: 'discord', accountId: 'd1', userId: user.id });
     await auth.options.user.deleteUser.beforeDelete(user);
     expect(await kinds()).toEqual(['account', 'account', 'email']);
+  });
+
+  it("deletes a profile's catalogue data before the profile, and keeps the profile when the catalogue cannot be reached", async () => {
+    const identities = knownIdentitiesOf(db, SECRET);
+    const deleteUser = vi.fn<CatalogueInternal['deleteUser']>(() =>
+      Promise.resolve({ savedFilters: 1, projects: 0, stars: 2, favourites: 0 }),
+    );
+    const auth = createAuth({
+      db,
+      audit: auditStore(db),
+      secret: SECRET,
+      siteUrl: 'https://catalogue.test',
+      identities,
+      catalogue: { deleteUser },
+    });
+    const { internalAdapter } = await auth.$context;
+    const user = await internalAdapter.createUser(
+      { name: 'Gone', email: 'gone@example.test', emailVerified: true },
+      { method: 'oauth' },
+    );
+    await auth.options.user.deleteUser.beforeDelete(user);
+    expect(deleteUser).toHaveBeenCalledWith(user.id);
+
+    // The catalogue unreachable: nothing is done, and the deletion is refused, to be tried again.
+    const remembered = async () => (await db.select().from(knownIdentities)).length;
+    const before = await remembered();
+    deleteUser.mockRejectedValueOnce(new CatalogueUnavailable('The catalogue could not be asked'));
+    const refusal = await auth.options.user.deleteUser.beforeDelete(user).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(refusal).toMatchObject({ body: { code: 'CATALOGUE_UNAVAILABLE' } });
+    expect(await remembered()).toBe(before);
   });
 });

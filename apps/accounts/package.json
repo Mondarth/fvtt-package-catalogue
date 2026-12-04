@@ -38,6 +38,7 @@
     "@electric-sql/pglite": "^0.6.0",
     "@inlang/paraglide-js": "^3.2.2",
     "@mondarth/accounts-contract": "workspace:*",
+    "@mondarth/catalogue-internal-contract": "workspace:*",
     "@mondarth/ui": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@sveltejs/adapter-node": "^6.0.6",

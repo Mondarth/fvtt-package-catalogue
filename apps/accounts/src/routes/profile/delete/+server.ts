@@ -25,6 +25,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
   if (!response.ok) {
     const { code } = (await response.json()) as { code?: string };
     if (code === 'SESSION_EXPIRED') return redirectWithCookies('/profile?problem=stale', new Headers());
+    // The catalogue, which keeps data of theirs, could not be reached: nothing was deleted, to be tried again.
+    if (code === 'CATALOGUE_UNAVAILABLE') return redirectWithCookies('/profile?problem=catalogue', new Headers());
     error(502);
   }
   return redirectWithCookies('/', response.headers);

@@ -154,6 +154,8 @@ jobs:
           AUTH_SECRET: build-only-placeholder-not-a-secret-0000
           SITE_URL: http://build.invalid
           INTERNAL_API_KEYS: build-only-placeholder-not-a-key-000000
+          CATALOGUE_URL: http://build.invalid
+          CATALOGUE_KEY: build-only-placeholder-not-a-key-000000
           ACCOUNTS_URL: http://build.invalid
           ACCOUNTS_SITE_URL: http://build.invalid
           ACCOUNTS_KEY: build-only-placeholder-not-a-key-000000

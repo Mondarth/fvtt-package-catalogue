@@ -96,6 +96,11 @@ sign in at the accounts, and are sent back to the catalogue.
    `CATALOGUE_ACCOUNTS_KEY`
    : The catalogue's key to the accounts' internal API (`openssl rand -hex 32`).
 
+   `ACCOUNTS_CATALOGUE_KEY`
+   : The accounts' key to the catalogue's own internal API (`openssl rand -hex 32`), another than
+     `CATALOGUE_ACCOUNTS_KEY`: deleting a profile deletes the user's catalogue data with it, and a profile is kept, to
+     be deleted later, while the catalogue cannot be reached.
+
    `AUTH_SECRET`
    : Signs the accounts' cookies and encrypts what sign-in providers give (`openssl rand -hex 32`). Keep it secret, and
      keep it the same: changing it signs everyone out, the providers' tokens already stored can no longer be read, and
