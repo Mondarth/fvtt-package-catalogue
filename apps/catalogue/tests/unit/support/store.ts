@@ -34,6 +34,7 @@ export function mockStore(): { [K in keyof CatalogueStore]: ReturnType<typeof vi
     starredOf: vi.fn<CatalogueStore['starredOf']>().mockResolvedValue(new Set()),
     setStar: vi.fn<CatalogueStore['setStar']>().mockResolvedValue(0),
     favouritesOf: vi.fn<CatalogueStore['favouritesOf']>().mockResolvedValue([]),
+    userIdsWithData: vi.fn<CatalogueStore['userIdsWithData']>().mockResolvedValue([]),
     deleteUserData: vi
       .fn<CatalogueStore['deleteUserData']>()
       .mockResolvedValue({ savedFilters: 0, projects: 0, stars: 0, favourites: 0 }),

@@ -63,4 +63,14 @@ describe('drizzleStore, deleting a user', () => {
     await store.deleteUserData('user-ada');
     expect(await store.deleteUserData('user-ada')).toEqual(none);
   });
+
+  it('names every user it keeps anything of, once each', async () => {
+    expect(await store.userIdsWithData()).toEqual([]);
+    await everythingOf('user-ada');
+    await store.setStar('user-bob', DICE, true);
+    await store.setFavourite('user-cy', DICE, true);
+    await store.saveFilter('user-dee', { name: 'Dice', query: 'q=dice' });
+    await store.createProject('user-eve', { name: 'Saturday', base: BASE });
+    expect(await store.userIdsWithData()).toEqual(['user-ada', 'user-bob', 'user-cy', 'user-dee', 'user-eve']);
+  });
 });

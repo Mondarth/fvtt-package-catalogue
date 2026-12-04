@@ -192,6 +192,7 @@ describe('who may call what', () => {
       userOf,
       userOfSession: vi.fn<Accounts['userOfSession']>(() => Promise.resolve(undefined)),
       signOut: vi.fn<Accounts['signOut']>(() => Promise.resolve([])),
+      missingUsers: vi.fn<Accounts['missingUsers']>(() => Promise.resolve([])),
       used: vi.fn<Accounts['used']>(() => Promise.resolve()),
       // The catalogue's alone: it asks after no other service.
       entitlement: (user: ApiUser, service: string) =>

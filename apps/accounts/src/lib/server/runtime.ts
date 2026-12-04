@@ -167,6 +167,7 @@ export const internal = internalApi(
     entitlement: cachedEntitlements(subscribedBy(subscriptions, patreon), user => user.role === 'admin'),
     access,
     endSession: async headers => (await auth.api.signOut({ headers, asResponse: true })).headers.getSetCookie(),
+    existingUsers: ids => accounts.existingUserIds(ids),
   }),
   { keys: INTERNAL_API_KEYS },
 );

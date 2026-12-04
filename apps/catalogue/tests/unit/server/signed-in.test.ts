@@ -27,6 +27,7 @@ function accountsWith(
       entitlement: vi.fn(entitlement),
       used: vi.fn(),
       signOut: vi.fn(),
+      missingUsers: vi.fn(),
     } as Accounts,
     userOfSession,
   };

@@ -93,6 +93,17 @@ describe('LogLevel', () => {
 });
 
 describe('readConfig', () => {
+  it("reads the accounts' address and the catalogue's key to them, for the commands that ask them, none if unset", () => {
+    const key = 'k'.repeat(32);
+    expect(readConfig({ DATABASE_URL, ACCOUNTS_URL: 'http://accounts:3000/', ACCOUNTS_KEY: key })).toMatchObject({
+      ACCOUNTS_URL: 'http://accounts:3000',
+      ACCOUNTS_KEY: key,
+    });
+    const without = readConfig({ DATABASE_URL, ACCOUNTS_URL: '', ACCOUNTS_KEY: '' });
+    expect(without.ACCOUNTS_URL).toBeUndefined();
+    expect(without.ACCOUNTS_KEY).toBeUndefined();
+  });
+
   it("reads the worker's configuration, with defaults", () => {
     expect(readConfig({ DATABASE_URL })).toEqual({
       DATABASE_URL,

@@ -34,6 +34,8 @@ export interface LocalAccountsOptions {
   readonly access: Pick<AccessRecorder, 'seen' | 'record'>;
   /** Ends the session the cookies are for, giving the `Set-Cookie` headers that clear them: Better Auth's sign-out. */
   readonly endSession: (headers: Headers) => Promise<readonly string[]>;
+  /** Which of these users have profiles. */
+  readonly existingUsers: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
 }
 
 /**
@@ -42,7 +44,14 @@ export interface LocalAccountsOptions {
  * @param options - What they are served from
  * @returns The accounts
  */
-export function localAccounts({ sessionOf, isAdmin, entitlement, access, endSession }: LocalAccountsOptions): Accounts {
+export function localAccounts({
+  sessionOf,
+  isAdmin,
+  entitlement,
+  access,
+  endSession,
+  existingUsers,
+}: LocalAccountsOptions): Accounts {
   /** The user a session is for, as the accounts tell it. */
   async function userBy(headers: Headers): Promise<AccountUser | undefined> {
     const found = await sessionOf(headers);
@@ -67,6 +76,10 @@ export function localAccounts({ sessionOf, isAdmin, entitlement, access, endSess
       if (user.impersonated) return;
       if (user.sessionId !== undefined) await access.seen(user.id, user.sessionId, use);
       await access.record(user.id, use);
+    },
+    async missingUsers(userIds) {
+      const existing = await existingUsers(userIds);
+      return userIds.filter(id => !existing.has(id));
     },
     async signOut(cookie) {
       const headers = new Headers({ cookie });
