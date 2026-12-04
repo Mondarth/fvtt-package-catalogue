@@ -17,6 +17,8 @@ declare global {
       /** Who is asking the API, by their key or their user's token, on the API's requests. */
       caller?: ApiCaller;
       store: CatalogueStore;
+      /** The keys the accounts may call the internal API with; none, and it is not there. */
+      internalKeys: readonly string[];
       /** Makes plans from what was gathered for them: on threads of their own, off the main thread (`plan-pool.ts`). */
       planner: Planner;
       log: Logger;

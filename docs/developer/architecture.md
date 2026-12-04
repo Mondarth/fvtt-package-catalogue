@@ -19,6 +19,16 @@ libraries they share or publish under `packages/`. Each releases from the commit
   `httpAccounts`, an `Accounts` asking it, who and what kept a minute, failures thrown as `AccountsUnavailable`.
   Versioned and tagged, never published.
 
+`packages/catalogue-internal-contract` (`@mondarth/catalogue-internal-contract`, private, not published)
+: The contract of the catalogue's own internal API, the other way about: what the accounts may do to the catalogue's
+  data of a user, at `/internal/v1`, each call a POST of JSON with the accounts' key in `X-Internal-Key`, compared in
+  constant time. Its first call, `deleteUser`, deletes everything the catalogue keeps of a user (saved filters, projects
+  and their hypotheticals, stars, favourites) in one transaction (`store.deleteUserData`), saying how much of each, as
+  their account is deleted. `/client` is the accounts' (`httpCatalogue`, throwing `CatalogueUnavailable` should the
+  catalogue not answer); `/server` the catalogue's (`internalApi`), mounted at `routes/internal/[...path]` through
+  `lib/server/internal.ts`, with the keys of `INTERNAL_API_KEYS`, and not there without them. `/internal` is neither
+  the API nor the website (`isInternalPath`), so it is not localised.
+
 `packages/design-tokens` (`@mondarth/design-tokens`)
 : Mondarth's design decisions as design tokens, and the CSS built from them that every Mondarth website styles itself
   with: see {doc}`design-system`. Published to npm, for mondarth.com, which is not in this workspace.

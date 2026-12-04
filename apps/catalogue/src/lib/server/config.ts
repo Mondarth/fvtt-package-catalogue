@@ -73,6 +73,21 @@ export const AccountsKey = z.string().min(32, 'ACCOUNTS_KEY must be at least 32 
  * The accounts' address as visitors reach it, such as `https://accounts.example.org`: where they sign in, and where
  * the pages that moved there, such as the profile, are sent.
  */
+/**
+ * The keys the accounts may call the catalogue's internal API with, separated by commas, each at least 32 characters;
+ * several, so that a key can be rotated. None, unset, and the internal API is not there.
+ */
+export const InternalApiKeys = z
+  .string()
+  .optional()
+  .transform(value =>
+    (value ?? '')
+      .split(',')
+      .map(key => key.trim())
+      .filter(key => key !== ''),
+  )
+  .pipe(z.array(z.string().min(32, 'each internal API key must be at least 32 characters')));
+
 export const AccountsSiteUrl = z.url({ protocol: /^https?$/ }).transform(url => url.replace(/\/+$/, ''));
 
 /** A whole number above none, from the environment's text. */

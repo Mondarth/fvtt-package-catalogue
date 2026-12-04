@@ -2,6 +2,7 @@
  * The store: everything the API and the worker read and write. Routes and services see only this interface, never
  * Drizzle, so that the database can change behind it and tests can stand in for it.
  */
+import type { DeletedUserData } from '@mondarth/catalogue-internal-contract';
 import type {
   ConsistencyReport,
   CoreRelease,
@@ -132,6 +133,13 @@ export interface CatalogueStore {
    * @returns How many stars the package has now
    */
   setStar(userId: string, ref: PackageRef, starred: boolean): Promise<number>;
+  /**
+   * Deletes everything the catalogue keeps of a user, as their account is deleted: their saved filters, projects and
+   * hypotheticals, deleted ones too, stars and favourites, in one transaction.
+   *
+   * @returns How much of each was deleted: none, of a user it has nothing of
+   */
+  deleteUserData(userId: string): Promise<DeletedUserData>;
   /** The packages a user made favourites of, in the order made. */
   favouritesOf(userId: string): Promise<PackageRef[]>;
   /**

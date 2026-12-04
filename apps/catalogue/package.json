@@ -41,6 +41,7 @@
     "@electric-sql/pglite": "^0.6.0",
     "@inlang/paraglide-js": "^3.2.2",
     "@mondarth/accounts-contract": "workspace:*",
+    "@mondarth/catalogue-internal-contract": "workspace:*",
     "@mondarth/fvtt-package-catalogue-contract": "workspace:*",
     "@mondarth/fvtt-resolver": "^0.11.6",
     "@mondarth/ui": "workspace:*",

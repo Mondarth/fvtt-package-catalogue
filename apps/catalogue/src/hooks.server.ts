@@ -12,6 +12,7 @@ import {
   apiRatePerMinute,
   fetchGiven,
   http,
+  internalKeys,
   log,
   planner,
   store,
@@ -19,7 +20,17 @@ import {
 
 /** Request ids, logging, CORS and keys first; then what moved to the accounts, and the website's localisation. */
 export const handle = sequence(
-  createHandle({ store, planner, apiKeys, accounts, ratePerMinute: apiRatePerMinute, log, http, fetchGiven }),
+  createHandle({
+    store,
+    planner,
+    internalKeys,
+    apiKeys,
+    accounts,
+    ratePerMinute: apiRatePerMinute,
+    log,
+    http,
+    fetchGiven,
+  }),
   createMovedHandle({ accountsUrl, accountsSiteUrl: accountsSite }),
   handleI18n,
 );

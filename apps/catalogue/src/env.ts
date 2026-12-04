@@ -7,6 +7,7 @@ import {
   ApiKeys,
   ApiRatePerMinute,
   DatabaseUrl,
+  InternalApiKeys,
   LogLevel,
 } from '#lib/server/config.js';
 
@@ -31,6 +32,11 @@ export const variables = defineEnvVars({
   ACCOUNTS_KEY: {
     description: "The catalogue's key to the accounts' internal API: one of their INTERNAL_API_KEYS.",
     schema: AccountsKey,
+  },
+  INTERNAL_API_KEYS: {
+    description:
+      "The keys the accounts call the catalogue's internal API with, separated by commas, each at least 32 random characters; several, so that a key can be rotated. Unset, and the internal API is not there.",
+    schema: InternalApiKeys,
   },
   ACCOUNTS_SITE_URL: {
     description:
