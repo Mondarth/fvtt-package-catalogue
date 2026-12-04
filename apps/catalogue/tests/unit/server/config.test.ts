@@ -7,6 +7,7 @@ import {
   ApiKeys,
   ApiRatePerMinute,
   DatabaseUrl,
+  InternalApiKeys,
   LogLevel,
   readConfig,
 } from '../../../src/lib/server/config.js';
@@ -20,6 +21,17 @@ describe('DatabaseUrl', () => {
 
   it.each(['mysql://localhost/catalogue', 'catalogue'])('rejects %s', url => {
     expect(DatabaseUrl.safeParse(url).success).toBe(false);
+  });
+});
+
+describe('InternalApiKeys', () => {
+  it('reads the keys the accounts may call the internal API with, separated by commas, none if unset', () => {
+    const key = 'k'.repeat(32);
+    expect(InternalApiKeys.parse(`${key}, ${'j'.repeat(40)},`)).toEqual([key, 'j'.repeat(40)]);
+    expect(InternalApiKeys.parse(undefined)).toEqual([]);
+    expect(InternalApiKeys.parse('')).toEqual([]);
+    // A key short enough to guess is refused.
+    expect(InternalApiKeys.safeParse('short').success).toBe(false);
   });
 });
 

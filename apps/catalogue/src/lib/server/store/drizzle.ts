@@ -1065,6 +1065,31 @@ export function drizzleStore(db: Database): CatalogueStore {
       return counted?.stars ?? 0;
     },
 
+    async deleteUserData(userId) {
+      return db.transaction(async tx => {
+        // Each project's hypotheticals go with it (`onDelete: 'cascade'`).
+        const filters = await tx
+          .delete(savedFilters)
+          .where(eq(savedFilters.userId, userId))
+          .returning({ id: savedFilters.id });
+        const gone = await tx.delete(projects).where(eq(projects.userId, userId)).returning({ id: projects.id });
+        const stars = await tx
+          .delete(packageStars)
+          .where(eq(packageStars.userId, userId))
+          .returning({ type: packageStars.type });
+        const favourites = await tx
+          .delete(packageFavourites)
+          .where(eq(packageFavourites.userId, userId))
+          .returning({ type: packageFavourites.type });
+        return {
+          savedFilters: filters.length,
+          projects: gone.length,
+          stars: stars.length,
+          favourites: favourites.length,
+        };
+      });
+    },
+
     async favouritesOf(userId) {
       const rows = await db
         .select({ type: packageFavourites.type, packageId: packageFavourites.packageId })

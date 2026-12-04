@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isApiPath, isSitePath, isWebhookPath } from '../../../../src/lib/server/http/paths.js';
+import { isApiPath, isInternalPath, isSitePath, isWebhookPath } from '../../../../src/lib/server/http/paths.js';
 
 describe('paths', () => {
   it.each(['/api/v1', '/api/v1/status', '/api/v1/packages/module/x/releases', '/api/v2/lookup', '/api', '/api/v1beta'])(
@@ -27,5 +27,14 @@ describe('paths', () => {
     expect(isSitePath('/webhooks/stripe')).toBe(false);
     expect(isWebhookPath('/webhooks')).toBe(false);
     expect(isWebhookPath('/webhooksy/stripe')).toBe(false);
+  });
+
+  it("the internal API, the accounts', is neither the API nor the website", () => {
+    for (const path of ['/internal', '/internal/v1/delete-user', '/internal/v9/other']) {
+      expect(isInternalPath(path)).toBe(true);
+      expect(isApiPath(path)).toBe(false);
+      expect(isSitePath(path)).toBe(false);
+    }
+    expect(isInternalPath('/internals')).toBe(false);
   });
 });

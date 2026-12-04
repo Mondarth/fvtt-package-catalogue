@@ -355,6 +355,9 @@ importers:
       '@mondarth/accounts-contract':
         specifier: workspace:*
         version: link:../../packages/accounts-contract
+      '@mondarth/catalogue-internal-contract':
+        specifier: workspace:*
+        version: link:../../packages/catalogue-internal-contract
       '@mondarth/fvtt-package-catalogue-contract':
         specifier: workspace:*
         version: link:../../packages/catalogue-contract
@@ -477,6 +480,28 @@ importers:
       '@mondarth/fvtt-resolver':
         specifier: ^0.11.6
         version: 0.11.6
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
+      typescript:
+        specifier: npm:@typescript/typescript6@^6.0.2
+        version: '@typescript/typescript6@6.0.2'
+      typescript7:
+        specifier: npm:typescript@^7.0.2
+        version: typescript@7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-istanbul@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/catalogue-internal-contract:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
       '@types/node':
         specifier: ^24.19.4
         version: 24.19.4

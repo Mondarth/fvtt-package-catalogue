@@ -12,6 +12,7 @@ import {
   API_KEYS,
   API_RATE_PER_MINUTE,
   DATABASE_URL,
+  INTERNAL_API_KEYS,
   LOG_LEVEL,
 } from '$app/env/private';
 
@@ -66,6 +67,9 @@ export const http = () =>
     budget: { maxRequests: MAX_RECHECK_PACKAGES },
     userAgent,
   });
+
+/** The keys the accounts may call the catalogue's internal API with; none, and it is not there. */
+export const internalKeys: readonly string[] = INTERNAL_API_KEYS;
 
 /** The most API requests one key or user may make in a minute. */
 export const apiRatePerMinute: number = API_RATE_PER_MINUTE;
