@@ -22,6 +22,7 @@ const entry = (type: 'module' | 'system', id: string, title: string): BrowseEntr
   tags: [],
   premium: false,
   listed: true,
+  stars: 0,
   versions: ['1.0.0'],
 });
 

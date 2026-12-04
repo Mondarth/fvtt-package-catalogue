@@ -25,6 +25,8 @@ import {
 
 import {
   adminAuditLog,
+  packageFavourites,
+  packageStars,
   consistencyReports,
   coreReleases,
   crawlRequests,
@@ -905,7 +907,20 @@ export function drizzleStore(db: Database): CatalogueStore {
         .where(ofJoinedType(type));
       /* v8 ignore next -- an aggregate without GROUP BY always gives one row */
       if (row === undefined) throw new Error('The listing could not be counted');
-      return { count: row.count, changedAt: row.changedAt };
+      // The stars: given, the latest is later; taken back, there are fewer.
+      const [starred] = await db
+        .select({
+          total: count(),
+          latest: max(packageStars.starredAt),
+        })
+        .from(packageStars)
+        .where(type === undefined ? inArray(packageStars.type, ['module', 'system']) : eq(packageStars.type, type));
+      return {
+        count: row.count,
+        changedAt: row.changedAt,
+        /* v8 ignore next -- an aggregate without GROUP BY always gives one row */
+        stars: { total: starred?.total ?? 0, latest: starred?.latest ?? null },
+      };
     },
 
     async adminPackages({ search, visibility, set, limit, offset }) {
@@ -1016,6 +1031,62 @@ export function drizzleStore(db: Database): CatalogueStore {
           row.title === null ? [] : [[packageKey({ type: row.type, id: row.packageId }), row.title] as const],
         ),
       );
+    },
+
+    async starCounts() {
+      const rows = await db
+        .select({ type: packageStars.type, packageId: packageStars.packageId, stars: count() })
+        .from(packageStars)
+        .groupBy(packageStars.type, packageStars.packageId);
+      return new Map(rows.map(row => [packageKey({ type: row.type, id: row.packageId }), row.stars]));
+    },
+
+    async starredOf(userId, refs) {
+      if (refs.length === 0) return new Set();
+      const rows = await db
+        .select({ type: packageStars.type, packageId: packageStars.packageId })
+        .from(packageStars)
+        .where(
+          and(
+            eq(packageStars.userId, userId),
+            or(...refs.map(ref => and(eq(packageStars.type, ref.type), eq(packageStars.packageId, ref.id)))),
+          ),
+        );
+      return new Set(rows.map(row => packageKey({ type: row.type, id: row.packageId })));
+    },
+
+    async setStar(userId, ref, starred) {
+      const of = and(eq(packageStars.type, ref.type), eq(packageStars.packageId, ref.id));
+      if (starred)
+        await db.insert(packageStars).values({ userId, type: ref.type, packageId: ref.id }).onConflictDoNothing();
+      else await db.delete(packageStars).where(and(eq(packageStars.userId, userId), of));
+      const [counted] = await db.select({ stars: count() }).from(packageStars).where(of);
+      /* v8 ignore next -- a count without GROUP BY always gives one row */
+      return counted?.stars ?? 0;
+    },
+
+    async favouritesOf(userId) {
+      const rows = await db
+        .select({ type: packageFavourites.type, packageId: packageFavourites.packageId })
+        .from(packageFavourites)
+        .where(eq(packageFavourites.userId, userId))
+        .orderBy(asc(packageFavourites.favouritedAt), asc(packageFavourites.type), asc(packageFavourites.packageId));
+      return rows.map(row => ({ type: row.type, id: row.packageId }));
+    },
+
+    async setFavourite(userId, ref, favourite) {
+      if (favourite)
+        await db.insert(packageFavourites).values({ userId, type: ref.type, packageId: ref.id }).onConflictDoNothing();
+      else
+        await db
+          .delete(packageFavourites)
+          .where(
+            and(
+              eq(packageFavourites.userId, userId),
+              eq(packageFavourites.type, ref.type),
+              eq(packageFavourites.packageId, ref.id),
+            ),
+          );
     },
 
     async privateOf(refs) {

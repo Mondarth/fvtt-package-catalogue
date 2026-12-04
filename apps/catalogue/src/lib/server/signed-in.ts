@@ -54,7 +54,7 @@ export async function userBy(
  * @param log - Where a failure to ask is logged
  * @returns Where, or null if the accounts could not say
  */
-async function subscriptionOf(accounts: Accounts, user: AccountUser, log: Logger): Promise<Subscription> {
+export async function subscriptionOf(accounts: Accounts, user: AccountUser, log: Logger): Promise<Subscription> {
   try {
     const { entitled, paidUntil } = await accounts.entitlement(user, CATALOGUE_SERVICE);
     if (entitled) return 'active';

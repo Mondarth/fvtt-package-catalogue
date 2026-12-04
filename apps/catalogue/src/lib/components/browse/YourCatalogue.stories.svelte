@@ -5,6 +5,7 @@
   import { BASE } from '../../../../tests/support/project-samples.js';
   import YourCatalogue from './YourCatalogue.svelte';
 
+  import type { FavouritePackage } from '#lib/browse.js';
   import type { Project } from '#lib/projects.js';
 
   /**
@@ -44,6 +45,12 @@
       base: BASE,
       hypotheticals: [{ id: 11, name: 'Up to 14', setup: { ...BASE, core: '14.360' }, plan: null }],
     },
+  ];
+
+  /** A subscriber's favourites, in the order made. */
+  const FAVOURITES: FavouritePackage[] = [
+    { type: 'module', id: 'dice-so-nice', title: 'Dice So Nice!' },
+    { type: 'system', id: 'dnd5e', title: 'Dungeons & Dragons Fifth Edition' },
   ];
 
   const projectActions = {
@@ -256,4 +263,55 @@
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
     await expect(body.querySelector('[role="menu"]')).toBeNull();
     await userEvent.click(canvas.getByRole('treeitem', { name: /^Saturday table/ }).querySelector('.row') ?? body);
+  }} />
+
+<Story
+  name="A subscriber's favourites"
+  args={{
+    favourites: FAVOURITES,
+    onShowFavourite: fn(),
+    onRemoveFavourite: fn(),
+  }}
+  play={async ({ canvas, canvasElement, args }) => {
+    const body = canvasElement.ownerDocument.body;
+    // Listed under their own heading, in the order made.
+    const heading = canvas.getByRole('treeitem', { name: /^Favourites/ });
+    await expect(heading).toHaveAttribute('aria-expanded', 'true');
+    const dice = canvas.getByRole('treeitem', { name: /^Dice So Nice!/ });
+    await expect(canvas.getByRole('treeitem', { name: /^Dungeons & Dragons Fifth Edition/ })).toBeVisible();
+    await expect(await entriesOf(body, dice)).toEqual(['Show', 'Remove from favourites']);
+    // Shown, a search for it; removed, taken from them.
+    await choose(body, dice, 'Show');
+    await expect(args.onShowFavourite).toHaveBeenCalledWith(FAVOURITES[0]);
+    await choose(body, dice, 'Remove from favourites');
+    await expect(args.onRemoveFavourite).toHaveBeenCalledWith(FAVOURITES[0]);
+    // Selected, shown.
+    await userEvent.click(dice.querySelector('.row') ?? body);
+    await expect(args.onShowFavourite).toHaveBeenCalledTimes(2);
+  }} />
+
+<Story
+  name="No favourites yet"
+  args={{ favourites: [] }}
+  play={async ({ canvas }) => {
+    await expect(canvas.getByRole('treeitem', { name: /^Favourites/ })).toHaveTextContent('None yet');
+  }} />
+
+<Story
+  name="A lapsed subscriber's favourites"
+  args={{ subscription: 'lapsed', favourites: [{ type: 'module', id: 'dice-so-nice', title: 'Dice So Nice!' }] }}
+  play={async ({ canvas, canvasElement }) => {
+    // Kept, to show, but not changed.
+    const body = canvasElement.ownerDocument.body;
+    await expect(await entriesOf(body, canvas.getByRole('treeitem', { name: /^Dice So Nice!/ }))).toEqual([
+      'Show',
+      'Remove from favourites (disabled)',
+    ]);
+  }} />
+
+<Story
+  name="No subscription, no favourites"
+  args={{ subscription: 'none' }}
+  play={async ({ canvas }) => {
+    await expect(canvas.queryByRole('treeitem', { name: /^Favourites/ })).toBeNull();
   }} />

@@ -168,6 +168,8 @@ export const ListedPackage = z.object({
    * this field gives none.
    */
   listed: z.boolean().default(true),
+  /** How many users starred it on the catalogue's website; 0 where a catalogue before this field gives none. */
+  stars: z.number().int().nonnegative().default(0),
 });
 export type ListedPackage = z.infer<typeof ListedPackage>;
 

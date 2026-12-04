@@ -55,13 +55,17 @@ describe('the home page', () => {
             tags: ['dice'],
             premium: false,
             listed: true,
+            stars: 0,
             versions: ['5.2.1'],
           },
         ],
         total: 1,
         page: 1,
         pages: 1,
+        // Signed out: none starred.
+        starred: null,
       },
+      favourites: null,
       savedFilters: null,
       deletedFilters: null,
       projects: null,
@@ -100,6 +104,74 @@ describe('the home page, for someone signed in', () => {
     expect(store.deletedHypotheticals).toHaveBeenCalledWith('user-ada', expect.any(Date));
     expect(result).toMatchObject({ coreVersions: ['14.360', '13.351', '13.348'] });
   });
+
+  it('says which of the packages shown they starred', async () => {
+    const store = storeWithDice();
+    store.starredOf.mockResolvedValue(new Set(['module:dice-so-nice']));
+    const accounts = {
+      userOfSession: vi.fn<Accounts['userOfSession']>(() =>
+        Promise.resolve({ id: 'user-ada', handle: 'ada', nickname: null, role: 'user', impersonated: false }),
+      ),
+    } as unknown as Accounts;
+    const result = await load(
+      fakeEvent<PageServerLoadEvent>({ headers: { Cookie: 'session=c1' }, locals: { store, accounts } }),
+    );
+    expect(result).toMatchObject({ results: { starred: ['module:dice-so-nice'] } });
+    expect(store.starredOf).toHaveBeenCalledWith('user-ada', [{ type: 'module', id: 'dice-so-nice' }]);
+  });
+});
+
+/** Accounts that say Ada is signed in, and where she stands with the subscription. */
+function accountsFor(standing: 'active' | 'lapsed' | 'none') {
+  return {
+    userOfSession: vi.fn<Accounts['userOfSession']>(() =>
+      Promise.resolve({ id: 'user-ada', handle: 'ada', nickname: null, role: 'user', impersonated: false }),
+    ),
+    entitlement: vi.fn<Accounts['entitlement']>(() =>
+      Promise.resolve({
+        service: 'catalogue',
+        entitled: standing === 'active',
+        active: standing === 'active',
+        patreon: false,
+        paidUntil: standing === 'none' ? null : new Date('2026-12-31T00:00:00.000Z'),
+      }),
+    ),
+  } as unknown as Accounts;
+}
+
+describe('the home page, for a subscriber', () => {
+  const homeFor = (standing: 'active' | 'lapsed' | 'none', store = storeWithDice()) =>
+    load(
+      fakeEvent<PageServerLoadEvent>({
+        headers: { Cookie: 'session=c1' },
+        locals: { store, accounts: accountsFor(standing) },
+      }),
+    );
+
+  it('lists their favourites, those the catalogue shows, by title', async () => {
+    const store = storeWithDice();
+    store.favouritesOf.mockResolvedValue([
+      { type: 'module', id: 'dice-so-nice' },
+      // One the catalogue no longer shows is left out.
+      { type: 'module', id: 'gone' },
+    ]);
+    expect(await homeFor('active', store)).toMatchObject({
+      favourites: [{ type: 'module', id: 'dice-so-nice', title: 'Dice So Nice!' }],
+    });
+    expect(store.favouritesOf).toHaveBeenCalledWith('user-ada');
+  });
+
+  it('lists a lapsed subscriber’s favourites, to keep, but offers no more', async () => {
+    const store = storeWithDice();
+    store.favouritesOf.mockResolvedValue([{ type: 'module', id: 'dice-so-nice' }]);
+    expect(await homeFor('lapsed', store)).toMatchObject({ favourites: [{ id: 'dice-so-nice' }] });
+  });
+
+  it('has none for someone who never subscribed', async () => {
+    const store = storeWithDice();
+    expect(await homeFor('none', store)).toMatchObject({ favourites: null });
+    expect(store.favouritesOf).not.toHaveBeenCalled();
+  });
 });
 
 describe('GET /browse/results', () => {
@@ -110,7 +182,29 @@ describe('GET /browse/results', () => {
     });
     expect(response.headers.get('cache-control')).toBe('no-store');
     // One page of them, and so the first, however far past it the query asks.
-    expect(await response.json()).toMatchObject({ total: 1, page: 1, pages: 1, entries: [{ id: 'dice-so-nice' }] });
+    expect(await response.json()).toMatchObject({
+      total: 1,
+      page: 1,
+      pages: 1,
+      entries: [{ id: 'dice-so-nice' }],
+      starred: null,
+    });
+  });
+
+  it('says which of them the user signed in starred', async () => {
+    const store = storeWithDice();
+    store.starredOf.mockResolvedValue(new Set(['module:dice-so-nice']));
+    const accounts = {
+      userOfSession: vi.fn<Accounts['userOfSession']>(() =>
+        Promise.resolve({ id: 'user-ada', handle: 'ada', nickname: null, role: 'user', impersonated: false }),
+      ),
+    } as unknown as Accounts;
+    const response = await invoke(results, {
+      url: 'http://catalogue.test/browse/results?q=dice',
+      headers: { Cookie: 'session=c1' },
+      locals: { store, accounts },
+    });
+    expect(await response.json()).toMatchObject({ starred: ['module:dice-so-nice'] });
   });
 });
 

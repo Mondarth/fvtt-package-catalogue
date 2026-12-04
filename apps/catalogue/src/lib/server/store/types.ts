@@ -121,6 +121,24 @@ export interface CatalogueStore {
    * have one, whatever their visibility, as given, markup and all.
    */
   titlesOf(refs: readonly PackageRef[]): Promise<ReadonlyMap<string, string>>;
+  /** How many stars each package was given, by key: those with any. */
+  starCounts(): Promise<ReadonlyMap<string, number>>;
+  /** Which of these packages a user starred, by key. */
+  starredOf(userId: string, refs: readonly PackageRef[]): Promise<ReadonlySet<string>>;
+  /**
+   * Gives a package a user's star, or takes it back: one each, at most, so giving it again, or taking back none, changes
+   * nothing.
+   *
+   * @returns How many stars the package has now
+   */
+  setStar(userId: string, ref: PackageRef, starred: boolean): Promise<number>;
+  /** The packages a user made favourites of, in the order made. */
+  favouritesOf(userId: string): Promise<PackageRef[]>;
+  /**
+   * Makes a package one of a user's favourites, or takes it back: one each, at most, so making it again, or taking back
+   * none, changes nothing.
+   */
+  setFavourite(userId: string, ref: PackageRef, favourite: boolean): Promise<void>;
   /** Which of these packages are private, by key: to be answered as packages the catalogue does not know. */
   privateOf(refs: readonly PackageRef[]): Promise<ReadonlySet<string>>;
   /**
@@ -143,10 +161,15 @@ export interface CatalogueStore {
   adminAudit(query: { readonly subject?: string; readonly limit: number }): Promise<AdminAuditRow[]>;
   /**
    * What changes whenever the listing's answer may: how many public packages of the type there are, and when an entry of
-   * Foundry VTT's listing, what a package's own manifest gives of it, or a visibility set, last changed. A response made
-   * from the listing is the same while this is.
+   * Foundry VTT's listing, what a package's own manifest gives of it, or a visibility set, last changed; and the stars of
+   * the type's packages, how many in all and when the latest was given, which a star given or taken back changes. A
+   * response made from the listing is the same while this is.
    */
-  listingStamp(type?: ListingType): Promise<{ readonly count: number; readonly changedAt: Date | null }>;
+  listingStamp(type?: ListingType): Promise<{
+    readonly count: number;
+    readonly changedAt: Date | null;
+    readonly stars: { readonly total: number; readonly latest: Date | null };
+  }>;
   /**
    * Every release held of every package available, as the catalogue is browsed by: its version, the Foundry VTT
    * versions it declares, and the game systems it declares with theirs. Its other relationships are not given: they are

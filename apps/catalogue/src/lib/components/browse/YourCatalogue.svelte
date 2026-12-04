@@ -9,6 +9,10 @@
 
   A saved filter's menu applies it, as the filters' own Apply would, renames it, in place, or deletes it; the saved
   filters' own menu offers those deleted in the last day, to restore one, while there is one.
+
+  A subscriber's favourites, the packages they marked with a heart, are listed by title, in the order made: selecting
+  one, or its menu's Show, searches for it, and its menu takes it from their favourites; read-only, once their
+  subscription lapsed. Someone who never subscribed has none, and no such list.
 -->
 <script lang="ts">
   import { Notice, parentIds, Tree } from '@mondarth/ui';
@@ -18,7 +22,7 @@
   import { projectNodeId } from '#lib/projects.js';
 
   import type { MenuItem, TreeNode } from '@mondarth/ui';
-  import type { SavedFilter, Subscription } from '#lib/browse.js';
+  import type { FavouritePackage, SavedFilter, Subscription } from '#lib/browse.js';
   import type { Hypothetical, Project, ProjectActions } from '#lib/projects.js';
 
   interface Props {
@@ -48,6 +52,12 @@
     open?: string | null;
     /** What can be done with projects. */
     projectActions?: ProjectActions | undefined;
+    /** Their favourites, in the order made; none, and no list, for someone who never subscribed. */
+    favourites?: readonly FavouritePackage[] | null;
+    /** Shows a favourite: searches for it. */
+    onShowFavourite?: ((favourite: FavouritePackage) => void) | undefined;
+    /** Takes a favourite from their favourites. */
+    onRemoveFavourite?: ((favourite: FavouritePackage) => void) | undefined;
   }
 
   let {
@@ -64,10 +74,17 @@
     restorableHypotheticals = [],
     open = null,
     projectActions,
+    favourites = null,
+    onShowFavourite,
+    onRemoveFavourite,
   }: Props = $props();
 
   /** Whether projects can be changed: a subscriber's. */
   const editing = $derived(subscription === 'active' && projectActions !== undefined);
+
+  /** A favourite's node's id. */
+  const favouriteId = (favourite: FavouritePackage) => `favourite-${favourite.type}:${favourite.id}`;
+  const favouriteOf = (node: TreeNode) => favourites?.find(favourite => favouriteId(favourite) === node.id);
 
   /** A saved filter's node's id. */
   const nodeId = (filter: SavedFilter) => `filter-${String(filter.id)}`;
@@ -103,12 +120,22 @@
       ...(savedFilters.length === 0 && { detail: m.saved_filters_none() }),
       children: savedFilters.map(filter => ({ id: nodeId(filter), label: filter.name })),
     },
+    ...(favourites === null
+      ? []
+      : [
+          {
+            id: 'favourites',
+            label: m.favourites_heading(),
+            ...(favourites.length === 0 && { detail: m.favourites_none() }),
+            children: favourites.map(favourite => ({ id: favouriteId(favourite), label: favourite.title })),
+          },
+        ]),
   ]);
 
   let renaming: string | null = $state(null);
   // Open throughout, at first: both headings, even while empty, so that what is added shows, and every project's
   // hypotheticals.
-  let expanded = $state(['projects', 'saved-filters', ...parentIds(untrack(() => nodes))]);
+  let expanded = $state(['projects', 'saved-filters', 'favourites', ...parentIds(untrack(() => nodes))]);
 
   /** The node selected: the project, or hypothetical, open, or a saved filter just made. */
   let selected: string | null = $state(untrack(() => open));
@@ -227,6 +254,24 @@
       return [{ label: m.saved_filters_restore(), onSelect: onRestoreDeleted, disabled: restorable === 0 }];
     const found = projectOf(node);
     if (found !== undefined && projectActions !== undefined) return projectMenu(node, projectActions, found);
+    const favourite = favouriteOf(node);
+    if (favourite !== undefined)
+      return [
+        {
+          label: m.favourite_show(),
+          onSelect: () => {
+            onShowFavourite?.(favourite);
+          },
+        },
+        {
+          label: m.favourite_remove(),
+          onSelect: () => {
+            onRemoveFavourite?.(favourite);
+          },
+          // Theirs to change while subscribed.
+          disabled: subscription !== 'active',
+        },
+      ];
     const filter = filterOf(node);
     if (filter === undefined) return [];
     return [
@@ -259,6 +304,7 @@
   function menuLabel(node: TreeNode): string {
     if (node.id === 'saved-filters') return m.saved_filters_actions();
     if (node.id === 'projects') return m.projects_actions();
+    if (favouriteOf(node) !== undefined) return m.favourite_actions({ name: node.label });
     return projectOf(node) === undefined
       ? m.saved_filter_actions({ name: node.label })
       : m.project_actions({ name: node.label });
@@ -277,6 +323,8 @@
     onSelect={(node: TreeNode) => {
       const found = projectOf(node);
       if (found !== undefined) projectActions?.onOpen(found.project, found.hypothetical);
+      const favourite = favouriteOf(node);
+      if (favourite !== undefined) onShowFavourite?.(favourite);
     }}
     renameLabel={(node: TreeNode) =>
       projectOf(node) === undefined

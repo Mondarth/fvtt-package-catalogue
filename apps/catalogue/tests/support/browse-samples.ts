@@ -2,7 +2,7 @@
  * Sample packages for the browsing components' stories: shaped as the catalogue serves them, with what the real
  * listing has (its tags, systems that are many, and summaries both long and missing), not what any package declares.
  */
-import type { BrowseEntry, FilterOptions, LoadDetails, ReleaseDetails } from '../../src/lib/browse.js';
+import type { BrowseResults, BrowseEntry, FilterOptions, LoadDetails, ReleaseDetails } from '../../src/lib/browse.js';
 
 export const OPTIONS: FilterOptions = {
   generations: [14, 13, 12, 11, 10],
@@ -34,6 +34,7 @@ export const ENTRIES: readonly BrowseEntry[] = [
     tags: ['dice', 'visuals'],
     premium: false,
     listed: true,
+    stars: 412,
     versions: ['5.2.1', '5.2.0', '5.1.3', '5.0.4'],
   },
   {
@@ -45,6 +46,7 @@ export const ENTRIES: readonly BrowseEntry[] = [
     tags: ['sheets', 'zero-ai'],
     premium: false,
     listed: true,
+    stars: 87,
     versions: ['10.1.0', '10.0.2', '9.4.1'],
   },
   {
@@ -56,6 +58,7 @@ export const ENTRIES: readonly BrowseEntry[] = [
     tags: [],
     premium: false,
     listed: true,
+    stars: 1093,
     versions: ['5.2.4', '5.1.10', '4.4.4'],
   },
   {
@@ -67,6 +70,7 @@ export const ENTRIES: readonly BrowseEntry[] = [
     tags: ['automation', 'chat', 'tools'],
     premium: true,
     listed: true,
+    stars: 0,
     versions: ['13.0.2'],
   },
 ];
@@ -81,6 +85,7 @@ export const UNLISTED_ENTRY: BrowseEntry = {
   tags: [],
   premium: false,
   listed: false,
+  stars: 3,
   versions: ['0.16.0'],
 };
 
@@ -145,7 +150,7 @@ export const loadSample =
  * @param pages - How many pages there are
  * @returns The page
  */
-export const samplePage = (page: number, pages = 3) => ({
+export const samplePage = (page: number, pages = 3): BrowseResults => ({
   entries: ENTRIES.map(entry => ({
     ...entry,
     id: `${entry.id}-${String(page)}`,
@@ -154,4 +159,5 @@ export const samplePage = (page: number, pages = 3) => ({
   total: ENTRIES.length * pages,
   page,
   pages,
+  starred: null,
 });

@@ -13,6 +13,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -281,6 +282,42 @@ export const savedFilters = pgTable(
     deletedAt: timestamp({ withTimezone: true }),
   },
   table => [index().on(table.userId)],
+);
+
+/**
+ * A star a user gave a package, as the catalogue is browsed: one each, at most, which they may take back. A package's
+ * stars are how many users gave it one. The package is named as the catalogue names it, by type and ID, and needs no
+ * row of its own, as a package only listed has none.
+ */
+export const packageStars = pgTable(
+  'package_stars',
+  {
+    /** The user's id, as the accounts give it. */
+    userId: text().notNull(),
+    type: packageType().notNull(),
+    packageId: text().notNull(),
+    starredAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    primaryKey({ columns: [table.userId, table.type, table.packageId] }),
+    index().on(table.type, table.packageId),
+  ],
+);
+
+/**
+ * A package a subscriber made a favourite of, as the catalogue is browsed: one each, at most, which they may take back.
+ * Listed in their own part of the catalogue, in the order made.
+ */
+export const packageFavourites = pgTable(
+  'package_favourites',
+  {
+    /** The user's id, as the accounts give it. */
+    userId: text().notNull(),
+    type: packageType().notNull(),
+    packageId: text().notNull(),
+    favouritedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [primaryKey({ columns: [table.userId, table.type, table.packageId] })],
 );
 
 /**
