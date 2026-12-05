@@ -50,12 +50,7 @@ export const CATALOGUE_STORED: readonly CatalogueStoredItem[] = [
   },
   {
     id: 'stars',
-    columns: [
-      'package_stars.user_id',
-      'package_stars.type',
-      'package_stars.package_id',
-      'package_stars.starred_at',
-    ],
+    columns: ['package_stars.user_id', 'package_stars.type', 'package_stars.package_id', 'package_stars.starred_at'],
   },
   {
     id: 'favourites',
