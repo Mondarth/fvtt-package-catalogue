@@ -1,3 +1,9 @@
+## [@mondarth/accounts-v0.9.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.8.0...@mondarth/accounts-v0.9.0) (2026-12-05)
+
+### Features
+
+* **accounts:** say what the catalogue keeps of a user ([f338d41](https://github.com/Mondarth/fvtt-package-catalogue/commit/f338d41c6d96aeb77f6f0dbf2064f2755e7abbd0))
+
 ## [@mondarth/accounts-v0.8.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.7.1...@mondarth/accounts-v0.8.0) (2026-12-05)
 
 ### Features
