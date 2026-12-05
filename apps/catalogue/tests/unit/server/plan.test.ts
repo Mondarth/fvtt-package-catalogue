@@ -347,6 +347,43 @@ describe('a plan', () => {
     ]);
   });
 
+  // Regression: with the version asked after left out of the premises, a last sentence could say only what the one
+  // before had concluded: "So, Dungeons & Dragons Fifth Edition 5.1.10 cannot be used."
+  it('does not say again, as its own sentence, why the version asked after cannot be used', async () => {
+    // D&D 5e 5.2.4 needs Foundry VTT 14; 13.351 is pinned, so it goes back to 5.1.10.
+    const base: ProjectSetup = { core: '14.360', system: { id: 'dnd5e', version: '5.2.4' }, modules: [] };
+    const setup: ProjectSetup = { ...base, core: '13.351', pinned: ['core'], removed: [] };
+    const plan = await planHypothetical(catalogue(RELEASES, TITLES), base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    expect(plan.outcome.steps.find(step => step.key === 'system:dnd5e')).toMatchObject({
+      planned: '5.1.10',
+      older: true,
+      because: [
+        'Because D&D 5e 5.2.4 depends on Foundry VTT 14 or later and Foundry VTT 13.351 is pinned, D&D 5e 5.2.4 cannot be used.',
+      ],
+    });
+  });
+
+  // Regression: the version selector offers every build of Foundry VTT, but the resolver took only stable ones, so a
+  // project pinned to a testing build, such as 13.332, had no plan: "no version of Foundry VTT 13.332 is available".
+  it("plans for a build of Foundry VTT that is not stable, when it is the setup's, as EMMA does", async () => {
+    const store = catalogue(RELEASES, TITLES);
+    store.coreReleases.mockResolvedValue([
+      { version: '13.340', generation: 13, channel: 'testing' },
+      { version: '13.351', generation: 13, channel: 'stable' },
+      { version: '14.360', generation: 14, channel: 'stable' },
+    ]);
+    const base: ProjectSetup = { ...BASE, modules: [] };
+    const setup: ProjectSetup = { ...base, core: '13.340', pinned: ['core'], removed: [] };
+    const plan = await planHypothetical(store, base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    expect(plan.outcome.versions.core).toBe('13.340');
+    // Unpinned, the newest stable build is chosen, not another testing one.
+    const unpinned = await planHypothetical(store, base, { ...base, core: '13.340', pinned: [], removed: [] }, AT);
+    if (unpinned.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(unpinned.outcome)}`);
+    expect(unpinned.outcome.versions.core).not.toBe('13.340');
+  });
+
   it('says nothing holds a version back that goes back only to have newer versions of the rest', async () => {
     // Alpha 2, the newest, needs Beta 1 at most; Alpha 1 works with Beta 2, the base's. Beta listed first, the
     // resolver settles Alpha first, at its newest, and Beta goes back, though it could be kept.
