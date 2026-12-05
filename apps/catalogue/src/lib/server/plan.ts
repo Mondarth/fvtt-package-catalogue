@@ -22,7 +22,14 @@ import { plainText } from './browse.js';
 import { gatherUniverse } from './universe.js';
 
 import type { PackageRef } from '@mondarth/fvtt-package-catalogue-contract';
-import type { ExplanationMessages, PackageVersion, Release, Requirements, Universe } from '@mondarth/fvtt-resolver';
+import type {
+  ExplanationMessages,
+  PackageVersion,
+  Policy,
+  Release,
+  Requirements,
+  Universe,
+} from '@mondarth/fvtt-resolver';
 import type { Plan, PlanStep, ProjectSetup } from '../projects.js';
 import type { CatalogueStore } from './store/types.js';
 
@@ -31,6 +38,20 @@ import type { CatalogueStore } from './store/types.js';
  * not only preferred, as EMMA plans them, so that no plan takes a module made for other versions of the system it has.
  */
 export const PLAN_POLICY = { systemCompatibility: 'require' } as const;
+
+/**
+ * The policy for planning a setup: {@link PLAN_POLICY}, with the builds of Foundry VTT it may choose: the stable ones,
+ * and those of the setup's own build's channel, as EMMA allows the installed build's, so that a setup on a testing build
+ * can be planned, while one not on it is planned onto a stable build, not another testing one.
+ *
+ * @param universe - What may be chosen from
+ * @param core - The setup's build of Foundry VTT, if it has one
+ * @returns The policy
+ */
+export function planPolicy(universe: Pick<Universe, 'core'>, core: string | null): Partial<Policy> {
+  const channel = universe.core.find(build => build.version === core)?.channel ?? 'stable';
+  return { ...PLAN_POLICY, coreChannels: [...new Set(['stable' as const, channel])] };
+}
 
 /** Foundry VTT, as a plan names it. */
 export const CORE_TITLE = 'Foundry VTT';
@@ -208,6 +229,7 @@ export function whyNotMessages(messages: ExplanationMessages, asked: string): Ex
  */
 export function planFrom({ plannedAt, base, setup, universe, titles }: PlanInputs): Plan {
   const made = (outcome: Plan['outcome']): Plan => ({ plannedAt, base, setup, outcome });
+  const policy = planPolicy(universe, setup.core);
   const { system } = setup;
   const pinned = setup.pinned ?? [];
   const systemRef: PackageRef = { type: 'system', id: system.id };
@@ -229,7 +251,7 @@ export function planFrom({ plannedAt, base, setup, universe, titles }: PlanInput
   /** Why there is no setup, in the resolver's words, by the packages' titles, one sentence to a line. */
   const explanationOf = (failure: Parameters<typeof explain>[0], words = messages): string[] =>
     explanationText(explain(failure, words)).split('\n').filter(Boolean);
-  const resolution = resolve(universe, requirements, { policy: PLAN_POLICY });
+  const resolution = resolve(universe, requirements, { policy });
   if (!resolution.ok) {
     if ('needs' in resolution)
       return made({
@@ -316,11 +338,22 @@ export function planFrom({ plannedAt, base, setup, universe, titles }: PlanInput
     const having = resolve(
       universe,
       { ...requirements, pins: [...pins.filter(pin => pin.package !== key), { package: key, version }] },
-      { policy: PLAN_POLICY },
+      { policy },
     );
     if (having.ok || 'needs' in having) return [];
     const asked = messages.term(titleOf(key), messages.exactly(version));
-    return explanationOf(having.failure, whyNotMessages(messages, asked));
+    const lines = explanationOf(having.failure, whyNotMessages(messages, asked));
+    // With the version asked after left out of the premises, the last sentence may say only what the one before
+    // concluded: "So, it cannot be used." It is left out.
+    const failed = messages.forbidden(asked);
+    const restated = new Set([`So, ${failed}.`, messages.sentence(failed)]);
+    const kept: string[] = [];
+    let previous = '';
+    for (const line of lines) {
+      if (!(restated.has(line) && previous.endsWith(`${failed}.`))) kept.push(line);
+      previous = line;
+    }
+    return kept;
   };
   /** The newest version the catalogue knows of a package, but pre-releases, as a plan may choose it. */
   const newestOf = (key: string): string | undefined => {
