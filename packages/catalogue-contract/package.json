@@ -36,6 +36,7 @@
     "access": "public"
   },
   "scripts": {
+    "release": "semantic-release",
     "build": "tsc -p tsconfig.build.json",
     "prepare": "tsc -p tsconfig.build.json",
     "test": "vitest run --typecheck",

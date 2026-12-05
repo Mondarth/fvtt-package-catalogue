@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { packageReleases, pluginOptions } from './release-packages.js';
+import { allPackageDirs, packageReleases, pluginOptions } from './release-packages.js';
 
 /**
  * Each workspace package is released on its own (release.base.js): semantic-release runs in the
@@ -74,9 +74,23 @@ describe('the releases', () => {
     expect(new Set(outputs).size).toBe(outputs.length);
   });
 
-  it('run in every package, one at a time, from the release workflow', () => {
-    expect(rootManifest.scripts.release).toBe('pnpm --recursive --workspace-concurrency=1 exec semantic-release');
+  it('run in each package released, one at a time, from the release workflow', () => {
+    expect(rootManifest.scripts.release).toBe('pnpm --recursive --workspace-concurrency=1 run --if-present release');
+    expect(rootManifest.scripts['release:dry-run']).toBe(
+      'pnpm --recursive --workspace-concurrency=1 run --if-present release --dry-run --no-ci',
+    );
     expect(workflow.jobs.release?.steps?.map(step => step.run)).toContain('pnpm release');
+  });
+
+  // Regression: semantic-release ran in every package, and in the catalogue's internal contract, which has no
+  // configuration, it took its defaults: every commit in the repository, tagged v1.0.0, released on GitHub.
+  it('run only in a package with a release configuration, as its own release script', () => {
+    for (const dir of allPackageDirs) {
+      const { scripts } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+        scripts?: Record<string, string>;
+      };
+      expect(scripts?.release, dir).toBe(existsSync(join(dir, 'release.config.js')) ? 'semantic-release' : undefined);
+    }
   });
 
   it('wait for CI and the end-to-end tests', () => {
