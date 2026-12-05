@@ -1,3 +1,4 @@
+import { CATALOGUE_STORED } from '@mondarth/catalogue-internal-contract';
 import { render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 
@@ -21,7 +22,7 @@ describe('the "What we store" page', () => {
     render(Privacy);
     expect(screen.getByRole('heading', { level: 1, name: en.privacy_heading })).toBeInTheDocument();
     expect(screen.getByText(en.privacy_intro)).toBeInTheDocument();
-    expect(allRows()).toHaveLength(STORED.length);
+    expect(allRows()).toHaveLength(STORED.length + CATALOGUE_STORED.length);
 
     // Provided by the visitor: directly, through the provider they sign in with, and through their browser; then what
     // we create. Each a table of what, and what for.
@@ -55,6 +56,15 @@ describe('the "What we store" page', () => {
           .map(cell => cell.textContent),
       ).toEqual([en.privacy_column_what, en.privacy_column_why]);
     }
+    // What the catalogue keeps of them, apart.
+    const catalogue = screen.getByRole('region', { name: en.privacy_catalogue_heading });
+    expect(catalogue).toHaveTextContent(en.privacy_catalogue_intro);
+    expect(
+      within(catalogue)
+        .getAllByRole('row')
+        .slice(1)
+        .map(row => row.dataset.catalogueStored),
+    ).toEqual(CATALOGUE_STORED.map(item => item.id));
     const email = allRows().find(row => row.dataset.stored === 'email');
     expect(email).toHaveTextContent(en.privacy_email_what);
     expect(email).toHaveTextContent(en.privacy_email_why);
@@ -72,6 +82,12 @@ describe('the "What we store" page', () => {
       const row = rows.find(candidate => candidate.dataset.stored === id);
       expect(row, id).toHaveTextContent(messages[`privacy_${id}_what`] ?? `no privacy_${id}_what`);
       expect(row, id).toHaveTextContent(messages[`privacy_${id}_why`] ?? `no privacy_${id}_why`);
+    }
+    for (const { id } of CATALOGUE_STORED) {
+      const row = rows.find(candidate => candidate.dataset.catalogueStored === id);
+      const key = `privacy_catalogue_${id}`;
+      expect(row, id).toHaveTextContent(messages[`${key}_what`] ?? `no ${key}_what`);
+      expect(row, id).toHaveTextContent(messages[`${key}_why`] ?? `no ${key}_why`);
     }
   });
 

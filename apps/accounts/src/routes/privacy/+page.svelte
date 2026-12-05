@@ -1,7 +1,8 @@
 <!--
   What we store: everything signing in keeps, and what it is used for, row by row as `#lib/stored.js` lists it, so that
   it says what the accounts' tables hold; in a table for each place it comes from: what the visitor provides (directly,
-  through the provider they sign in with, or through their browser), and what we create. A page meant to be read, at a
+  through the provider they sign in with, or through their browser), and what we create; and what the catalogue keeps
+  of them, as `CATALOGUE_STORED` lists it, which the catalogue's tests hold to its tables. A page meant to be read, at a
   readable width.
 -->
 <script lang="ts">
@@ -10,6 +11,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import { PROCESSORS } from '#lib/processors.js';
   import { STORED } from '#lib/stored.js';
+  import { CATALOGUE_STORED } from '@mondarth/catalogue-internal-contract';
 
   import type { StoredFrom, StoredItem } from '#lib/stored.js';
 
@@ -40,6 +42,16 @@
     patreon: { what: m.privacy_patreon_what, why: m.privacy_patreon_why },
     pending: { what: m.privacy_pending_what, why: m.privacy_pending_why },
     times: { what: m.privacy_times_what, why: m.privacy_times_why },
+  };
+
+  /** The catalogue's rows' messages, by their ids in `CATALOGUE_STORED`. */
+  const CATALOGUE_ROWS: Record<string, { what: () => string; why: () => string }> = {
+    saved_filters: { what: m.privacy_catalogue_saved_filters_what, why: m.privacy_catalogue_saved_filters_why },
+    projects: { what: m.privacy_catalogue_projects_what, why: m.privacy_catalogue_projects_why },
+    hypotheticals: { what: m.privacy_catalogue_hypotheticals_what, why: m.privacy_catalogue_hypotheticals_why },
+    stars: { what: m.privacy_catalogue_stars_what, why: m.privacy_catalogue_stars_why },
+    favourites: { what: m.privacy_catalogue_favourites_what, why: m.privacy_catalogue_favourites_why },
+    admin_audit: { what: m.privacy_catalogue_admin_audit_what, why: m.privacy_catalogue_admin_audit_why },
   };
 
   /** What each payment processor keeps, by its id in `PROCESSORS`. */
@@ -101,6 +113,28 @@
   <section aria-labelledby="created" data-stored-from="us">
     <h2 id="created">{m.privacy_created_heading()}</h2>
     {@render stored(m.privacy_created_heading(), from('us'))}
+  </section>
+
+  <section aria-labelledby="catalogue" data-stored-from="catalogue">
+    <h2 id="catalogue">{m.privacy_catalogue_heading()}</h2>
+    <p>{m.privacy_catalogue_intro()}</p>
+    <Table caption={m.privacy_catalogue_heading()} hideCaption>
+      <thead>
+        <tr>
+          <th scope="col">{m.privacy_column_what()}</th>
+          <th scope="col">{m.privacy_column_why()}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each CATALOGUE_STORED as item (item.id)}
+          {@const row = CATALOGUE_ROWS[item.id]}
+          <tr data-catalogue-stored={item.id}>
+            <th scope="row">{row?.what()}</th>
+            <td>{row?.why()}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </Table>
   </section>
 
   <section aria-labelledby="payments">
