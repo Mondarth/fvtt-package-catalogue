@@ -1,3 +1,11 @@
+## [@mondarth/fvtt-package-catalogue-v0.22.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.21.0...@mondarth/fvtt-package-catalogue-v0.22.0) (2026-12-05)
+
+### Features
+
+* **accounts:** delete a profile's catalogue data with it ([f2f1155](https://github.com/Mondarth/fvtt-package-catalogue/commit/f2f115580687556d9889ee1801a5aa9be97ff0e7)), closes [#231](https://github.com/Mondarth/fvtt-package-catalogue/issues/231)
+* **catalogue:** add an internal API to delete a user's data ([bf36c23](https://github.com/Mondarth/fvtt-package-catalogue/commit/bf36c23be6b79c3798390742edd871dab9dbdd1e))
+* **catalogue:** forget the data of users deleted before [#232](https://github.com/Mondarth/fvtt-package-catalogue/issues/232) ([7e0fefe](https://github.com/Mondarth/fvtt-package-catalogue/commit/7e0fefe1508185e536a861793c782aaf89d606f2))
+
 ## [@mondarth/fvtt-package-catalogue-v0.21.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.20.1...@mondarth/fvtt-package-catalogue-v0.21.0) (2026-12-04)
 
 ### Features
