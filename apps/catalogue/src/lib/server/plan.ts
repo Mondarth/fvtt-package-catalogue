@@ -7,22 +7,21 @@
  * why; where the answer depends on releases whose manifests the catalogue has not read, it is pending until it has.
  */
 import { packageKey } from '@mondarth/fvtt-package-catalogue-contract';
-import {
-  CORE,
-  englishMessages,
-  explain,
-  explanationText,
-  foundryOrder,
-  looksLikePrerelease,
-  resolve,
-} from '@mondarth/fvtt-resolver';
+import { CORE, englishMessages, explain, foundryOrder, looksLikePrerelease, resolve } from '@mondarth/fvtt-resolver';
 
 import { PIN_CORE, PIN_SYSTEM, pinModule } from '../projects.js';
 import { plainText } from './browse.js';
 import { gatherUniverse } from './universe.js';
 
 import type { PackageRef } from '@mondarth/fvtt-package-catalogue-contract';
-import type { PackageVersion, Release, Requirements, Universe } from '@mondarth/fvtt-resolver';
+import type {
+  ExplanationLine,
+  ExplanationMessages,
+  PackageVersion,
+  Release,
+  Requirements,
+  Universe,
+} from '@mondarth/fvtt-resolver';
 import type { Plan, PlanStep, ProjectSetup } from '../projects.js';
 import type { CatalogueStore } from './store/types.js';
 
@@ -161,6 +160,71 @@ export async function planHypothetical(
 }
 
 /**
+ * The resolver's words, for a plan: the game system a setup has is the world's, and so said.
+ *
+ * @param name - A package's title, by its key
+ * @returns The words
+ */
+export function planMessages(name: (key: string) => string): ExplanationMessages {
+  return { ...englishMessages, name, worldSystem: system => `the world’s system is ${system}` };
+}
+
+/**
+ * The words for why a version cannot be had, which the planner asks by pinning it, and having the resolver explain why
+ * no setup has it: it is the version asked after, not one pinned, so it is no premise, and the conclusion is that it
+ * cannot be used, not that the requirements cannot be met.
+ *
+ * @param messages - The plan's words
+ * @param asked - The version asked after, as the resolver writes it: its package's title and the version
+ * @returns The words
+ */
+export function whyNotMessages(messages: ExplanationMessages, asked: string): ExplanationMessages {
+  // Where it is neither left out as a premise nor the conclusion, it is said to be wanted, as it is.
+  const wanted = `${asked} is wanted`;
+  const failed = messages.forbidden(asked);
+  /** The premises, but that the version asked after is wanted. */
+  const premises = (...given: string[]) => given.filter(premise => premise !== wanted);
+  return {
+    ...messages,
+    pin: on => (on === asked ? wanted : messages.pin(on)),
+    failed,
+    because: (a, b, conclusion) => {
+      const [one, two] = premises(a, b);
+      if (one === undefined) return messages.sentence(conclusion);
+      return two === undefined ? `Because ${one}, ${conclusion}.` : messages.because(one, two, conclusion);
+    },
+    andBecause: (a, conclusion, so) => {
+      const [one] = premises(a);
+      if (one !== undefined) return messages.andBecause(one, conclusion, so);
+      return so ? `So, ${conclusion}.` : messages.sentence(conclusion);
+    },
+    andBecauseBoth: (a, b, conclusion, so) => {
+      const [one, two] = premises(a, b);
+      if (one === undefined) return so ? `So, ${conclusion}.` : messages.sentence(conclusion);
+      return two === undefined
+        ? messages.andBecause(one, conclusion, so)
+        : messages.andBecauseBoth(one, two, conclusion, so);
+    },
+  };
+}
+
+/**
+ * An explanation's sentences, one to a line, each numbered only where a later one refers back to it: the resolver
+ * numbers its conclusion whether or not one does.
+ *
+ * @param lines - The explanation
+ * @param messages - Its words, for how a sentence refers back to another
+ * @returns The sentences
+ */
+export function explanationLines(lines: readonly ExplanationLine[], messages: ExplanationMessages): string[] {
+  return lines.map(({ text, number }, at) => {
+    if (number === undefined) return text;
+    const marker = messages.see('', number);
+    return lines.slice(at + 1).some(later => later.text.includes(marker)) ? `${text}${marker}` : text;
+  });
+}
+
+/**
  * Makes a plan from what was gathered, the resolver's work alone: no catalogue, no I/O. It takes as long as resolving
  * takes, which may be long, so the server runs it on a thread of its own.
  *
@@ -186,10 +250,10 @@ export function planFrom({ plannedAt, base, setup, universe, titles }: PlanInput
     require: [systemRef, ...moduleRefs].map(ref => ({ package: packageKey(ref) })),
     pins,
   };
-  const messages = { ...englishMessages, name: titleOf };
+  const messages = planMessages(titleOf);
   /** Why there is no setup, in the resolver's words, by the packages' titles, one sentence to a line. */
-  const explanationOf = (failure: Parameters<typeof explain>[0]): string[] =>
-    explanationText(explain(failure, messages)).split('\n').filter(Boolean);
+  const explanationOf = (failure: Parameters<typeof explain>[0], words = messages): string[] =>
+    explanationLines(explain(failure, words), words);
   const resolution = resolve(universe, requirements, { policy: PLAN_POLICY });
   if (!resolution.ok) {
     if ('needs' in resolution)
@@ -267,7 +331,8 @@ export function planFrom({ plannedAt, base, setup, universe, titles }: PlanInput
   }
 
   /**
-   * Why a version cannot be had, with the rest, as the resolver explains a setup with it pinned too: none if it can.
+   * Why a version cannot be had, with the rest, as the resolver explains a setup with it pinned too, in words that ask
+   * after it rather than pin it (`whyNotMessages`): none if it can.
    * @param key - The package
    * @param version - The version
    * @returns Why, one sentence to a line
@@ -278,7 +343,9 @@ export function planFrom({ plannedAt, base, setup, universe, titles }: PlanInput
       { ...requirements, pins: [...pins.filter(pin => pin.package !== key), { package: key, version }] },
       { policy: PLAN_POLICY },
     );
-    return having.ok || 'needs' in having ? [] : explanationOf(having.failure);
+    if (having.ok || 'needs' in having) return [];
+    const asked = messages.term(titleOf(key), messages.exactly(version));
+    return explanationOf(having.failure, whyNotMessages(messages, asked));
   };
   /** The newest version the catalogue knows of a package, but pre-releases, as a plan may choose it. */
   const newestOf = (key: string): string | undefined => {
