@@ -1,3 +1,15 @@
+## [@mondarth/accounts-v0.8.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.7.1...@mondarth/accounts-v0.8.0) (2026-12-05)
+
+### Features
+
+* **accounts:** delete a profile's catalogue data with it ([f2f1155](https://github.com/Mondarth/fvtt-package-catalogue/commit/f2f115580687556d9889ee1801a5aa9be97ff0e7)), closes [#231](https://github.com/Mondarth/fvtt-package-catalogue/issues/231)
+* **catalogue:** forget the data of users deleted before [#232](https://github.com/Mondarth/fvtt-package-catalogue/issues/232) ([7e0fefe](https://github.com/Mondarth/fvtt-package-catalogue/commit/7e0fefe1508185e536a861793c782aaf89d606f2))
+
+### Build System
+
+* **deps-dev:** Bump better-auth from 1.7.28 to 1.7.29 ([fc44022](https://github.com/Mondarth/fvtt-package-catalogue/commit/fc44022b2e7b60746f76131a23be90173949cc27))
+* **deps-dev:** Bump vite from 8.3.8 to 8.4.0 in the vite group ([f4ea9b8](https://github.com/Mondarth/fvtt-package-catalogue/commit/f4ea9b889bed302ce9b15e93e8c87b9a964da70b))
+
 ## [@mondarth/accounts-v0.7.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.7.0...@mondarth/accounts-v0.7.1) (2026-12-01)
 
 ### Bug Fixes
