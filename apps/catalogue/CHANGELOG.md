@@ -1,3 +1,15 @@
+## [@mondarth/fvtt-package-catalogue-v0.22.2](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.22.1...@mondarth/fvtt-package-catalogue-v0.22.2) (2026-12-05)
+
+### Bug Fixes
+
+* **catalogue:** plan for a build of Foundry VTT that is not stable ([25ae6c8](https://github.com/Mondarth/fvtt-package-catalogue/commit/25ae6c826636cfd351c7b53fb205bd9aac160ca4))
+
+### Build System
+
+* **deps-dev:** Bump postgres from 4.1.1 to 4.2.0 in the database group ([5dac961](https://github.com/Mondarth/fvtt-package-catalogue/commit/5dac96194b828d2b9024d4bc001c631506dce36c))
+* **deps-dev:** Bump the svelte group with 2 updates ([0f6cf47](https://github.com/Mondarth/fvtt-package-catalogue/commit/0f6cf47c627fd81194a2c7f274e9415d84ec2471))
+* **deps-dev:** Bump vite from 8.4.0 to 8.4.1 in the vite group ([a7fe60d](https://github.com/Mondarth/fvtt-package-catalogue/commit/a7fe60d5d3bcda3027f0f41b0bfd58211c4b7877))
+
 ## [@mondarth/fvtt-package-catalogue-v0.22.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.22.0...@mondarth/fvtt-package-catalogue-v0.22.1) (2026-12-05)
 
 ### Bug Fixes
