@@ -1,3 +1,9 @@
+## [@mondarth/fvtt-package-catalogue-contract-v0.9.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-contract-v0.9.0...@mondarth/fvtt-package-catalogue-contract-v0.9.1) (2026-12-05)
+
+### Build System
+
+* **deps:** take resolver 0.11.7, and its wording for the catalogue's ([6363de8](https://github.com/Mondarth/fvtt-package-catalogue/commit/6363de84cd84eb331e10275a31d55ea9205b7252)), closes [#169](https://github.com/Mondarth/fvtt-package-catalogue/issues/169) [#239](https://github.com/Mondarth/fvtt-package-catalogue/issues/239)
+
 ## [@mondarth/fvtt-package-catalogue-contract-v0.9.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-contract-v0.8.1...@mondarth/fvtt-package-catalogue-contract-v0.9.0) (2026-12-04)
 
 ### Features
