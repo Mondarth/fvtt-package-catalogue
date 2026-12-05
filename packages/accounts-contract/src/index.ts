@@ -38,6 +38,11 @@ export const INTERNAL_PATHS = {
   use: `${INTERNAL_API_ROOT}/use`,
   /** Signing out of the website by its cookies: {@link signOutRequest}, answered by {@link signOutResponse}. */
   signOut: `${INTERNAL_API_ROOT}/sign-out`,
+  /**
+   * Which of these users there are not, as their profiles were deleted: {@link missingUsersRequest}, answered by
+   * {@link missingUsersResponse}.
+   */
+  missingUsers: `${INTERNAL_API_ROOT}/missing-users`,
 } as const;
 
 /** A time, sent as an ISO 8601 string with its offset, read as a `Date`, and written back as one. */
@@ -129,6 +134,20 @@ export const signOutRequest = z.object({ cookie: z.string() });
  */
 export const signOutResponse = z.object({ setCookies: z.array(z.string()) });
 
+/** The most users {@link Accounts.missingUsers} is asked of at once. */
+export const MOST_USERS_ASKED = 1000;
+
+/** Users, by their ids, as an application keeps them. */
+export const missingUsersRequest = z.object({
+  userIds: z.array(z.string().min(1).max(200)).min(1).max(MOST_USERS_ASKED),
+});
+
+/**
+ * Those of the users asked of that no profile has: deleted, or never made. Named, rather than those that are, so that
+ * an answer of none can never be taken for every user gone.
+ */
+export const missingUsersResponse = z.object({ missing: z.array(z.string()) });
+
 /** The accounts, as an application uses them. */
 export interface Accounts {
   /** The user a token is for, if it is a session's that has not ended. */
@@ -147,4 +166,9 @@ export interface Accounts {
    * `Set-Cookie` headers that clear its cookies, for the application to send on its response.
    */
   signOut(cookie: string): Promise<readonly string[]>;
+  /**
+   * Which of these users there are not: those whose profiles were deleted, or never made, so that an application may
+   * delete what it keeps of them. At most {@link MOST_USERS_ASKED} at once.
+   */
+  missingUsers(userIds: readonly string[]): Promise<string[]>;
 }

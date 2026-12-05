@@ -140,6 +140,8 @@ export interface CatalogueStore {
    * @returns How much of each was deleted: none, of a user it has nothing of
    */
   deleteUserData(userId: string): Promise<DeletedUserData>;
+  /** Every user the catalogue keeps anything of, once each, in order: their saved filters, projects, stars or favourites. */
+  userIdsWithData(): Promise<string[]>;
   /** The packages a user made favourites of, in the order made. */
   favouritesOf(userId: string): Promise<PackageRef[]>;
   /**

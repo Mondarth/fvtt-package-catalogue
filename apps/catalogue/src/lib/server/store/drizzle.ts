@@ -22,6 +22,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
+import { union } from 'drizzle-orm/pg-core';
 
 import {
   adminAuditLog,
@@ -1088,6 +1089,16 @@ export function drizzleStore(db: Database): CatalogueStore {
           favourites: favourites.length,
         };
       });
+    },
+
+    async userIdsWithData() {
+      const rows = await union(
+        db.select({ userId: savedFilters.userId }).from(savedFilters),
+        db.select({ userId: projects.userId }).from(projects),
+        db.select({ userId: packageStars.userId }).from(packageStars),
+        db.select({ userId: packageFavourites.userId }).from(packageFavourites),
+      );
+      return rows.map(row => row.userId).sort();
     },
 
     async favouritesOf(userId) {

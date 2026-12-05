@@ -64,6 +64,13 @@ describe('linkedProviders', () => {
   });
 });
 
+describe('existingUserIds', () => {
+  it('says which of these ids a profile has', async () => {
+    expect(await accountsStore(db).existingUserIds(['u1', 'gone', 'u2'])).toEqual(new Set(['u1', 'u2']));
+    expect(await accountsStore(db).existingUserIds([])).toEqual(new Set());
+  });
+});
+
 describe('listUsers', () => {
   beforeEach(async () => {
     await db

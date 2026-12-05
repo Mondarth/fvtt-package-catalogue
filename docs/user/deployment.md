@@ -397,6 +397,21 @@ does: with resolver 0.9, premium packages' versions get a manifest URL of their 
 So does the release with resolver 0.9.1, which reads tags such as Pathfinder's `pf2e-8.6.1` as `8.6.1`: a recrawl saves
 those versions afresh, and removes the ones an older resolver misread, such as `2e-8.6.1`, which could never be loaded.
 
+## Forgetting deleted users' catalogue data
+
+Deleting a profile deletes the user's catalogue data with it: saved filters, projects, stars and favourites. Profiles
+deleted before that left theirs behind. To find and delete it, once, after upgrading to the release that brings
+`ACCOUNTS_CATALOGUE_KEY` (see [Setting up](#setting-up)), run in the catalogue's server's container, which reaches the
+accounts:
+
+```sh
+docker compose exec app node build/worker/main.js forget-deleted-users
+```
+
+It says how many users the catalogue keeps anything of, and which of them the accounts say no longer exist, deleting
+nothing. If that list is what you expect, run it again with `--apply` to delete their data. It deletes only the users
+the accounts name as gone: should the accounts not be reached, it stops, having deleted nothing.
+
 ## Moving the accounts out of the catalogue
 
 Up to catalogue 0.11, signing in, profiles, subscriptions and payments were the catalogue's, in its database. From the
