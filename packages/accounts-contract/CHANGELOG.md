@@ -1,3 +1,9 @@
+## [@mondarth/accounts-contract-v1.2.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-contract-v1.1.0...@mondarth/accounts-contract-v1.2.0) (2026-12-05)
+
+### Features
+
+* **accounts-contract:** ask which users there are not ([372f75d](https://github.com/Mondarth/fvtt-package-catalogue/commit/372f75d685236ec326be615b514ea0a14187fc51))
+
 ## [@mondarth/accounts-contract-v1.1.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-contract-v1.0.0...@mondarth/accounts-contract-v1.1.0) (2026-12-01)
 
 ### Features
