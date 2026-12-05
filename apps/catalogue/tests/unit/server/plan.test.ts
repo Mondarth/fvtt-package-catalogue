@@ -324,6 +324,29 @@ describe('a plan', () => {
     expect(step('system:dnd5e')?.newer).toBeUndefined();
   });
 
+  // Regression (to-do 105): the version asked after was pinned to ask, and the resolver's words called it pinned, and
+  // ended "the requirements cannot be met", beside a plan that met them; and the world's system was "the world's
+  // system exactly when it is installed".
+  it('says why the newest cannot be had, of the version asked after, not as though it were pinned', async () => {
+    // D&D 5e 5.1.10 is pinned; Tidy 5e 10.1.0, the newest, runs only in 5.2 or later.
+    const base: ProjectSetup = { ...BASE, modules: [] };
+    const setup: ProjectSetup = {
+      ...base,
+      modules: [{ id: 'tidy5e-sheet', version: '10.0.2' }],
+      pinned: ['system'],
+      removed: [],
+    };
+    const plan = await planHypothetical(catalogue(RELEASES, TITLES), base, setup, AT);
+    if (plan.outcome.kind !== 'ready') throw new Error(`Not planned: ${JSON.stringify(plan.outcome)}`);
+    const tidy = plan.outcome.steps.find(step => step.key === 'module:tidy5e-sheet');
+    expect(tidy).toMatchObject({ planned: '10.0.2', newer: '10.1.0' });
+    expect(tidy?.because).toEqual([
+      'Because Tidy 5e Sheets 10.1.0 runs only in D&D 5e 5.2 or later and the world’s system is D&D 5e 5.1.10, ' +
+        'Tidy 5e Sheets 10.1.0 cannot be used with D&D 5e 5.1.10.',
+      'So, because D&D 5e 5.1.10 is pinned, Tidy 5e Sheets 10.1.0 cannot be used.',
+    ]);
+  });
+
   it('says nothing holds a version back that goes back only to have newer versions of the rest', async () => {
     // Alpha 2, the newest, needs Beta 1 at most; Alpha 1 works with Beta 2, the base's. Beta listed first, the
     // resolver settles Alpha first, at its newest, and Beta goes back, though it could be kept.
