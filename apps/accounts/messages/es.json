@@ -504,5 +504,19 @@
   "privacy_processor_stripe_what": "tus pagos de tiempo de suscripción, tu dirección de facturación y tus datos de pago, y los recibos y facturas que te envía, como comerciante registrado.",
   "privacy_processor_policy": "Su política de privacidad",
   "footer_version": "Versión {version}",
-  "delete_catalogue": "No se pudo borrar tu perfil ahora mismo: no se pudo contactar con el catálogo, que guarda tus filtros, proyectos, estrellas y favoritos. No se borró nada. Inténtalo de nuevo en un momento."
+  "delete_catalogue": "No se pudo borrar tu perfil ahora mismo: no se pudo contactar con el catálogo, que guarda tus filtros, proyectos, estrellas y favoritos. No se borró nada. Inténtalo de nuevo en un momento.",
+  "privacy_catalogue_heading": "En el catálogo",
+  "privacy_catalogue_intro": "Lo que el catálogo guarda de ti cuando lo usas con la sesión iniciada. Borrar tu perfil lo borra todo, salvo lo que el registro de los administradores guarda de lo que hizo un administrador.",
+  "privacy_catalogue_saved_filters_what": "Los filtros que guardas: el nombre de cada uno, la búsqueda y los filtros que contiene, cuándo lo guardaste y, durante un día después de borrarlo, cuándo lo hiciste.",
+  "privacy_catalogue_saved_filters_why": "Aplicarlos de nuevo y deshacer un borrado durante un día.",
+  "privacy_catalogue_projects_what": "Tus proyectos: el nombre de cada uno, su configuración (la versión de Foundry VTT, el sistema de juego y los módulos, cada uno en una versión), cuándo lo creaste y, durante un día después de borrarlo, cuándo lo hiciste.",
+  "privacy_catalogue_projects_why": "Planificar qué instalar y deshacer un borrado durante un día.",
+  "privacy_catalogue_hypotheticals_what": "Las hipótesis de cada proyecto: su nombre, su configuración, el último plan hecho para ella, cuándo la creaste y, durante un día después de borrarla, cuándo lo hiciste.",
+  "privacy_catalogue_hypotheticals_why": "Planificar el camino de un proyecto a cada una de sus hipótesis.",
+  "privacy_catalogue_stars_what": "Los paquetes a los que das una estrella, y cuándo.",
+  "privacy_catalogue_stars_why": "Contar las estrellas de cada paquete, que todos ven solo como un número, y mostrarte las tuyas.",
+  "privacy_catalogue_favourites_what": "Los paquetes que marcas como favoritos, y cuándo.",
+  "privacy_catalogue_favourites_why": "Listarlos para ti, como suscriptor.",
+  "privacy_catalogue_admin_audit_what": "Solo si eres administrador: lo que haces como tal en el catálogo, como cambiar la visibilidad de un paquete, con cuándo, cómo era antes y después, y por qué, si lo dijiste.",
+  "privacy_catalogue_admin_audit_why": "Exigir cuentas a los administradores. Se conserva al borrar tu perfil, como el registro de las cuentas de lo que hacen los administradores."
 }

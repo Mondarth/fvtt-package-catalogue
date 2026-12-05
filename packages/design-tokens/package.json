@@ -31,6 +31,7 @@
     "access": "public"
   },
   "scripts": {
+    "release": "semantic-release",
     "build": "tz build",
     "prepare": "tz build",
     "test": "tz build && vitest run",

@@ -3,7 +3,7 @@ name: Release
 # Pushes to `main` (normally a merge from `dev`) are released:
 #
 #   1. Dev CI and the E2E tests run in full. Nothing is released unless both pass.
-#   2. semantic-release runs for each package (`pnpm release`): it works out the package's version
+#   2. semantic-release runs for each package with a `release` script (`pnpm release`): it works out the package's version
 #      from the commits that change it, tags it `<package name>-v<version>`, writes its changelog
 #      and creates its GitHub release. The contract, the design tokens and the shared UI are published to npm
 #      through trusted publishing (OIDC, no token).

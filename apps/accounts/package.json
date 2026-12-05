@@ -13,6 +13,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "release": "semantic-release",
     "prepare": "svelte-kit sync && pnpm i18n:compile",
     "i18n:compile": "paraglide-js compile --project ./project.inlang --silent",
     "dev": "vite dev",
