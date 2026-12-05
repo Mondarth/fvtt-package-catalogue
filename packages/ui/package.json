@@ -55,6 +55,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "release": "semantic-release",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",

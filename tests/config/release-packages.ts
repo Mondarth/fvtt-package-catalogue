@@ -25,6 +25,16 @@ function unreleased(dir: string): boolean {
   return manifest.private === true && !existsSync(resolve(dir, 'release.config.js'));
 }
 
+/** The directory of every package in the workspace, as git tracks them. */
+export const allPackageDirs: string[] = execFileSync(
+  'git',
+  ['ls-files', '--', ':(glob)apps/*/package.json', ':(glob)packages/*/package.json'],
+  { encoding: 'utf8' },
+)
+  .split('\n')
+  .filter(path => path !== '')
+  .map(path => dirname(path));
+
 /**
  * The directory of every package in the workspace that is released: the applications under `apps/` and the libraries
  * under `packages/`, as git tracks them, so that a directory holding only what a tool generated is none; but not one

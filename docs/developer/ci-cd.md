@@ -23,7 +23,8 @@ step's script with `timeout` and `sudo` stubbed.
 Merge the pull request from `dev` into `main`. The release workflow then:
 
 1. runs Dev CI and E2E in full; nothing is released unless both pass;
-2. runs semantic-release in each package (`pnpm release`). Each package with commits that call for one gets a version,
+2. runs semantic-release in each package that has a `release` script, as each package with a `release.config.js` must
+   (`pnpm release`); a workspace-only package, such as the catalogue's internal contract, has neither. Each package with commits that call for one gets a version,
    a changelog entry, a tag and a GitHub release. The catalogue's contract, the accounts' contract, the design tokens and
    the shared UI are published to npm through trusted publishing;
 3. if the catalogue was released, builds its image from the release's tag for `linux/amd64` and `linux/arm64`, and
