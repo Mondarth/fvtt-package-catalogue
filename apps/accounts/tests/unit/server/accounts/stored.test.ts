@@ -1,3 +1,4 @@
+import { CATALOGUE_STORED } from '@mondarth/catalogue-internal-contract';
 import { describe, expect, it } from 'vitest';
 
 import { sql } from 'drizzle-orm';
@@ -54,6 +55,14 @@ describe('what the "What we store" page lists', () => {
     for (const { id } of STORED) {
       expect(messages[`privacy_${id}_what`], id).toBeTruthy();
       expect(messages[`privacy_${id}_why`], id).toBeTruthy();
+    }
+  });
+
+  it("says what each of the catalogue's rows is and why it is kept", () => {
+    const messages: Record<string, string> = en;
+    for (const { id } of CATALOGUE_STORED) {
+      expect(messages[`privacy_catalogue_${id}_what`], id).toBeTruthy();
+      expect(messages[`privacy_catalogue_${id}_why`], id).toBeTruthy();
     }
   });
 });

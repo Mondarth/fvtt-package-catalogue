@@ -53,3 +53,5 @@ export interface CatalogueInternal {
    */
   deleteUser(userId: string): Promise<DeletedUserData>;
 }
+
+export { CATALOGUE_STORED, type CatalogueStoredItem } from './stored.js';

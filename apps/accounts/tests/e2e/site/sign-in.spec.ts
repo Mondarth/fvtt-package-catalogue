@@ -1,3 +1,6 @@
+import { CATALOGUE_STORED } from '@mondarth/catalogue-internal-contract';
+
+import { STORED } from '../../../src/lib/stored.js';
 import { expect, test } from '../fixtures.js';
 import { messagesOf } from '../messages.js';
 
@@ -20,9 +23,11 @@ test('the home page asks a visitor to sign in, saying first what that stores, in
 
   await page.getByRole('main').getByRole('link', { name: en.privacy_link }).click();
   await expect(page.getByRole('heading', { level: 1, name: en.privacy_heading })).toBeVisible();
-  // Four tables, by where what is stored comes from: 25 rows, and a header row each.
-  await expect(page.getByRole('table')).toHaveCount(4);
-  await expect(page.getByRole('row')).toHaveCount(29);
+  // A table for each place what the accounts store comes from, and one for the catalogue: a row for each thing stored,
+  // and a header row each.
+  const tables = 5;
+  await expect(page.getByRole('table')).toHaveCount(tables);
+  await expect(page.getByRole('row')).toHaveCount(STORED.length + CATALOGUE_STORED.length + tables);
 });
 
 test('every page has the logo, linking home, and the icons', async ({ page, request }) => {

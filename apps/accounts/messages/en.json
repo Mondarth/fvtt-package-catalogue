@@ -504,5 +504,19 @@
   "privacy_processor_stripe_what": "your payments for subscription time, your billing address and payment details, and the receipts and invoices it sends you, as the merchant of record.",
   "privacy_processor_policy": "Its privacy policy",
   "footer_version": "Version {version}",
-  "delete_catalogue": "Your profile could not be deleted just now: the catalogue, which keeps your saved filters, projects, stars and favourites, could not be reached. Nothing was deleted. Try again shortly."
+  "delete_catalogue": "Your profile could not be deleted just now: the catalogue, which keeps your saved filters, projects, stars and favourites, could not be reached. Nothing was deleted. Try again shortly.",
+  "privacy_catalogue_heading": "In the catalogue",
+  "privacy_catalogue_intro": "What the catalogue keeps of you as you use it signed in. Deleting your profile deletes all of it, but what the admins' record keeps of what an admin did.",
+  "privacy_catalogue_saved_filters_what": "The filters you save: each one's name, the search and filters it holds, when you saved it, and, for a day after you delete it, when you did.",
+  "privacy_catalogue_saved_filters_why": "Applying them again, and undoing a deletion within a day.",
+  "privacy_catalogue_projects_what": "Your projects: each one's name, its setup (Foundry VTT's version, the game system and the modules, each at a version), when you made it, and, for a day after you delete it, when you did.",
+  "privacy_catalogue_projects_why": "Planning what to install, and undoing a deletion within a day.",
+  "privacy_catalogue_hypotheticals_what": "Each project's hypotheticals: its name, its setup, the last plan made for it, when you made it, and, for a day after you delete it, when you did.",
+  "privacy_catalogue_hypotheticals_why": "Planning the way from a project to each of its hypotheticals.",
+  "privacy_catalogue_stars_what": "The packages you star, and when.",
+  "privacy_catalogue_stars_why": "Counting each package's stars, which everyone sees only as a number, and showing you yours.",
+  "privacy_catalogue_favourites_what": "The packages you make favourites, and when.",
+  "privacy_catalogue_favourites_why": "Listing them for you, as a subscriber.",
+  "privacy_catalogue_admin_audit_what": "Only if you are an admin: what you do as one in the catalogue, such as setting a package's visibility, with when, what it was before and after, and why, if you said.",
+  "privacy_catalogue_admin_audit_why": "Holding admins to account. It is kept when you delete your profile, as the accounts' record of what admins do is."
 }
