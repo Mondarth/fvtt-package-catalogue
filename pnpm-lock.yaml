@@ -215,14 +215,14 @@ importers:
         specifier: ^10.1.9
         version: 10.1.9(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
       eslint-plugin-jsdoc:
-        specifier: ^65.6.1
-        version: 65.6.1(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
+        specifier: ^65.6.3
+        version: 65.6.3(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
       eslint-plugin-svelte:
         specifier: ^3.24.1
         version: 3.24.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(svelte@5.59.2(@typescript-eslint/types@8.74.0))
       globals:
-        specifier: ^17.14.0
-        version: 17.14.0
+        specifier: ^17.15.0
+        version: 17.15.0
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -977,6 +977,10 @@ packages:
 
   '@es-joy/jsdoccomment@1.2.3':
     resolution: {integrity: sha512-n9wKdGNyQlzDIzudVtVdz2cb4c/jJPSC9BsE/lq4HGSVLHUsQf+HuODhFFqF6oe1YLZpuvlQSHwgu6NKYCGw7A==}
+    engines: {node: ^22.22.2 || >=24.15.0}
+
+  '@es-joy/jsdoccomment@1.2.4':
+    resolution: {integrity: sha512-aCFLuIdLW25lsNz1XGxc3NdT0HNJLH67iSkTyBwR5sZv/4mHWKjIhsc2lzA4OrQHDMvAHqKWCdVXcb9HVnEpOQ==}
     engines: {node: ^22.22.2 || >=24.15.0}
 
   '@es-joy/resolve.exports@1.2.0':
@@ -3372,8 +3376,8 @@ packages:
     peerDependencies:
       eslint: '>=7.0.0'
 
-  eslint-plugin-jsdoc@65.6.1:
-    resolution: {integrity: sha512-6+vlwJD6fjKKlfNa4vSEx6BriKvLpIzb0Q3+pYyTA37TocA5fHk5NCdVESIZHaq0Fv1va9+NHYTkGWok+IJdtw==}
+  eslint-plugin-jsdoc@65.6.3:
+    resolution: {integrity: sha512-BiAoLdbApJdXcPInJKwFM/eHng4+OpQ3fGzXME0pJihMWBYfX9HGa2N0YM9thjmckaMxCoS+/0EE9rpfWAN7vA==}
     engines: {node: ^22.22.2 || >=24.15.0}
     peerDependencies:
       eslint: ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0
@@ -3675,8 +3679,8 @@ packages:
     resolution: {integrity: sha512-c/c15i26VrJ4IRt5Z89DnIzCGDn9EcebibhAOjw5ibqEHsE1wLUgkPn9RDmNcUKyU87GeaL633nyJ+pplFR2ZQ==}
     engines: {node: '>=18'}
 
-  globals@17.14.0:
-    resolution: {integrity: sha512-UtdkTVyAJePQv0J2M9Xe4L0ruNSDV314XiIJsADI2Zf40bcdAonE/D/OhAU8AT99oij9mhLByb+NvA3QWZYgCg==}
+  globals@17.15.0:
+    resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
     engines: {node: '>=18'}
 
   globby@11.1.0:
@@ -5956,6 +5960,14 @@ snapshots:
       esquery: 1.7.0
       jsdoc-type-pratt-parser: 9.5.0
 
+  '@es-joy/jsdoccomment@1.2.4':
+    dependencies:
+      '@types/estree': 1.0.11
+      '@typescript-eslint/types': 8.74.0
+      comment-parser: 1.4.11
+      esquery: 1.7.0
+      jsdoc-type-pratt-parser: 9.5.0
+
   '@es-joy/resolve.exports@1.2.0': {}
 
   '@esbuild-kit/core-utils@3.3.2':
@@ -7981,10 +7993,10 @@ snapshots:
     dependencies:
       eslint: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
 
-  eslint-plugin-jsdoc@65.6.1(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0):
+  eslint-plugin-jsdoc@65.6.3(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0):
     dependencies:
       '@es-joy/escodegen': 5.0.1
-      '@es-joy/jsdoccomment': 1.2.3
+      '@es-joy/jsdoccomment': 1.2.4
       '@es-joy/resolve.exports': 1.2.0
       '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
       are-docs-informative: 0.1.1
@@ -8377,7 +8389,7 @@ snapshots:
 
   globals@16.5.0: {}
 
-  globals@17.14.0: {}
+  globals@17.15.0: {}
 
   globby@11.1.0:
     dependencies:
