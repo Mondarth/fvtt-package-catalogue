@@ -1,18 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { explanationLines, planMessages, whyNotMessages } from '../../../src/lib/server/plan.js';
+import { englishMessages } from '@mondarth/fvtt-resolver';
 
-const plan = planMessages(key => key.slice(key.indexOf(':') + 1).toUpperCase());
+import { whyNotMessages } from '../../../src/lib/server/plan.js';
+
+const plan = englishMessages;
 const ASKED = 'Tidy 10.1.0';
 const words = whyNotMessages(plan, ASKED);
 const wanted = words.pin(ASKED);
-
-describe("a plan's words", () => {
-  it("say the game system is the world's", () => {
-    expect(plan.worldSystem('D&D 5e 5.1.10')).toBe('the world’s system is D&D 5e 5.1.10');
-    expect(plan.name('system:dnd5e')).toBe('DND5E');
-  });
-});
 
 describe('the words for why a version cannot be had', () => {
   it('say it is wanted, not pinned, and conclude it cannot be used', () => {
@@ -34,16 +29,5 @@ describe('the words for why a version cannot be had', () => {
     expect(words.andBecauseBoth('a', 'b', 'c', false)).toBe('And because a and b, c.');
     expect(words.andBecauseBoth(wanted, wanted, 'c', true)).toBe('So, c.');
     expect(words.andBecauseBoth(wanted, wanted, 'c', false)).toBe('C.');
-  });
-});
-
-describe("an explanation's lines", () => {
-  it('are numbered only where a later one refers back', () => {
-    expect(
-      explanationLines(
-        [{ text: 'One.', number: 1 }, { text: 'Two.' }, { text: 'Because of one (1), three.', number: 2 }],
-        plan,
-      ),
-    ).toEqual(['One. (1)', 'Two.', 'Because of one (1), three.']);
   });
 });

@@ -365,8 +365,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/catalogue-contract
       '@mondarth/fvtt-resolver':
-        specifier: ^0.11.6
-        version: 0.11.6
+        specifier: ^0.11.7
+        version: 0.11.7
       '@mondarth/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -481,8 +481,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@mondarth/fvtt-resolver':
-        specifier: ^0.11.6
-        version: 0.11.6
+        specifier: ^0.11.7
+        version: 0.11.7
       '@types/node':
         specifier: ^24.19.4
         version: 24.19.4
@@ -1440,8 +1440,8 @@ packages:
     engines: {node: '>=24'}
     hasBin: true
 
-  '@mondarth/fvtt-resolver@0.11.6':
-    resolution: {integrity: sha512-BeijDeuEa1Jxd7XbM4UVZp4TCiWkUkpeXm5KychNs2MbitXFq4bMzXmsBvNdWknvskFeLmtIAl8dJF6Df6ReRQ==}
+  '@mondarth/fvtt-resolver@0.11.7':
+    resolution: {integrity: sha512-VrBc8B3e5EB3o+6tGbGF7ro06oClUkCTbijWLHotnLwmo7H6B1xlpYp9MiEYqOiMksY8dmqQYHJMXV/e9wcHAg==}
     engines: {node: '>=24'}
 
   '@napi-rs/wasm-runtime@1.2.6':
@@ -6257,7 +6257,7 @@ snapshots:
 
   '@mondarth/create-docs@0.3.0': {}
 
-  '@mondarth/fvtt-resolver@0.11.6':
+  '@mondarth/fvtt-resolver@0.11.7':
     dependencies:
       '@mondarth/fvtt-package-catalogue-contract': link:packages/catalogue-contract
       zod: 4.6.7
