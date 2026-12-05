@@ -7,21 +7,22 @@
  * why; where the answer depends on releases whose manifests the catalogue has not read, it is pending until it has.
  */
 import { packageKey } from '@mondarth/fvtt-package-catalogue-contract';
-import { CORE, englishMessages, explain, foundryOrder, looksLikePrerelease, resolve } from '@mondarth/fvtt-resolver';
+import {
+  CORE,
+  englishMessages,
+  explain,
+  explanationText,
+  foundryOrder,
+  looksLikePrerelease,
+  resolve,
+} from '@mondarth/fvtt-resolver';
 
 import { PIN_CORE, PIN_SYSTEM, pinModule } from '../projects.js';
 import { plainText } from './browse.js';
 import { gatherUniverse } from './universe.js';
 
 import type { PackageRef } from '@mondarth/fvtt-package-catalogue-contract';
-import type {
-  ExplanationLine,
-  ExplanationMessages,
-  PackageVersion,
-  Release,
-  Requirements,
-  Universe,
-} from '@mondarth/fvtt-resolver';
+import type { ExplanationMessages, PackageVersion, Release, Requirements, Universe } from '@mondarth/fvtt-resolver';
 import type { Plan, PlanStep, ProjectSetup } from '../projects.js';
 import type { CatalogueStore } from './store/types.js';
 
@@ -160,16 +161,6 @@ export async function planHypothetical(
 }
 
 /**
- * The resolver's words, for a plan: the game system a setup has is the world's, and so said.
- *
- * @param name - A package's title, by its key
- * @returns The words
- */
-export function planMessages(name: (key: string) => string): ExplanationMessages {
-  return { ...englishMessages, name, worldSystem: system => `the world’s system is ${system}` };
-}
-
-/**
  * The words for why a version cannot be had, which the planner asks by pinning it, and having the resolver explain why
  * no setup has it: it is the version asked after, not one pinned, so it is no premise, and the conclusion is that it
  * cannot be used, not that the requirements cannot be met.
@@ -209,22 +200,6 @@ export function whyNotMessages(messages: ExplanationMessages, asked: string): Ex
 }
 
 /**
- * An explanation's sentences, one to a line, each numbered only where a later one refers back to it: the resolver
- * numbers its conclusion whether or not one does.
- *
- * @param lines - The explanation
- * @param messages - Its words, for how a sentence refers back to another
- * @returns The sentences
- */
-export function explanationLines(lines: readonly ExplanationLine[], messages: ExplanationMessages): string[] {
-  return lines.map(({ text, number }, at) => {
-    if (number === undefined) return text;
-    const marker = messages.see('', number);
-    return lines.slice(at + 1).some(later => later.text.includes(marker)) ? `${text}${marker}` : text;
-  });
-}
-
-/**
  * Makes a plan from what was gathered, the resolver's work alone: no catalogue, no I/O. It takes as long as resolving
  * takes, which may be long, so the server runs it on a thread of its own.
  *
@@ -250,10 +225,10 @@ export function planFrom({ plannedAt, base, setup, universe, titles }: PlanInput
     require: [systemRef, ...moduleRefs].map(ref => ({ package: packageKey(ref) })),
     pins,
   };
-  const messages = planMessages(titleOf);
+  const messages: ExplanationMessages = { ...englishMessages, name: titleOf };
   /** Why there is no setup, in the resolver's words, by the packages' titles, one sentence to a line. */
   const explanationOf = (failure: Parameters<typeof explain>[0], words = messages): string[] =>
-    explanationLines(explain(failure, words), words);
+    explanationText(explain(failure, words)).split('\n').filter(Boolean);
   const resolution = resolve(universe, requirements, { policy: PLAN_POLICY });
   if (!resolution.ok) {
     if ('needs' in resolution)
