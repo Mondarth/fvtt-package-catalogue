@@ -95,7 +95,7 @@ describe('the profile page', () => {
   const profile = (
     data: Partial<{
       profile: typeof PROFILE;
-      problem: 'stale' | 'unconfirmed' | 'refund' | null;
+      problem: 'stale' | 'unconfirmed' | 'refund' | 'catalogue' | null;
       saved: boolean;
       deletionBlock: 'dispute' | 'refund' | null;
     }> = {},
@@ -191,6 +191,11 @@ describe('the profile page', () => {
       '/profile/delete',
     );
     expect(within(deletion).getByRole('alert')).toHaveTextContent(en.delete_stale);
+  });
+
+  it('says the profile was kept when the catalogue could not be reached, to try again', () => {
+    profile({ problem: 'catalogue' });
+    expect(screen.getByRole('alert')).toHaveTextContent(en.delete_catalogue);
   });
 
   it('asks for the box to be ticked', () => {

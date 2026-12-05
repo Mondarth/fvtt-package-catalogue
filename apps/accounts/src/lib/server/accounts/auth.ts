@@ -20,6 +20,8 @@ import { forgetPatreonOf, PATREON_SCOPES, PATREON_URL, patreonUrl } from '../sub
 
 import { eq } from 'drizzle-orm';
 
+import { APIError } from 'better-auth/api';
+
 import { adminHooks, DISABLED_ADMIN_PATHS } from './admin-hooks.js';
 import { banNotices } from './ban-notice.js';
 import { DEVICE_CODE_LIFETIME, DEVICE_POLL_INTERVAL, DEVICE_TOKEN_PATH, isDeviceClient } from './device.js';
@@ -27,6 +29,7 @@ import { freeHandle } from './handles.js';
 import { ac, roles } from './permissions.js';
 import { accounts, deviceCodes, sessions, users, verifications } from './schema.js';
 
+import type { CatalogueInternal } from '@mondarth/catalogue-internal-contract';
 import type { KnownIdentities } from './identities.js';
 import type { Database } from '../db/database.js';
 import type { AuditStore } from './audit.js';
@@ -81,6 +84,11 @@ export interface AuthOptions {
   readonly audit: AuditStore;
   /** The identities every account was known by, remembered as profiles and sign-ins are made, and before deleting. */
   readonly identities?: KnownIdentities | undefined;
+  /**
+   * The catalogue, over its internal API: a profile's catalogue data is deleted with it. Should the catalogue not be
+   * reached, the profile is kept, to be deleted once it is.
+   */
+  readonly catalogue?: Pick<CatalogueInternal, 'deleteUser'> | undefined;
 }
 
 /** How long an admin may view the site as someone else, in seconds, before they are themselves again. */
@@ -244,12 +252,22 @@ export function createAuth(options: AuthOptions) {
         handle: { type: 'string', required: true, input: false, defaultValue: '' },
         nickname: { type: 'string', required: false, input: false },
       },
-      // From the profile page, which asks first. A session older than a day must sign in again to do it. Their
-      // identities are remembered first, before Better Auth deletes their sign-in accounts, as what an account was known
-      // by outlives it.
+      // From the profile page, which asks first. A session older than a day must sign in again to do it. Their catalogue
+      // data is deleted first, the profile kept should the catalogue not be reached; then their identities are
+      // remembered, before Better Auth deletes their sign-in accounts, as what an account was known by outlives it.
       deleteUser: {
         enabled: true,
         beforeDelete: async user => {
+          // Its catalogue data first: should the catalogue not be reached, nothing is done, and the profile is kept.
+          try {
+            await options.catalogue?.deleteUser(user.id);
+          } catch (error) {
+            throw new APIError('SERVICE_UNAVAILABLE', {
+              code: 'CATALOGUE_UNAVAILABLE',
+              message: 'The catalogue could not be reached to delete its data of the profile',
+              cause: error,
+            });
+          }
           await options.identities?.remember(user.id);
         },
       },

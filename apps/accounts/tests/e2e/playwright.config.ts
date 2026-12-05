@@ -1,9 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
 import {
+  E2E_CATALOGUE_KEY,
   E2E_ENV,
   E2E_STRIPE_WEBHOOK_SECRET,
   E2E_URL,
+  FAKE_CATALOGUE_PORT,
+  FAKE_CATALOGUE_URL,
   FAKE_PROVIDER_PORT,
   FAKE_PROVIDER_URL,
   FAKE_STRIPE_PORT,
@@ -47,6 +50,14 @@ export default defineConfig({
       url: `${FAKE_PROVIDER_URL}/healthz`,
       env: { FAKE_PROVIDER_PORT: String(FAKE_PROVIDER_PORT) },
       reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'node tests/e2e/fake-catalogue.ts',
+      cwd: '../..',
+      url: `${FAKE_CATALOGUE_URL}/healthz`,
+      env: { FAKE_CATALOGUE_PORT: String(FAKE_CATALOGUE_PORT), CATALOGUE_KEY: E2E_CATALOGUE_KEY },
+      reuseExistingServer: !process.env.CI,
+      stdout: 'pipe',
     },
     {
       command: 'node tests/e2e/fake-stripe.ts',

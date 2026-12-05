@@ -70,6 +70,8 @@ services:
       ACCOUNTS_URL: http://accounts:3000
       ACCOUNTS_KEY: ${CATALOGUE_ACCOUNTS_KEY:?set CATALOGUE_ACCOUNTS_KEY in .env}
       ACCOUNTS_SITE_URL: ${ACCOUNTS_SITE_URL:?set ACCOUNTS_SITE_URL in .env}
+      # The accounts' key to the catalogue's own internal API: deleting a user's catalogue data with their profile.
+      INTERNAL_API_KEYS: ${ACCOUNTS_CATALOGUE_KEY:?set ACCOUNTS_CATALOGUE_KEY in .env}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PORT: '3000'
       # SWAG is the only proxy in front: trust what it says of the client and the original request.
@@ -167,6 +169,10 @@ services:
       APP_ORIGINS: ${SITE_URL:?set SITE_URL in .env},${DOCS_SITE_URL:-}
       # The catalogue's key, and docs.mondarth.com's, when it is deployed (DOCS_ACCOUNTS_KEY).
       INTERNAL_API_KEYS: ${CATALOGUE_ACCOUNTS_KEY:?set CATALOGUE_ACCOUNTS_KEY in .env},${DOCS_ACCOUNTS_KEY:-}
+      # The catalogue, on the network the two share, with the accounts' key to its internal API: a profile's catalogue
+      # data is deleted with it.
+      CATALOGUE_URL: http://app:3000
+      CATALOGUE_KEY: ${ACCOUNTS_CATALOGUE_KEY:?set ACCOUNTS_CATALOGUE_KEY in .env}
       AUTH_GITHUB_ID: ${AUTH_GITHUB_ID:-}
       AUTH_GITHUB_SECRET: ${AUTH_GITHUB_SECRET:-}
       AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}

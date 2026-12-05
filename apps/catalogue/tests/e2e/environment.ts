@@ -1,4 +1,4 @@
-import { E2E_INTERNAL_KEY, accountsEnv } from '../../../accounts/tests/e2e/environment.js';
+import { E2E_CATALOGUE_KEY, E2E_INTERNAL_KEY, accountsEnv } from '../../../accounts/tests/e2e/environment.js';
 
 /** The environment the end-to-end tests run the built server and worker in. */
 export const E2E_PORT = Number(process.env.E2E_PORT ?? 4173);
@@ -23,8 +23,15 @@ export const ACCOUNTS_DATABASE_URL =
 /** The catalogue's address in its tests. */
 export const E2E_URL = `http://127.0.0.1:${String(E2E_PORT)}`;
 
-/** The accounts' environment, as the catalogue's tests serve them: sending visitors back to the catalogue. */
-export const ACCOUNTS_ENV = accountsEnv(ACCOUNTS_PORT, ACCOUNTS_DATABASE_URL, { APP_ORIGINS: E2E_URL });
+/**
+ * The accounts' environment, as the catalogue's tests serve them: sending visitors back to the catalogue, and asking
+ * the catalogue itself, not a stand-in, to delete a profile's catalogue data.
+ */
+export const ACCOUNTS_ENV = accountsEnv(ACCOUNTS_PORT, ACCOUNTS_DATABASE_URL, {
+  APP_ORIGINS: E2E_URL,
+  CATALOGUE_URL: E2E_URL,
+  CATALOGUE_KEY: E2E_CATALOGUE_KEY,
+});
 
 export {
   E2E_INTERNAL_KEY,
@@ -42,6 +49,8 @@ export const E2E_ENV = {
   ACCOUNTS_URL,
   ACCOUNTS_SITE_URL: ACCOUNTS_URL,
   ACCOUNTS_KEY: E2E_INTERNAL_KEY,
+  // The accounts' key to the catalogue's internal API.
+  INTERNAL_API_KEYS: E2E_CATALOGUE_KEY,
   // As the deployment has it behind SWAG: the browsers say, as SWAG would, that they came by plain HTTP.
   PROTOCOL_HEADER: 'x-forwarded-proto',
 } as const;

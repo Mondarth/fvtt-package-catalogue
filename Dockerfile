@@ -11,6 +11,7 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/catalogue-contract/package.json packages/catalogue-contract/
 COPY packages/accounts-contract/package.json packages/accounts-contract/
+COPY packages/catalogue-internal-contract/package.json packages/catalogue-internal-contract/
 COPY packages/design-tokens/package.json packages/design-tokens/
 COPY packages/ui/package.json packages/ui/
 COPY apps/catalogue/package.json apps/catalogue/
@@ -18,6 +19,7 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY tsconfig.base.json ./
 COPY packages/catalogue-contract packages/catalogue-contract
 COPY packages/accounts-contract packages/accounts-contract
+COPY packages/catalogue-internal-contract packages/catalogue-internal-contract
 COPY packages/design-tokens packages/design-tokens
 COPY packages/ui packages/ui
 COPY apps/catalogue apps/catalogue

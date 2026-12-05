@@ -21,6 +21,7 @@ function setUp(found: Record<string, FoundSession> = {}) {
     entitlement,
     access,
     endSession,
+    existingUsers: ids => Promise.resolve(new Set(ids.filter(id => id.startsWith('kept-')))),
   });
   return { accounts, access, entitlement, endSession };
 }
@@ -97,5 +98,10 @@ describe("signing out, by the website's cookie", () => {
     const { accounts, endSession } = setUp();
     expect(await accounts.signOut('other=1')).toEqual([]);
     expect(endSession).not.toHaveBeenCalled();
+  });
+
+  it('name the users asked of that no profile has', async () => {
+    const { accounts } = setUp();
+    expect(await accounts.missingUsers(['kept-1', 'gone-1', 'kept-2', 'gone-2'])).toEqual(['gone-1', 'gone-2']);
   });
 });

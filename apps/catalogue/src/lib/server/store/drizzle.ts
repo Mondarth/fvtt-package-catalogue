@@ -22,6 +22,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
+import { union } from 'drizzle-orm/pg-core';
 
 import {
   adminAuditLog,
@@ -1063,6 +1064,41 @@ export function drizzleStore(db: Database): CatalogueStore {
       const [counted] = await db.select({ stars: count() }).from(packageStars).where(of);
       /* v8 ignore next -- a count without GROUP BY always gives one row */
       return counted?.stars ?? 0;
+    },
+
+    async deleteUserData(userId) {
+      return db.transaction(async tx => {
+        // Each project's hypotheticals go with it (`onDelete: 'cascade'`).
+        const filters = await tx
+          .delete(savedFilters)
+          .where(eq(savedFilters.userId, userId))
+          .returning({ id: savedFilters.id });
+        const gone = await tx.delete(projects).where(eq(projects.userId, userId)).returning({ id: projects.id });
+        const stars = await tx
+          .delete(packageStars)
+          .where(eq(packageStars.userId, userId))
+          .returning({ type: packageStars.type });
+        const favourites = await tx
+          .delete(packageFavourites)
+          .where(eq(packageFavourites.userId, userId))
+          .returning({ type: packageFavourites.type });
+        return {
+          savedFilters: filters.length,
+          projects: gone.length,
+          stars: stars.length,
+          favourites: favourites.length,
+        };
+      });
+    },
+
+    async userIdsWithData() {
+      const rows = await union(
+        db.select({ userId: savedFilters.userId }).from(savedFilters),
+        db.select({ userId: projects.userId }).from(projects),
+        db.select({ userId: packageStars.userId }).from(packageStars),
+        db.select({ userId: packageFavourites.userId }).from(packageFavourites),
+      );
+      return rows.map(row => row.userId).sort();
     },
 
     async favouritesOf(userId) {

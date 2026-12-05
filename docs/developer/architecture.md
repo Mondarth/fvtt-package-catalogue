@@ -19,6 +19,16 @@ libraries they share or publish under `packages/`. Each releases from the commit
   `httpAccounts`, an `Accounts` asking it, who and what kept a minute, failures thrown as `AccountsUnavailable`.
   Versioned and tagged, never published.
 
+`packages/catalogue-internal-contract` (`@mondarth/catalogue-internal-contract`, private, not published)
+: The contract of the catalogue's own internal API, the other way about: what the accounts may do to the catalogue's
+  data of a user, at `/internal/v1`, each call a POST of JSON with the accounts' key in `X-Internal-Key`, compared in
+  constant time. Its first call, `deleteUser`, deletes everything the catalogue keeps of a user (saved filters, projects
+  and their hypotheticals, stars, favourites) in one transaction (`store.deleteUserData`), saying how much of each, as
+  their account is deleted. `/client` is the accounts' (`httpCatalogue`, throwing `CatalogueUnavailable` should the
+  catalogue not answer); `/server` the catalogue's (`internalApi`), mounted at `routes/internal/[...path]` through
+  `lib/server/internal.ts`, with the keys of `INTERNAL_API_KEYS`, and not there without them. `/internal` is neither
+  the API nor the website (`isInternalPath`), so it is not localised.
+
 `packages/design-tokens` (`@mondarth/design-tokens`)
 : Mondarth's design decisions as design tokens, and the CSS built from them that every Mondarth website styles itself
   with: see {doc}`design-system`. Published to npm, for mondarth.com, which is not in this workspace.
@@ -500,6 +510,7 @@ The catalogue's:
 | `LOG_LEVEL`    | no       | `debug`, `info` (the default), `warn` or `error`           |
 | `ACCOUNTS_URL` | yes      | The accounts' address on the deployment's network, for their internal API |
 | `ACCOUNTS_KEY` | yes      | The catalogue's key to the internal API: 32 characters or more |
+| `INTERNAL_API_KEYS` | no | The accounts' keys to the catalogue's own internal API, separated by commas, each 32 characters or more; unset, it is not there |
 | `ACCOUNTS_SITE_URL` | yes | The accounts' address as visitors reach it                 |
 | `MIGRATIONS_DIR` | no (worker) | Where the migrations are; `drizzle` by default      |
 
@@ -512,6 +523,8 @@ The accounts':
 | `AUTH_SECRET`  | yes      | Signs their cookies and encrypts providers' tokens: 32 characters or more |
 | `SITE_URL`     | yes      | Their address as visitors reach it                         |
 | `INTERNAL_API_KEYS` | yes | The other applications' keys to the internal API, separated by commas |
+| `CATALOGUE_URL` | yes | The catalogue's address on the deployment's network, for its internal API |
+| `CATALOGUE_KEY` | yes | The accounts' key to the catalogue's internal API: one of its `INTERNAL_API_KEYS` |
 | `COOKIE_DOMAIN` | no      | The domain the session cookie is set on, shared by every application's subdomain |
 | `APP_ORIGINS`  | no       | The other applications' origins, which visitors are sent back to once signed in |
 | `AUTH_<PROVIDER>_ID`, `AUTH_<PROVIDER>_SECRET` | no | A provider's app, for `GITHUB`, `GOOGLE`, `DISCORD` and `PATREON`; each is offered only with both |

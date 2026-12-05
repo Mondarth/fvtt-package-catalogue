@@ -3,7 +3,7 @@
  * they sign in with, and, for the admin pages, finding users and what is held of one. What changes a user's role, ban
  * or sessions goes through Better Auth's admin endpoints, whose hooks record it (`admin-hooks.ts`).
  */
-import { and, asc, count, desc, eq, gt, ilike, ne, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, ne, or } from 'drizzle-orm';
 
 import { isUniqueViolation } from '../db/errors.js';
 import { RETURN_KEPT_MS, isReturnSite } from './return-to.js';
@@ -73,6 +73,8 @@ export interface AccountsStore {
   setNickname(userId: string, nickname: string | null): Promise<'ok' | 'taken'>;
   /** The providers a user signs in with, the first linked first. */
   linkedProviders(userId: string): Promise<LinkedProvider[]>;
+  /** Which of these ids a profile has: the rest were deleted, or never made. */
+  existingUserIds(ids: readonly string[]): Promise<ReadonlySet<string>>;
   /** Users, the newest first, and how many there are in all. */
   listUsers(query: UserSearch): Promise<{ users: UserSummary[]; total: number }>;
   /** A user, if there is one by the id. */
@@ -133,6 +135,15 @@ export function accountsStore(db: Database): AccountsStore {
     },
 
     linkedProviders,
+
+    async existingUserIds(ids) {
+      if (ids.length === 0) return new Set();
+      const rows = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(inArray(users.id, [...ids]));
+      return new Set(rows.map(row => row.id));
+    },
 
     async listUsers({ search, limit, offset }) {
       const text = search?.trim() ?? '';

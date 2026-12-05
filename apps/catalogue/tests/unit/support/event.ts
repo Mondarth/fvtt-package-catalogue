@@ -37,6 +37,7 @@ export function fakeEvent<E extends RequestEvent = RequestEvent>({
       requestId: 'request-1',
       store: mockStore(),
       planner: planInProcess,
+      internalKeys: [],
       log: memoryLogger(),
       http: () => httpClient({ fetch: () => Promise.reject(new TypeError('No fetching in a test')) }),
       fetchGiven: () => Promise.resolve({ ok: false, reason: 'network' }),

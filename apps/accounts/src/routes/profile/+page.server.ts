@@ -8,7 +8,7 @@ import { describeAgent } from '#lib/user-agent.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Why the profile page was come back to: a deletion it could not make. */
-const PROBLEMS = ['unconfirmed', 'stale', 'impersonating', 'dispute', 'refund'] as const;
+const PROBLEMS = ['unconfirmed', 'stale', 'impersonating', 'dispute', 'refund', 'catalogue'] as const;
 type Problem = (typeof PROBLEMS)[number];
 
 const isProblem = (value: string | null): value is Problem => (PROBLEMS as readonly (string | null)[]).includes(value);

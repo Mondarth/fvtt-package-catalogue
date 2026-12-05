@@ -7,6 +7,7 @@ import {
   ApiKeys,
   ApiRatePerMinute,
   DatabaseUrl,
+  InternalApiKeys,
   LogLevel,
   readConfig,
 } from '../../../src/lib/server/config.js';
@@ -20,6 +21,17 @@ describe('DatabaseUrl', () => {
 
   it.each(['mysql://localhost/catalogue', 'catalogue'])('rejects %s', url => {
     expect(DatabaseUrl.safeParse(url).success).toBe(false);
+  });
+});
+
+describe('InternalApiKeys', () => {
+  it('reads the keys the accounts may call the internal API with, separated by commas, none if unset', () => {
+    const key = 'k'.repeat(32);
+    expect(InternalApiKeys.parse(`${key}, ${'j'.repeat(40)},`)).toEqual([key, 'j'.repeat(40)]);
+    expect(InternalApiKeys.parse(undefined)).toEqual([]);
+    expect(InternalApiKeys.parse('')).toEqual([]);
+    // A key short enough to guess is refused.
+    expect(InternalApiKeys.safeParse('short').success).toBe(false);
   });
 });
 
@@ -81,6 +93,17 @@ describe('LogLevel', () => {
 });
 
 describe('readConfig', () => {
+  it("reads the accounts' address and the catalogue's key to them, for the commands that ask them, none if unset", () => {
+    const key = 'k'.repeat(32);
+    expect(readConfig({ DATABASE_URL, ACCOUNTS_URL: 'http://accounts:3000/', ACCOUNTS_KEY: key })).toMatchObject({
+      ACCOUNTS_URL: 'http://accounts:3000',
+      ACCOUNTS_KEY: key,
+    });
+    const without = readConfig({ DATABASE_URL, ACCOUNTS_URL: '', ACCOUNTS_KEY: '' });
+    expect(without.ACCOUNTS_URL).toBeUndefined();
+    expect(without.ACCOUNTS_KEY).toBeUndefined();
+  });
+
   it("reads the worker's configuration, with defaults", () => {
     expect(readConfig({ DATABASE_URL })).toEqual({
       DATABASE_URL,

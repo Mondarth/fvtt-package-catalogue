@@ -6,6 +6,10 @@
  *                                       date, until stopped
  *   node build/worker/main.js drain     does what is due now, then exits
  *   node build/worker/main.js recrawl   queues every package held to be crawled again, then exits
+ *   node build/worker/main.js forget-deleted-users [--apply]
+ *                                       says whose catalogue data is of users the accounts say there are not, and,
+ *                                       with --apply, deletes it, then exits: run once, where the server is, as it
+ *                                       asks the accounts (ACCOUNTS_URL, ACCOUNTS_KEY)
  */
 import {
   foundryCoreReleases,
@@ -16,6 +20,8 @@ import {
   manifestUrlSource,
 } from '@mondarth/fvtt-resolver/sources';
 
+import { httpAccounts } from '@mondarth/accounts-contract/client';
+
 import { readConfig } from '#lib/server/config.js';
 import { connect } from '#lib/server/db/connect.js';
 import { hostLimited } from '#lib/server/host-limit.js';
@@ -23,6 +29,7 @@ import { createLogger } from '#lib/server/log.js';
 import { lruCache, versionsOnly } from '#lib/server/lru-cache.js';
 import { readOverrides } from '#lib/server/overrides.js';
 import { fetchIndex } from '#lib/server/refresh.js';
+import { forgetDeletedUsers } from '#lib/server/forget-deleted.js';
 import { drizzleStore } from '#lib/server/store/drizzle.js';
 
 import { createWorker } from './worker.js';
@@ -30,7 +37,7 @@ import { createWorker } from './worker.js';
 import type { Cache } from '@mondarth/fvtt-resolver/sources';
 import type { PackageOverrides } from '#lib/server/overrides.js';
 
-const COMMANDS = ['migrate', 'run', 'drain', 'recrawl'];
+const COMMANDS = ['migrate', 'run', 'drain', 'recrawl', 'forget-deleted-users'];
 
 const config = readConfig(process.env);
 const log = createLogger({ level: config.LOG_LEVEL }).child({ process: 'worker' });
@@ -99,6 +106,30 @@ async function main(): Promise<number> {
       case 'recrawl':
         await workerOver(connection, await readOverrides(config.PACKAGE_OVERRIDES_FILE)).recrawl();
         return 0;
+      case 'forget-deleted-users': {
+        if (config.ACCOUNTS_URL === undefined || config.ACCOUNTS_KEY === undefined) {
+          log.error('The accounts are needed: run this where the server is, with ACCOUNTS_URL and ACCOUNTS_KEY');
+          return 2;
+        }
+        const apply = process.argv.includes('--apply');
+        const found = await forgetDeletedUsers({
+          store: drizzleStore(connection.db),
+          accounts: httpAccounts({ url: config.ACCOUNTS_URL, key: config.ACCOUNTS_KEY }),
+          log,
+          apply,
+        });
+        log.info(
+          apply
+            ? "Deleted users' catalogue data was deleted"
+            : "Deleted users' catalogue data found (--apply deletes it)",
+          {
+            users: found.users,
+            missing: found.missing,
+            ...(found.deleted !== null && { deleted: found.deleted }),
+          },
+        );
+        return 0;
+      }
       default: {
         // Docker stops a container with SIGTERM; the job in hand is finished first.
         const stop = new AbortController();

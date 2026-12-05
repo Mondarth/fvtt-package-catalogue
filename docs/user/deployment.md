@@ -96,6 +96,11 @@ sign in at the accounts, and are sent back to the catalogue.
    `CATALOGUE_ACCOUNTS_KEY`
    : The catalogue's key to the accounts' internal API (`openssl rand -hex 32`).
 
+   `ACCOUNTS_CATALOGUE_KEY`
+   : The accounts' key to the catalogue's own internal API (`openssl rand -hex 32`), another than
+     `CATALOGUE_ACCOUNTS_KEY`: deleting a profile deletes the user's catalogue data with it, and a profile is kept, to
+     be deleted later, while the catalogue cannot be reached.
+
    `AUTH_SECRET`
    : Signs the accounts' cookies and encrypts what sign-in providers give (`openssl rand -hex 32`). Keep it secret, and
      keep it the same: changing it signs everyone out, the providers' tokens already stored can no longer be read, and
@@ -391,6 +396,21 @@ the release notes say a release crawls differently, run `recrawl` (see [the work
 does: with resolver 0.9, premium packages' versions get a manifest URL of their own, such as Epic Rolls 5e 6.1.0's.
 So does the release with resolver 0.9.1, which reads tags such as Pathfinder's `pf2e-8.6.1` as `8.6.1`: a recrawl saves
 those versions afresh, and removes the ones an older resolver misread, such as `2e-8.6.1`, which could never be loaded.
+
+## Forgetting deleted users' catalogue data
+
+Deleting a profile deletes the user's catalogue data with it: saved filters, projects, stars and favourites. Profiles
+deleted before that left theirs behind. To find and delete it, once, after upgrading to the release that brings
+`ACCOUNTS_CATALOGUE_KEY` (see [Setting up](#setting-up)), run in the catalogue's server's container, which reaches the
+accounts:
+
+```sh
+docker compose exec app node build/worker/main.js forget-deleted-users
+```
+
+It says how many users the catalogue keeps anything of, and which of them the accounts say no longer exist, deleting
+nothing. If that list is what you expect, run it again with `--apply` to delete their data. It deletes only the users
+the accounts name as gone: should the accounts not be reached, it stops, having deleted nothing.
 
 ## Moving the accounts out of the catalogue
 

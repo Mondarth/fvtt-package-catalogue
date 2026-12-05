@@ -43,6 +43,8 @@ export interface HandleOptions {
   readonly store: CatalogueStore;
   /** Makes plans: on threads of their own, in the server; here, on the development server. */
   readonly planner?: Planner | undefined;
+  /** The keys the accounts may call the internal API with; none by default, and it is not there. */
+  readonly internalKeys?: readonly string[] | undefined;
   readonly apiKeys: readonly ApiKey[];
   /**
    * The accounts: who a user's token is for, what they are entitled to, and their use of the API, which is recorded
@@ -133,6 +135,7 @@ export function rateLimiter(perMinute: number, now: () => number): (who: string)
 export function createHandle({
   store,
   planner = planInProcess,
+  internalKeys = [],
   apiKeys,
   accounts,
   ratePerMinute = 300,
@@ -181,6 +184,7 @@ export function createHandle({
     event.locals.requestId = id;
     event.locals.store = store;
     event.locals.planner = planner;
+    event.locals.internalKeys = internalKeys;
     event.locals.log = log.child({ requestId: id });
     event.locals.http = http;
     event.locals.fetchGiven = fetchGiven;

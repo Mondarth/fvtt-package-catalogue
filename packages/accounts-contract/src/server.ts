@@ -11,6 +11,8 @@ import {
   entitlementRequest,
   entitlementSchema,
   sessionUserRequest,
+  missingUsersRequest,
+  missingUsersResponse,
   signOutRequest,
   signOutResponse,
   tokenUserRequest,
@@ -83,6 +85,11 @@ export function internalApi(accounts: Accounts, { keys }: InternalApiOptions): (
         const body = await bodyOf(request, entitlementRequest);
         if (body === undefined) return refuse(400, 'bad-request');
         return Response.json(entitlementSchema.encode(await accounts.entitlement(body.user, body.service)));
+      }
+      case INTERNAL_PATHS.missingUsers: {
+        const body = await bodyOf(request, missingUsersRequest);
+        if (body === undefined) return refuse(400, 'bad-request');
+        return Response.json(missingUsersResponse.encode({ missing: await accounts.missingUsers(body.userIds) }));
       }
       case INTERNAL_PATHS.signOut: {
         const body = await bodyOf(request, signOutRequest);

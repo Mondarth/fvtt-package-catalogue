@@ -26,6 +26,7 @@
     impersonating: m.delete_impersonating,
     dispute: m.delete_blocked_dispute,
     refund: m.delete_blocked_refund,
+    catalogue: m.delete_catalogue,
   };
 
   /** Why the profile may not be deleted now, which the disabled button says, by the block. */

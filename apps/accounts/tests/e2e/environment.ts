@@ -32,6 +32,11 @@ export const FAKE_PROVIDER_URL = `http://127.0.0.1:${String(FAKE_PROVIDER_PORT)}
 /** The stand-in Stripe (fake-stripe.ts). */
 export const FAKE_STRIPE_PORT = Number(process.env.FAKE_STRIPE_PORT ?? 4277);
 export const FAKE_STRIPE_URL = `http://127.0.0.1:${String(FAKE_STRIPE_PORT)}`;
+
+/** Where the stand-in for the catalogue's internal API listens (fake-catalogue.ts), and the accounts' key to it. */
+export const FAKE_CATALOGUE_PORT = Number(process.env.FAKE_CATALOGUE_PORT ?? 4278);
+export const FAKE_CATALOGUE_URL = `http://127.0.0.1:${String(FAKE_CATALOGUE_PORT)}`;
+export const E2E_CATALOGUE_KEY = 'e2e-catalogue-key-e2e-catalogue-key-0';
 export const E2E_STRIPE_WEBHOOK_SECRET = 'whsec_e2e_secret';
 
 /** The admin, made so by `ADMIN_USER_IDS`, whom signing in as `e2e-admin` through the stand-in finds. */
@@ -85,6 +90,9 @@ export function accountsEnv(port: number, databaseUrl: string, more: Record<stri
     STRIPE_WEBHOOK_SECRET: E2E_STRIPE_WEBHOOK_SECRET,
     STRIPE_API_URL: FAKE_STRIPE_URL,
     INTERNAL_API_KEYS: E2E_INTERNAL_KEY,
+    // The catalogue, stood in for by fake-catalogue.ts, unless the tests serve the real one beside the accounts.
+    CATALOGUE_URL: FAKE_CATALOGUE_URL,
+    CATALOGUE_KEY: E2E_CATALOGUE_KEY,
     ...more,
   };
 }
