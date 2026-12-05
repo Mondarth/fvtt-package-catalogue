@@ -1,3 +1,13 @@
+## [@mondarth/fvtt-package-catalogue-v0.22.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.22.0...@mondarth/fvtt-package-catalogue-v0.22.1) (2026-12-05)
+
+### Bug Fixes
+
+* **catalogue:** say why a newer version is out, not that it is pinned ([4d9c287](https://github.com/Mondarth/fvtt-package-catalogue/commit/4d9c2871ae961eb9b751fd322f990180c8927eab))
+
+### Build System
+
+* **deps:** take resolver 0.11.7, and its wording for the catalogue's ([6363de8](https://github.com/Mondarth/fvtt-package-catalogue/commit/6363de84cd84eb331e10275a31d55ea9205b7252)), closes [#169](https://github.com/Mondarth/fvtt-package-catalogue/issues/169) [#239](https://github.com/Mondarth/fvtt-package-catalogue/issues/239)
+
 ## [@mondarth/fvtt-package-catalogue-v0.22.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.21.0...@mondarth/fvtt-package-catalogue-v0.22.0) (2026-12-05)
 
 ### Features
