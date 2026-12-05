@@ -54,7 +54,7 @@
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "happy-dom": "^21.0.4",
-    "postgres": "^4.1.1",
+    "postgres": "^4.2.0",
     "stripe": "^23.2.0",
     "svelte": "^5.59.2",
     "svelte-check": "^4.7.9",
