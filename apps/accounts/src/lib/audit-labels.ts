@@ -15,6 +15,7 @@ const ACTIONS: Readonly<Record<string, () => string>> = {
   'subscription.set-end': m.audit_action_subscription_set_end,
   'subscription.revoke': m.audit_action_subscription_revoke,
   'purchases.allow': m.audit_action_purchases_allow,
+  'identity.forget': m.audit_action_identity_forget,
   'offer.create': m.audit_action_offer_create,
   'service.add': m.audit_action_service_add,
   'offer.retire': m.audit_action_offer_retire,

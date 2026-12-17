@@ -24,6 +24,7 @@ export function noIdentities(standing: Partial<Awaited<ReturnType<KnownIdentitie
     claimIntroductory: vi.fn<KnownIdentities['claimIntroductory']>(() => Promise.resolve()),
     refusePurchases: vi.fn<KnownIdentities['refusePurchases']>(() => Promise.resolve()),
     allowPurchases: vi.fn<KnownIdentities['allowPurchases']>(() => Promise.resolve()),
+    forget: vi.fn<KnownIdentities['forget']>(() => Promise.resolve({ outcome: 'unknown', hash: 'h' })),
   };
 }
 

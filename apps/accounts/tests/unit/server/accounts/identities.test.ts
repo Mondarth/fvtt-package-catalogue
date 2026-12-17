@@ -8,7 +8,7 @@ import {
   identityHasher,
   knownIdentitiesOf,
 } from '../../../../src/lib/server/accounts/identities.js';
-import { accounts, knownIdentities, users } from '../../../../src/lib/server/accounts/schema.js';
+import { accounts, introductoryClaims, knownIdentities, users } from '../../../../src/lib/server/accounts/schema.js';
 import { testDatabase } from '../../support/pglite.js';
 
 import type { Database } from '../../../../src/lib/server/db/database.js';
@@ -99,5 +99,54 @@ describe('the known identities', () => {
     await identities.claimIntroductory('nobody', ['catalogue']);
     await identities.refusePurchases('nobody');
     expect(await db.select().from(knownIdentities)).toEqual([]);
+  });
+});
+
+describe('forgetting an identity', () => {
+  /** Remembers a profile's identities, as deleting it does, then deletes it. */
+  async function deleteProfile(identities: ReturnType<typeof knownIdentitiesOf>, userId: string) {
+    await identities.remember(userId);
+    await db.delete(users).where(eq(users.id, userId));
+  }
+
+  it("forgets a deleted profile's address and sign-in account, and their introductory claims, as if never known", async () => {
+    const identities = knownIdentitiesOf(db, SECRET);
+    await identities.claimIntroductory('u1', ['catalogue']);
+    await deleteProfile(identities, 'u1');
+    const hash = identityHasher(SECRET);
+
+    // However the address is written.
+    expect(await identities.forget(emailIdentity(' ONE@example.test '))).toEqual({
+      outcome: 'forgotten',
+      hash: hash(emailIdentity('one@example.test')),
+      introductoryClaimed: ['catalogue'],
+    });
+    expect(await identities.forget(accountIdentity('github', '42'))).toMatchObject({ outcome: 'forgotten' });
+    expect(await db.select().from(knownIdentities)).toEqual([]);
+    expect(await db.select().from(introductoryClaims)).toEqual([]);
+
+    // A new profile with the same address stands as anyone new: no introductory offer claimed.
+    await db.insert(users).values({ id: 'u3', name: 'Again', email: 'one@example.test', handle: 'calm-elk-ash-03' });
+    expect(await identities.standing('u3')).toEqual({ introductoryClaimed: [], purchasesRefusedAt: null });
+  });
+
+  it('forgets nothing that a profile still uses, nor anything it never knew', async () => {
+    const identities = knownIdentitiesOf(db, SECRET);
+    await identities.remember('u1');
+    expect(await identities.forget(emailIdentity('One@Example.test'))).toMatchObject({ outcome: 'in-use' });
+    expect(await identities.forget(accountIdentity('github', '42'))).toMatchObject({ outcome: 'in-use' });
+    expect(await db.select().from(knownIdentities)).toHaveLength(2);
+    expect(await identities.forget(emailIdentity('stranger@example.test'))).toMatchObject({ outcome: 'unknown' });
+  });
+
+  it('forgets no identity whose purchases are refused, saying since when', async () => {
+    const identities = knownIdentitiesOf(db, SECRET);
+    await identities.refusePurchases('u1', at('2026-11-20T00:00:00Z'));
+    await deleteProfile(identities, 'u1');
+    expect(await identities.forget(emailIdentity('one@example.test'))).toMatchObject({
+      outcome: 'purchases-refused',
+      purchasesRefusedAt: at('2026-11-20T00:00:00Z'),
+    });
+    expect(await db.select().from(knownIdentities)).toHaveLength(2);
   });
 });

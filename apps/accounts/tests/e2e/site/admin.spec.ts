@@ -259,3 +259,48 @@ test('an admin adds a service under another, from its menu, and it is selected i
   await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
   await expect(tree.getByRole('treeitem', { name: /^AIDE/ }).first().getByRole('group')).toContainText(name);
 });
+
+test("an admin forgets a deleted profile's address, at its owner's request, and it is then unknown", async ({
+  page,
+}, info) => {
+  const fiona = nameFor('fiona', info);
+  // Fiona signs up, and deletes her profile: her address is still known, by its hash.
+  await signInAs(page, fiona);
+  await page.goto('/profile');
+  await page.getByRole('checkbox', { name: en.delete_confirm }).check();
+  await page.getByRole('button', { name: en.delete_button }).click();
+  await expect(page.getByRole('heading', { level: 1, name: en.sign_in_heading })).toBeVisible();
+
+  await signInAs(page, E2E_ADMIN);
+  await choose(page, en.admin_link);
+  await page
+    .getByRole('navigation', { name: en.admin_nav_label })
+    .getByRole('link', { name: en.admin_nav_forget })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: en.admin_forget_heading })).toBeVisible();
+
+  /** Asks to forget an address, as the admin does. */
+  async function forget(email: string) {
+    await page.getByRole('textbox', { name: en.admin_forget_email }).fill(email);
+    await page.getByRole('textbox', { name: en.admin_forget_note }).fill('Asked by email');
+    await page.getByRole('checkbox', { name: en.admin_forget_confirm }).check();
+    await page.getByRole('button', { name: en.admin_forget_button }).click();
+  }
+
+  await forget(`${fiona}@example.test`);
+  await expect(page.getByRole('status')).toContainText(en.admin_forget_outcome_forgotten);
+  // Forgotten: asked again, it is not known.
+  await forget(`${fiona}@example.test`);
+  await expect(page.getByRole('status')).toContainText(en.admin_forget_outcome_unknown);
+  // The admin's own address is in use, and kept.
+  await forget(`${E2E_ADMIN}@example.test`);
+  await expect(page.getByRole('status')).toContainText(en.admin_forget_outcome_in_use);
+
+  // Recorded, without the address.
+  await page
+    .getByRole('navigation', { name: en.admin_nav_label })
+    .getByRole('link', { name: en.admin_nav_audit })
+    .click();
+  await expect(page.getByRole('table')).toContainText(en.audit_action_identity_forget);
+  await expect(page.getByRole('table')).not.toContainText(`${fiona}@example.test`);
+});

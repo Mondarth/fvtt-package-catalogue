@@ -209,6 +209,22 @@ An admin so named is an admin whatever their role says, and only `.env` changes 
 to their role or ban. Any admin can make others admins by role from the admin pages; an admin cannot change their own
 role, ban themselves, or view the site as another admin.
 
+### Forgetting a deleted profile
+
+A deleted profile's email address and sign-in accounts are kept as keyed, one-way hashes (`known_identities`), tied to
+no one, so that an introductory offer is claimed once a person and purchases refused after a lost dispute stay
+refused. At its owner's request, an admin forgets them from **Forget** (`/admin/forget`): give the email address, and
+any sign-in account by its provider and its id there, as the profile itself is gone and can only be found by what it
+was known by. Each comes to one of these:
+
+- **Forgotten**, with the introductory offers claimed by it: a profile made again with it stands as anyone new, and may
+  claim them again. The audit log records it by its hash, with the admin's note, never the address.
+- **Kept, as a profile still uses it.** Only a deleted profile's details are forgotten.
+- **Kept, as purchases by it are refused**, after a lost dispute: forgetting never lifts a refusal.
+- **Not known**: there was nothing to forget.
+
+Ticking that forgetting cannot be undone is required.
+
 ### Subscriptions
 
 A subscription gives access to **services** (the admin pages' **Services** page): a tree, in which access to one gives access to every one under it, so time on Apps gives the Catalogue and AIDE. A user has access to each service until the latest of their time on it, or on a service above it, ends. Each user sees theirs, service by service, on their **Subscription** page. An admin, on a user's admin page, can grant them so many months and days on the services they choose (added to each after where access to it ends, or from now if it has ended), set the day their access to a service ends (a later day adds time; an earlier one cuts their own time on it back, leaving time on a service above it), or end it now. Each is recorded in the audit log, with when access to each service ended before and after. Admins
