@@ -55,8 +55,9 @@ export interface KnownIdentities {
   readonly allowPurchases: (userId: string) => Promise<void>;
   /**
    * Forgets an identity of a deleted profile, as an admin decides at its owner's request: what it is known by, and the
-   * introductory offers claimed by it, so that a profile made again with it stands as anyone new. Never one a profile
-   * still uses, nor one whose purchases are refused.
+   * introductory offers claimed by it, with the claims the profile's other identities made with it, so that a profile
+   * made again with any of them stands as anyone new. Never one a profile still uses, nor one whose purchases are
+   * refused.
    */
   readonly forget: (identity: Identity) => Promise<Forgetting>;
 }
@@ -205,7 +206,15 @@ export function knownIdentitiesOf(db: Database, secret: string): KnownIdentities
         const claimed = await tx
           .delete(introductoryClaims)
           .where(eq(introductoryClaims.hash, hashed))
-          .returning({ service: introductoryClaims.serviceId });
+          .returning({ service: introductoryClaims.serviceId, at: introductoryClaims.claimedAt });
+        // A claim is made for each of a profile's identities at once, the same service at the same moment
+        // (`claimIntroductory`): so the claims its other identities made with this one go with it, such as its sign-in
+        // accounts', which an admin is rarely given, and with which the person may sign up again.
+        for (const { service, at } of claimed) {
+          await tx
+            .delete(introductoryClaims)
+            .where(and(eq(introductoryClaims.serviceId, service), eq(introductoryClaims.claimedAt, at)));
+        }
         await tx.delete(knownIdentities).where(eq(knownIdentities.hash, hashed));
         return {
           outcome: 'forgotten',
