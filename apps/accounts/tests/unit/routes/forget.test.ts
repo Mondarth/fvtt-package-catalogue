@@ -100,12 +100,27 @@ describe("forgetting a deleted profile's identities", () => {
     expect(record).not.toHaveBeenCalled();
   });
 
+  it('forgets an address alone, or an account alone, recording no note when none is given', async () => {
+    const forgotten = { outcome: 'forgotten', hash: 'h', introductoryClaimed: [] } as const;
+    const byAddress = await forget({ email: 'one@example.test', confirm: 'on' }, { email: forgotten });
+    expect(byAddress.identities.forget.mock.calls.map(([identity]) => identity)).toEqual([
+      emailIdentity('one@example.test'),
+    ]);
+    expect(byAddress.record).toHaveBeenCalledWith(expect.objectContaining({ after: { forgotten: true } }));
+    const byAccount = await forget({ provider: 'google', accountId: '9', confirm: 'on' }, { account: forgotten });
+    expect(byAccount.identities.forget.mock.calls.map(([identity]) => identity)).toEqual([
+      accountIdentity('google', '9'),
+    ]);
+  });
+
   it.each([
     ['nothing to forget', { confirm: 'on' }, 'nothing'],
     ['an address that is not one', { email: 'nobody', confirm: 'on' }, 'email'],
     ['an account with no provider', { accountId: '42', confirm: 'on' }, 'provider'],
     ['a provider there is not', { provider: 'myspace', accountId: '42', confirm: 'on' }, 'provider'],
     ['a provider with no account', { provider: 'github', confirm: 'on' }, 'accountId'],
+    ['an account id too long', { provider: 'github', accountId: '9'.repeat(201), confirm: 'on' }, 'accountId'],
+    ['an address too long', { email: `${'a'.repeat(320)}@b.test`, confirm: 'on' }, 'email'],
     ['a note too long', { email: 'a@b.test', note: 'x'.repeat(FORGET_NOTE_MAX + 1), confirm: 'on' }, 'note'],
     ['without the box ticked', { email: 'a@b.test' }, 'confirm'],
   ] as const)('refuses %s, forgetting nothing, keeping what was given', async (_, form, problem) => {

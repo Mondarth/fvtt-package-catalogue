@@ -76,6 +76,15 @@ describe('the forget page', () => {
   });
 
   it.each([
+    ['provider', 'admin_forget_provider', 'combobox', en.admin_forget_problem_provider],
+    ['accountId', 'admin_forget_account', 'textbox', en.admin_forget_problem_account],
+    ['note', 'admin_forget_note', 'textbox', fill(en.admin_forget_problem_note, { max: 500 })],
+  ] as const)('says what is wrong with the %s, on its field', (problem, label, role, said) => {
+    show({ problem, email: '', provider: '', accountId: '', note: '' });
+    expect(screen.getByRole(role, { name: en[label] })).toHaveAccessibleDescription(said);
+  });
+
+  it.each([
     ['nothing', 'admin_forget_problem_nothing'],
     ['confirm', 'admin_forget_problem_confirm'],
   ] as const)('says so for %s, above the form', (problem, key) => {
