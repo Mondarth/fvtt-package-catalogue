@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { eq } from 'drizzle-orm';
+import { readFileSync } from 'node:fs';
+
+import { eq, sql } from 'drizzle-orm';
 
 import {
   accountIdentity,
@@ -148,5 +150,57 @@ describe('forgetting an identity', () => {
       purchasesRefusedAt: at('2026-11-20T00:00:00Z'),
     });
     expect(await db.select().from(knownIdentities)).toHaveLength(2);
+  });
+});
+
+// Regression: forgetting a deleted profile's address left the introductory claims of its sign-in accounts, which an
+// admin is rarely given, so the person, signing up again with the same account, was offered no introductory offer.
+describe('forgetting an address of a profile that claimed an introductory offer', () => {
+  it('forgets the claims its sign-in accounts made with it, so that signing up again with them claims anew', async () => {
+    const identities = knownIdentitiesOf(db, SECRET);
+    // u2 claims too, at another time: its claims are its own, and stay.
+    await identities.claimIntroductory('u2', ['catalogue'], at('2026-11-21T00:00:00Z'));
+    await identities.claimIntroductory('u1', ['catalogue'], at('2026-11-20T00:00:00Z'));
+    await identities.remember('u1');
+    await db.delete(users).where(eq(users.id, 'u1'));
+
+    expect(await identities.forget(emailIdentity('one@example.test'))).toMatchObject({
+      outcome: 'forgotten',
+      introductoryClaimed: ['catalogue'],
+    });
+    // Signing up again with the same GitHub account, and the same address.
+    await db.insert(users).values({ id: 'u3', name: 'Again', email: 'one@example.test', handle: 'calm-elk-ash-03' });
+    await db.insert(accounts).values({ id: 'a3', providerId: 'github', accountId: '42', userId: 'u3' });
+    expect(await identities.standing('u3')).toEqual({ introductoryClaimed: [], purchasesRefusedAt: null });
+    expect(await identities.standing('u2')).toMatchObject({ introductoryClaimed: ['catalogue'] });
+  });
+});
+
+describe('the migration forgetting the claims an earlier forgetting left', () => {
+  const MIGRATION = readFileSync(
+    new URL('../../../../drizzle/0008_forget-orphan-introductory-claims.sql', import.meta.url),
+    'utf8',
+  );
+
+  it("forgets a claim among which no address is known, as a forgotten address's, and keeps every other", async () => {
+    const identities = knownIdentitiesOf(db, SECRET);
+    await identities.claimIntroductory('u1', ['catalogue'], at('2026-11-20T00:00:00Z'));
+    await identities.claimIntroductory('u2', ['catalogue'], at('2026-11-21T00:00:00Z'));
+    // u1 deleted, and its address forgotten as it was before claims went with it: its account's claim was left.
+    const address = identityHasher(SECRET)(emailIdentity('one@example.test'));
+    await db.delete(users).where(eq(users.id, 'u1'));
+    await db.delete(introductoryClaims).where(eq(introductoryClaims.hash, address));
+    await db.delete(knownIdentities).where(eq(knownIdentities.hash, address));
+    expect(await db.select().from(introductoryClaims)).toHaveLength(2);
+
+    await db.execute(sql.raw(MIGRATION));
+
+    const left = await db.select().from(introductoryClaims);
+    expect(left.map(claim => claim.claimedAt.toISOString())).toEqual(['2026-11-21T00:00:00.000Z']);
+    // Signing up again with the same GitHub account, the person claims anew; u2 still has its claim.
+    await db.insert(users).values({ id: 'u3', name: 'Again', email: 'one@example.test', handle: 'calm-elk-ash-03' });
+    await db.insert(accounts).values({ id: 'a3', providerId: 'github', accountId: '42', userId: 'u3' });
+    expect(await identities.standing('u3')).toEqual({ introductoryClaimed: [], purchasesRefusedAt: null });
+    expect(await identities.standing('u2')).toMatchObject({ introductoryClaimed: ['catalogue'] });
   });
 });
