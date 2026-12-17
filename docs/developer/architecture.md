@@ -464,7 +464,10 @@ In the accounts:
   marked so: free, never sold through Stripe) claimable once a person, by an account never subscribed (the Subscription
   page's `claim` action, a credit of source `introductory`); and, once a dispute is lost, they **refuse purchases** by
   every account known by one of them, a new one made after deleting among them, until an admin allows them again from
-  the user's page (`purchases.allow` in the audit log). Terms, Sec. B.III.5, B.IV.5, B.V.3.
+  the user's page (`purchases.allow` in the audit log). Terms, Sec. B.III.5, B.IV.5, B.V.3. An admin forgets a deleted
+  profile's at its owner's request (`routes/admin/forget`, `forget`), by the details it was known by, given by the admin:
+  never one a profile still uses, nor one whose purchases are refused; each forgotten goes with its introductory claims,
+  and the audit log records its hash (`identity.forget`).
 - **Deleting a profile** is refused while a refund asked for is still to be made, or a payment is disputed
   (`subscriptions/deletion.ts`; Terms, Sec. B.III.4): the profile page disables its button, saying why.
 - **Dispute evidence** (`accounts/access.ts`, `subscriptions/evidence.ts`): `last_sessions` keeps each user's latest
