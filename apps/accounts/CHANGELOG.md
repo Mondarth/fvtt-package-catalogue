@@ -1,3 +1,20 @@
+## [@mondarth/accounts-v0.10.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.9.0...@mondarth/accounts-v0.10.0) (2026-12-17)
+
+### Features
+
+* **accounts:** forget a deleted profile's identity at an admin's word ([dc23f62](https://github.com/Mondarth/fvtt-package-catalogue/commit/dc23f620aa9912782b98d1f4484f4f471087e84e))
+* **accounts:** let an admin forget a deleted profile, at its request ([59c1e62](https://github.com/Mondarth/fvtt-package-catalogue/commit/59c1e62b0ec2196796fc59688f21671a6ae0a255))
+
+### Bug Fixes
+
+* **accounts:** refuse the admin pages' actions to anyone but an admin ([e50fe28](https://github.com/Mondarth/fvtt-package-catalogue/commit/e50fe28942a3c6a89e1680dd9c3dcab75e6dc812))
+
+### Build System
+
+* **deps-dev:** Bump postgres from 4.1.1 to 4.2.0 in the database group ([5dac961](https://github.com/Mondarth/fvtt-package-catalogue/commit/5dac96194b828d2b9024d4bc001c631506dce36c))
+* **deps-dev:** Bump the svelte group with 2 updates ([0f6cf47](https://github.com/Mondarth/fvtt-package-catalogue/commit/0f6cf47c627fd81194a2c7f274e9415d84ec2471))
+* **deps-dev:** Bump vite from 8.4.0 to 8.4.1 in the vite group ([a7fe60d](https://github.com/Mondarth/fvtt-package-catalogue/commit/a7fe60d5d3bcda3027f0f41b0bfd58211c4b7877))
+
 ## [@mondarth/accounts-v0.9.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.8.0...@mondarth/accounts-v0.9.0) (2026-12-05)
 
 ### Features
