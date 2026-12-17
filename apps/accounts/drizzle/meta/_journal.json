@@ -57,6 +57,13 @@
       "when": 1795876555304,
       "tag": "0007_patreon-tiers",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797534564257,
+      "tag": "0008_forget-orphan-introductory-claims",
+      "breakpoints": true
     }
   ]
 }

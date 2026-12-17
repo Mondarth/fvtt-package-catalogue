@@ -213,9 +213,10 @@ role, ban themselves, or view the site as another admin.
 
 A deleted profile's email address and sign-in accounts are kept as keyed, one-way hashes (`known_identities`), tied to
 no one, so that an introductory offer is claimed once a person and purchases refused after a lost dispute stay
-refused. At its owner's request, an admin forgets them from **Forget** (`/admin/forget`): give the email address, and
-any sign-in account by its provider and its id there, as the profile itself is gone and can only be found by what it
-was known by. Each comes to one of these:
+refused. At its owner's request, an admin forgets them from **Forget** (`/admin/forget`): give the email address, as
+the profile itself is gone and can only be found by what it was known by. That is enough: the introductory offers it
+claimed go with the claims its sign-in accounts made with it, so the person may sign up again with any of them. A
+sign-in account may be given too, by its provider and its id there, where it is known. Each comes to one of these:
 
 - **Forgotten**, with the introductory offers claimed by it: a profile made again with it stands as anyone new, and may
   claim them again. The audit log records it by its hash, with the admin's note, never the address.
