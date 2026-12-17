@@ -43,6 +43,20 @@ test.describe('the admin pages, for anyone but an admin', () => {
     const response = await page.goto('/admin/users');
     expect(response?.status()).toBe(404);
   });
+
+  // Regression: the admin pages' actions ran for anyone signed in, as the admin layout refuses others only as a page
+  // loads; so anyone could have added a service, or granted themselves time.
+  test("refuse anyone else's actions", async ({ page, baseURL }, info) => {
+    await signInAs(page, nameFor('erin', info));
+    const id = `not-${String(Date.now())}`;
+    const response = await page.request.post('/admin/services?/add', {
+      form: { parent: '', name: 'Not a service', id, description: 'Added by someone who is not an admin' },
+      // As a form on the site sends it, so that SvelteKit's own check of where a form came from lets it through.
+      headers: { origin: baseURL ?? '' },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(404);
+  });
 });
 
 test('an admin finds a user, views the site as them, and bans them, who is told why, all recorded', async ({
