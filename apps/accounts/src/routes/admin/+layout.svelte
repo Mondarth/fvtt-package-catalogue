@@ -14,6 +14,7 @@
     { href: '/admin/users', label: m.admin_nav_users },
     { href: '/admin/subscriptions', label: m.admin_nav_subscriptions },
     { href: '/admin/services', label: m.admin_nav_services },
+    { href: '/admin/forget', label: m.admin_nav_forget },
     { href: '/admin/audit', label: m.admin_nav_audit },
   ] as const;
 </script>

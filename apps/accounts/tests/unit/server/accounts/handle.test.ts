@@ -41,8 +41,8 @@ function setUp(found: { user: typeof USER; session: Record<string, unknown> } | 
     access: ACCESS as unknown as AccessRecorder,
   });
   const resolve = vi.fn<(event: RequestEvent) => Promise<Response>>(() => Promise.resolve(new Response('page')));
-  const run = (path: string) => {
-    const event = fakeEvent({ url: `http://catalogue.test${path}` });
+  const run = (path: string, method = 'GET') => {
+    const event = fakeEvent({ url: `http://catalogue.test${path}`, method });
     return { event, response: Promise.resolve(handle({ event, resolve })) };
   };
   return { auth, accounts, resolve, run };
@@ -127,5 +127,37 @@ describe('createAccountsHandle', () => {
     await response;
     expect(event.locals.user).toBeNull();
     expect(event.locals.session).toBeNull();
+  });
+});
+
+// Regression: the admin pages' form actions ran for anyone signed in, as the admin layout's check runs only as a page
+// loads, which SvelteKit does after an action. So a user could have granted themselves subscription time.
+describe('the admin pages, for admins alone', () => {
+  it("refuses an action or a change from anyone but an admin, before any page's code runs", async () => {
+    for (const [found, path] of [
+      [{ user: USER, session: SESSION }, '/admin/users/u1?/grant'],
+      [{ user: USER, session: SESSION }, '/admin/services'],
+      [null, '/admin/subscriptions?/createOffer'],
+      [null, '/admin'],
+      // However the path is spelt, as SvelteKit decodes it to route it.
+      [{ user: USER, session: SESSION }, '/%61dmin/users/u1?/grant'],
+      [{ user: USER, session: SESSION }, '/admin%2Fservices'],
+    ] as const) {
+      const { run, resolve } = setUp(found);
+      const response = await run(path, 'POST').response;
+      expect(response.status, path).toBe(404);
+      expect(resolve, path).not.toHaveBeenCalled();
+    }
+  });
+
+  it("lets an admin's actions through, and anyone's reading, which the pages refuse themselves", async () => {
+    const admin = setUp({ user: { ...USER, id: 'u-admin' }, session: SESSION });
+    expect(await (await admin.run('/admin/users/u1?/grant', 'POST').response).text()).toBe('page');
+    // A page shows its own 404 to anyone else (the admin layout), as do the admin endpoints.
+    const user = setUp({ user: USER, session: SESSION });
+    expect(await (await user.run('/admin/users').response).text()).toBe('page');
+    // Nothing but the admin pages.
+    expect(await (await user.run('/administrator', 'POST').response).text()).toBe('page');
+    expect(await (await user.run('/%E0%A4%A', 'POST').response).text()).toBe('page');
   });
 });

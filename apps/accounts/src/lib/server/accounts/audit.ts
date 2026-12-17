@@ -22,6 +22,7 @@ export const AUDIT_ACTIONS = [
   'subscription.set-end',
   'subscription.revoke',
   'purchases.allow',
+  'identity.forget',
   'offer.create',
   'offer.retire',
   'service.add',

@@ -10,11 +10,12 @@
  * The hash is HMAC-SHA256, keyed by a key derived from `AUTH_SECRET`, so that the identities cannot be read back, nor
  * matched without the key. Changing `AUTH_SECRET` starts them afresh. A user's identities are remembered as their
  * profile and sign-ins are made, before the profile is deleted, and whenever they are asked of (`remember`), which
- * covers profiles made before identities were kept.
+ * covers profiles made before identities were kept. An admin may forget an identity of a deleted profile at its owner's
+ * request (`forget`), unless its purchases are refused.
  */
 import { createHmac } from 'node:crypto';
 
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { accounts, introductoryClaims, knownIdentities, users } from './schema.js';
 
@@ -52,7 +53,24 @@ export interface KnownIdentities {
   readonly refusePurchases: (userId: string, now?: Date) => Promise<void>;
   /** Allows purchases by a user's identities again, as an admin decides. */
   readonly allowPurchases: (userId: string) => Promise<void>;
+  /**
+   * Forgets an identity of a deleted profile, as an admin decides at its owner's request: what it is known by, and the
+   * introductory offers claimed by it, so that a profile made again with it stands as anyone new. Never one a profile
+   * still uses, nor one whose purchases are refused.
+   */
+  readonly forget: (identity: Identity) => Promise<Forgetting>;
 }
+
+/** What forgetting an identity came to. */
+export type Forgetting =
+  /** Forgotten, with the services an introductory offer had been claimed to by it. */
+  | { readonly outcome: 'forgotten'; readonly hash: string; readonly introductoryClaimed: readonly string[] }
+  /** A profile still uses it: nothing is forgotten. */
+  | { readonly outcome: 'in-use'; readonly hash: string }
+  /** Not known: there is nothing to forget. */
+  | { readonly outcome: 'unknown'; readonly hash: string }
+  /** Its purchases are refused, after a dispute was lost: it is kept, so that the refusal is too. */
+  | { readonly outcome: 'purchases-refused'; readonly hash: string; readonly purchasesRefusedAt: Date };
 
 /**
  * An email address as it is hashed: trimmed, and in lower case, as the same address however it is written.
@@ -109,6 +127,25 @@ export function knownIdentitiesOf(db: Database, secret: string): KnownIdentities
     ];
   }
 
+  /** Whether a profile uses an identity now: its address, however written, or a sign-in account linked to it. */
+  async function inUse({ kind, value }: Identity): Promise<boolean> {
+    if (kind === 'email') {
+      const found = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(sql`lower(trim(${users.email})) = ${value}`)
+        .limit(1);
+      return found.length > 0;
+    }
+    const at = value.indexOf(':');
+    const found = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(eq(accounts.providerId, value.slice(0, at)), eq(accounts.accountId, value.slice(at + 1))))
+      .limit(1);
+    return found.length > 0;
+  }
+
   async function rememberThese(identities: readonly Identity[], now = new Date()): Promise<string[]> {
     if (identities.length === 0) return [];
     const rows = identities.map(identity => ({ hash: hash(identity), kind: identity.kind, firstSeenAt: now }));
@@ -156,5 +193,26 @@ export function knownIdentitiesOf(db: Database, secret: string): KnownIdentities
     },
     refusePurchases: (userId, now = new Date()) => mark(userId, { purchasesRefusedAt: now }, now),
     allowPurchases: userId => mark(userId, { purchasesRefusedAt: null }),
+
+    async forget(identity) {
+      const hashed = hash(identity);
+      if (await inUse(identity)) return { outcome: 'in-use', hash: hashed };
+      const [known] = await db.select().from(knownIdentities).where(eq(knownIdentities.hash, hashed));
+      if (known === undefined) return { outcome: 'unknown', hash: hashed };
+      if (known.purchasesRefusedAt !== null)
+        return { outcome: 'purchases-refused', hash: hashed, purchasesRefusedAt: known.purchasesRefusedAt };
+      return db.transaction(async tx => {
+        const claimed = await tx
+          .delete(introductoryClaims)
+          .where(eq(introductoryClaims.hash, hashed))
+          .returning({ service: introductoryClaims.serviceId });
+        await tx.delete(knownIdentities).where(eq(knownIdentities.hash, hashed));
+        return {
+          outcome: 'forgotten',
+          hash: hashed,
+          introductoryClaimed: claimed.map(({ service }) => service).sort(),
+        } as const;
+      });
+    },
   };
 }
