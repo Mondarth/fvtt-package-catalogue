@@ -1,3 +1,9 @@
+## [@mondarth/accounts-v0.10.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.10.0...@mondarth/accounts-v0.10.1) (2026-12-17)
+
+### Bug Fixes
+
+* **accounts:** forget the claims a profile's sign-in accounts made too ([5c957b8](https://github.com/Mondarth/fvtt-package-catalogue/commit/5c957b811734b112abae1ca5ede8c867f5a930f8))
+
 ## [@mondarth/accounts-v0.10.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.9.0...@mondarth/accounts-v0.10.0) (2026-12-17)
 
 ### Features
