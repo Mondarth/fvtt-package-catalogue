@@ -43,6 +43,30 @@ export interface AccountsHandleOptions {
   readonly appOrigins?: readonly string[] | undefined;
 }
 
+/** Where the admin pages are. */
+const ADMIN_PATH = '/admin';
+
+/** The requests that only read: an admin page refuses them itself, from its layout, with the site's own 404. */
+const READING = new Set(['GET', 'HEAD']);
+
+/**
+ * Whether a path is the admin pages'.
+ *
+ * @param pathname - The request's path, as the URL gives it
+ * @returns Whether it is under {@link ADMIN_PATH}, decoded
+ */
+export function isAdminPath(pathname: string): boolean {
+  // As SvelteKit routes it: decoded, so that no spelling of it, such as `/%61dmin`, passes for another path. One that
+  // cannot be decoded is taken as it is.
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    // Left as it is.
+  }
+  return path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`);
+}
+
 /**
  * Whether a path is Better Auth's.
  *
@@ -103,6 +127,11 @@ export function createAccountsHandle(auth: Auth, options: AccountsHandleOptions)
     event.locals.user = found?.user ?? null;
     event.locals.session = found?.session ?? null;
     event.locals.isAdmin = found !== null && isAdmin(found.user, adminUserIds);
+    // The admin pages' actions, and any other change there, for admins alone, before any page's code runs: their
+    // layout's check runs only as a page loads, which SvelteKit does after an action. Answered as if there were none.
+    if (isAdminPath(pathname) && !event.locals.isAdmin && !READING.has(event.request.method)) {
+      return new Response('Not Found', { status: 404 });
+    }
     // Their own use of the site, recorded while a payment of theirs is disputed; not an admin's viewing it as them.
     if (found !== null && typeof found.session.impersonatedBy !== 'string') {
       const seen = {
