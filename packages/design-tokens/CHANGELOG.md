@@ -1,3 +1,9 @@
+## [@mondarth/design-tokens-v0.4.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/design-tokens-v0.3.1...@mondarth/design-tokens-v0.4.0) (2026-12-19)
+
+### Features
+
+* **design-tokens:** add breakpoints ([6496126](https://github.com/Mondarth/fvtt-package-catalogue/commit/6496126b2e4d650e9f45089bdb67fa75744ca5a2))
+
 ## [@mondarth/design-tokens-v0.3.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/design-tokens-v0.3.0...@mondarth/design-tokens-v0.3.1) (2026-12-03)
 
 ### Build System
