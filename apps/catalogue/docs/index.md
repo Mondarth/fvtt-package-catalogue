@@ -7,9 +7,3 @@ modules, such as [EMMA](https://docs.mondarth.com/emma/), through its API, and t
 :::{note}
 **Early development.** Before 1.0.0, anything may change.
 :::
-
-```{toctree}
-:maxdepth: 2
-
-api
-```

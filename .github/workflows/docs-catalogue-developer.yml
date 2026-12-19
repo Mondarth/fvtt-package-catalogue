@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Foundry VTT Package Catalogue developer guide
+    name: 'Build Foundry VTT Package Catalogue developer guide'
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
