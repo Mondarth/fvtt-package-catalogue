@@ -18,6 +18,7 @@
     },
     "./dates": "./src/dates.ts",
     "./language": "./src/language.ts",
+    "./tabs": "./src/tabs.ts",
     "./theme.css": "./src/theme.css",
     "./storybook": "./storybook/preview.ts"
   },
@@ -43,6 +44,10 @@
       "./language": {
         "types": "./dist/language.d.ts",
         "default": "./dist/language.js"
+      },
+      "./tabs": {
+        "types": "./dist/tabs.d.ts",
+        "default": "./dist/tabs.js"
       },
       "./theme.css": "./dist/theme.css",
       "./package.json": "./package.json"

@@ -108,4 +108,11 @@ describe('reading the tokens', () => {
     expect(luminance('#ffffff')).toBe(1);
     expect(() => luminance('red')).toThrow('red is not a hex colour');
   });
+
+  it('give the breakpoints, narrowest first, in rem, the same in every theme', () => {
+    const root = rules.get(':root') ?? new Map<string, string>();
+    const widths = ['sm', 'md', 'lg'].map(name => root.get(`--mdr-breakpoint-${name}`));
+    expect(widths).toEqual(['36rem', '48rem', '64rem']);
+    expect([...(rules.get("[data-theme='dark']")?.keys() ?? [])].some(name => name.includes('breakpoint'))).toBe(false);
+  });
 });

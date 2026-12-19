@@ -105,6 +105,31 @@
       "$description": "The widest a dialog is."
     }
   },
+  "breakpoint": {
+    "$type": "dimension",
+    "$description": "The widths at which a component's layout changes, measured as the room the component has (a container query), not the window's. CSS cannot take a custom property in a query's condition, so a component writes these values in its @container rules, and its tests hold them to these tokens.",
+    "sm": {
+      "$value": {
+        "value": 36,
+        "unit": "rem"
+      },
+      "$description": "Room for two pieces side by side: a phone held across, or a narrow column."
+    },
+    "md": {
+      "$value": {
+        "value": 48,
+        "unit": "rem"
+      },
+      "$description": "Room for three: a page's text column (layout.content)."
+    },
+    "lg": {
+      "$value": {
+        "value": 64,
+        "unit": "rem"
+      },
+      "$description": "Room for four: a page wider than its text."
+    }
+  },
   "font": {
     "family": {
       "$type": "fontFamily",
