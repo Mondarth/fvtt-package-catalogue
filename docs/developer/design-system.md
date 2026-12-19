@@ -127,7 +127,7 @@ palette, and takes its words from the application, which translates them. They a
 
 Outside the workspace, `@mondarth/ui` is installed from npm, packaged by `svelte-package` into `dist/` (`pnpm --filter
 @mondarth/ui package`): `publishConfig.exports` points there when it is published, while the workspace's own
-applications use its sources. The documentation's Sphinx theme (`Mondarth/docs`) renders the shell with it. A consumer
+applications use its sources. The documentation's renderer (`@mondarth/myst-render`, in `Mondarth/docs`) renders the shell with it. A consumer
 that renders it on the server lets its bundler process `@mondarth/ui` and `@mondarth/design-tokens` (Vite's
 `ssr.noExternal`), as the logos are SVG files it imports. CI's smoke test does just that with the package as npm is
 given it (`pnpm --filter @mondarth/ui smoke`, `packages/ui/scripts/smoke.ts`): packed with the design tokens, installed

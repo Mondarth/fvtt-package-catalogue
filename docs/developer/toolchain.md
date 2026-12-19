@@ -15,6 +15,7 @@
 | ESLint            | 10      | typescript-eslint's strict type-checked rules, eslint-plugin-svelte             |
 | semantic-release  | 25      | With semantic-release-monorepo                                                  |
 | PostgreSQL        | 18      | `postgres:18-alpine`                                                           |
+| mystmd            | 1.15    | The documentation, in `ghcr.io/mondarth/myst:0`, set up by `@mondarth/create-docs` 1 |
 
 ## TypeScript 7 and 6
 

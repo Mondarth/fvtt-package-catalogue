@@ -33,7 +33,7 @@ the proxy as the faster source; where it has no answer, the clients fall back to
 | `packages/design-tokens`      | [`@mondarth/design-tokens`](packages/design-tokens): Mondarth's design tokens and the CSS built from them, on npm   |
 | `packages/ui`                 | The Svelte components, theme and dates the applications share, with their Storybook                                 |
 | `deploy/`                     | Docker Compose for production, beside a [SWAG](https://docs.linuxserver.io/general/swag/) container                 |
-| `docs/`                       | The [documentation](https://mondarth.github.io/fvtt-package-catalogue/) (Sphinx, built in Docker)                   |
+| `docs/`                       | The [documentation](https://mondarth.github.io/fvtt-package-catalogue/) (mystmd, built in Docker)                   |
 
 ## Using the API
 

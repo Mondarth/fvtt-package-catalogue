@@ -38,7 +38,8 @@ Merge the pull request from `dev` into `main`. The release workflow then:
 ## Documentation
 
 The repository has three documentation sets, each set up by `@mondarth/create-docs`
-([Mondarth/docs](https://mondarth.github.io/docs/developer/create-docs.html)) and built in the Mondarth toolchain image:
+([Mondarth/docs](https://mondarth.github.io/docs/developer/create-docs/)), written in MyST Markdown and built with
+mystmd in the Mondarth toolchain image (`ghcr.io/mondarth/myst`):
 
 | Set | Folder | Published |
 | --- | --- | --- |
@@ -49,7 +50,9 @@ The repository has three documentation sets, each set up by `@mondarth/create-do
 `pnpm docs:<set>:build` builds a set and `pnpm docs:<set>:dev` previews it (`developer`, `catalogue`, `accounts`). The
 public sets upload with keys of their own, the repository's secrets `MONDARTH_DOCS_KEY_MONDARTH_CATALOGUE` and
 `MONDARTH_DOCS_KEY_MONDARTH_ACCOUNTS`; `pnpm docs:<set>:check` checks a set's setup. `pnpm exec create-docs --dir <folder>`
-brings a set's generated files up to date.
+brings a set's generated files up to date. A set's `myst.yml` lists its pages (`project.toc`): a page left out is not
+built, and one listed as `hidden: true` is built but kept out of the contents, as the developer guide's `user/api.md`,
+which redirects, is.
 
 The tests in `tests/config/` check that this wiring holds together: each package's release configuration, the
 workflows' jobs and outputs, the deployment's networks, the compose projects' names, and that every third-party action
