@@ -1,0 +1,33 @@
+# mystmd's configuration for Foundry VTT Package Catalogue developer guide: its contents (project.toc), each page listed, the first its home; and
+# the toolchain image's site template and Mondarth's plugins, which its build needs. The set's own, to add to.
+version: 1
+project:
+  title: 'Foundry VTT Package Catalogue developer guide'
+  plugins:
+    - /opt/mondarth/plugins/mondarth.mjs
+  toc:
+    - file: 'index.md'
+    - title: 'Running it'
+      children:
+        - file: 'user/deployment.md'
+    - title: 'Developing it'
+      children:
+        - file: 'developer/index.md'
+          children:
+            - file: 'developer/setup.md'
+            - file: 'developer/architecture.md'
+            - file: 'developer/design-system.md'
+            - file: 'developer/database.md'
+            - file: 'developer/testing.md'
+            - file: 'developer/i18n.md'
+            - file: 'developer/toolchain.md'
+            - file: 'developer/code-control.md'
+            - file: 'developer/ci-cd.md'
+            - file: 'developer/github-setup.md'
+    - file: 'user/api.md'
+      hidden: true
+site:
+  template: /opt/mondarth/theme
+  options:
+    # Each page's address keeps its folders: developer/setup.md is developer/setup/.
+    folders: true

@@ -117,7 +117,7 @@ From the repository root:
 | `pnpm test`               | The repository's tooling tests, then each package's unit tests        |
 | `pnpm test:coverage`      | Unit tests with coverage; fails below the thresholds                  |
 | `pnpm build`              | The contract, the catalogue's server and worker, and the accounts     |
-| `pnpm test:e2e`           | Playwright against the build (see {doc}`testing`)                     |
+| `pnpm test:e2e`           | Playwright against the build (see [](testing.md))                     |
 | `pnpm docs:developer:build` | This documentation, in the Mondarth toolchain image; warnings fail  |
 | `pnpm docs:developer:dev` | This documentation with live reload, on <http://localhost:8000>       |
 

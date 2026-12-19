@@ -11,7 +11,7 @@ the proxy.
 
 :::{note}
 The website is in English and Spanish. **The Spanish translation is a machine translation (AI), not reviewed by a
-Spanish speaker**; the website says so on every page in Spanish. See {doc}`developer/i18n`.
+Spanish speaker**; the website says so on every page in Spanish. See [](developer/i18n.md).
 :::
 
 :::{note}
@@ -21,20 +21,6 @@ Before 1.0.0, anything may change.
 
 The API's reference, for those who call it, is published with the catalogue's other documentation for its users, on
 [docs.mondarth.com](https://docs.mondarth.com/mondarth/catalogue/latest/api.html).
-
-```{toctree}
-:maxdepth: 2
-:caption: Running it
-
-user/deployment
-```
-
-```{toctree}
-:maxdepth: 2
-:caption: Developing it
-
-developer/index
-```
 
 ```{todolist}
 ```

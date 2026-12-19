@@ -31,7 +31,7 @@ libraries they share or publish under `packages/`. Each releases from the commit
 
 `packages/design-tokens` (`@mondarth/design-tokens`)
 : Mondarth's design decisions as design tokens, and the CSS built from them that every Mondarth website styles itself
-  with: see {doc}`design-system`. Published to npm, for mondarth.com, which is not in this workspace.
+  with: see [](design-system.md). Published to npm, for mondarth.com, which is not in this workspace.
 
 `packages/ui` (`@mondarth/ui`, private)
 : The Svelte pieces every Mondarth application shares, so that each looks and reads as one with the others: the logo,
@@ -93,7 +93,7 @@ project.inlang/             Paraglide's project: the locales, and how a page's l
 
 Routes and services read and write through the `CatalogueStore` interface (`lib/server/store/types.ts`), never through
 Drizzle. Its one implementation, `drizzleStore`, takes any Drizzle PostgreSQL database, so the server and worker give it
-postgres.js and the tests give it PGlite. See {doc}`database`.
+postgres.js and the tests give it PGlite. See [](database.md).
 
 ### Universes
 
@@ -408,7 +408,7 @@ In the accounts:
 - The end-to-end tests sign in through a stand-in provider (`tests/e2e/fake-provider.ts`), offered only when
   `AUTH_TEST_PROVIDER_URL` is set. The development server has one of its own, with made-up users to choose from
   (`accounts/dev-provider.ts`, served by a Vite plugin, and offered when `import.meta.env.DEV` is set): see
-  {doc}`setup`. It stands in for Patreon too, without a Patreon app (`accounts/dev-patreon.ts`, `devPatreon`), with
+  [](setup.md). It stands in for Patreon too, without a Patreon app (`accounts/dev-patreon.ts`, `devPatreon`), with
   made-up patrons whose pledges its page changes.
 
 ### Subscriptions

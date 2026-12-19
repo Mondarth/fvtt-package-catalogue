@@ -55,6 +55,7 @@ host.
 One session cookie, set by the accounts on the domain the two share (`COOKIE_DOMAIN`), signs a visitor in to both: they
 sign in at the accounts, and are sent back to the catalogue.
 
+(setting-up)=
 ## Setting up
 
 1. Copy `deploy/compose.yaml` and `deploy/.env.example` (at the release's tag) to the host, and the latter to `.env`.
@@ -142,6 +143,7 @@ sign in at the accounts, and are sent back to the catalogue.
    docker compose logs worker          # "The worker started", then each job
    ```
 
+(signing-in)=
 ## Signing in
 
 The accounts ask visitors to sign in with an account they already have: GitHub, Google, Discord or Patreon. Each
@@ -184,6 +186,7 @@ and links to that page, before any provider is chosen.
 
 The API is not signed in to: it keeps its keys.
 
+(admins)=
 ## Admins
 
 An admin may, from the accounts' admin pages (`/admin`, offered in the bar along the top to admins alone, and not
@@ -226,6 +229,7 @@ sign-in account may be given too, by its provider and its id there, where it is 
 
 Ticking that forgetting cannot be undone is required.
 
+(subscriptions)=
 ### Subscriptions
 
 A subscription gives access to **services** (the admin pages' **Services** page): a tree, in which access to one gives access to every one under it, so time on Apps gives the Catalogue and AIDE. A user has access to each service until the latest of their time on it, or on a service above it, ends. Each user sees theirs, service by service, on their **Subscription** page. An admin, on a user's admin page, can grant them so many months and days on the services they choose (added to each after where access to it ends, or from now if it has ended), set the day their access to a service ends (a later day adds time; an earlier one cuts their own time on it back, leaving time on a service above it), or end it now. Each is recorded in the audit log, with when access to each service ended before and after. Admins
@@ -306,6 +310,7 @@ It makes no credits: Patreon is asked, with the patron's own token, as they use 
   takes is not subscribed by it until they link Patreon again.
 - A user's admin page shows what Patreon last said of them, without asking it.
 
+(the-worker)=
 ## The worker
 
 The worker crawls every package a client asks for that the catalogue does not hold, and what its releases require or

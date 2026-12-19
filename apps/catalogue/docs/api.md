@@ -146,6 +146,8 @@ only a user's token, never a key.
 `GET /healthz`
 : `{ "status": "ok" }` while the server is up. It needs no key and does not touch the database.
 
+(who-sees-a-package)=
+
 ## Who sees a package
 
 Each package the catalogue knows is shown to some, as its visibility says:
