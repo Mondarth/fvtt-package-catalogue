@@ -21,5 +21,5 @@ export const CHANGES_SHOWN = 20;
  */
 export async function adminBy(event: RequestEvent): Promise<AccountUser | null> {
   const user = await userBy(event.locals.accounts, event.request.headers.get('cookie'), event.locals.log);
-  return user !== null && user.role === 'admin' && !user.impersonated ? user : null;
+  return user?.role === 'admin' && !user.impersonated ? user : null;
 }
