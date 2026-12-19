@@ -40,8 +40,10 @@
 </div>
 
 <style>
+  /* As tall as the room it is given, as a grid's row, its padding and border within that height, not added to it. */
   .card {
     position: relative;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: var(--mdr-space-2);

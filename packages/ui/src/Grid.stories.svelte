@@ -32,6 +32,22 @@
     const grid = canvasElement.querySelector<HTMLElement>('.grid');
     return grid === null ? 0 : getComputedStyle(grid).gridTemplateColumns.split(' ').length;
   }
+
+  /**
+   * The space between each row's cards and the next row's, which must be the grid's gap: a card that overflows its row
+   * makes it less, or overlaps the next.
+   * @param canvasElement - The story's element
+   * @returns The gaps, in pixels, rounded
+   */
+  function rowGapsIn(canvasElement: HTMLElement): number[] {
+    const tops = new Map<number, number>();
+    for (const card of canvasElement.querySelectorAll<HTMLElement>('.card')) {
+      const { top, bottom } = card.getBoundingClientRect();
+      tops.set(Math.round(top), Math.max(tops.get(Math.round(top)) ?? 0, bottom));
+    }
+    const rows = [...tops.entries()].sort(([a], [b]) => a - b);
+    return rows.slice(1).map(([top], i) => Math.round(top - (rows[i]?.[1] ?? top)));
+  }
 </script>
 
 <Story
@@ -54,6 +70,8 @@
   play={async ({ canvasElement }) => {
     // 20rem across, as a phone or a narrow column: one to a row, whatever the window.
     await expect(columnsIn(canvasElement)).toBe(1);
+    // Each card within its row: the rows a gap apart, as the columns are.
+    await expect(rowGapsIn(canvasElement)).toEqual([16, 16, 16]);
   }}>
   {#snippet template()}
     <div style:width="20rem">
@@ -69,6 +87,7 @@
   play={async ({ canvasElement }) => {
     // Two widths given, 1 and 2: from 36rem it is 2, and the wider widths take 2 too.
     await expect(columnsIn(canvasElement)).toBe(2);
+    await expect(rowGapsIn(canvasElement)).toEqual([16]);
   }}>
   {#snippet template()}
     <div style:width="50rem">
