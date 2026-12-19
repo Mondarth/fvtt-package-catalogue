@@ -1,7 +1,7 @@
 # Setting up
 
-You need Node.js 24 or later, [pnpm](https://pnpm.io) 12 and Docker. Python is never installed on the host: the
-documentation builds in a container.
+You need Node.js 24 or later, [pnpm](https://pnpm.io) 12 and Docker. The documentation builds in a container, with
+mystmd and Mondarth's toolchain image: nothing of it is installed on the host.
 
 The catalogue and the accounts run side by side, each with its own database: the catalogue on
 <http://localhost:5173>, the accounts, where you sign in, on <http://localhost:5174>. Browsers share cookies between a
@@ -118,7 +118,7 @@ From the repository root:
 | `pnpm test:coverage`      | Unit tests with coverage; fails below the thresholds                  |
 | `pnpm build`              | The contract, the catalogue's server and worker, and the accounts     |
 | `pnpm test:e2e`           | Playwright against the build (see [](testing.md))                     |
-| `pnpm docs:developer:build` | This documentation, in the Mondarth toolchain image; warnings fail  |
+| `pnpm docs:developer:build` | This documentation, with mystmd in the Mondarth toolchain image; warnings fail |
 | `pnpm docs:developer:dev` | This documentation with live reload, on <http://localhost:8000>       |
 
 `pnpm build` needs each application's environment set, as SvelteKit validates it while it builds (see
