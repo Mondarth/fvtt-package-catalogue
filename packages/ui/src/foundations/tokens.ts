@@ -146,6 +146,7 @@ export const space: readonly Size[] = sizesOf('space', sizes.space);
 export const radii: readonly Size[] = sizesOf('radius', sizes.radius);
 export const borderWidths: readonly Size[] = sizesOf('border.width', sizes.border.width);
 export const layout: readonly Size[] = sizesOf('layout', sizes.layout);
+export const breakpoints: readonly Size[] = sizesOf('breakpoint', sizes.breakpoint);
 export const fontSizes: readonly Size[] = sizesOf('font.size', sizes.font.size);
 export const fontWeights: readonly Size[] = sizesOf('font.weight', sizes.font.weight);
 export const lineHeights: readonly Size[] = sizesOf('font.line-height', sizes.font['line-height']);

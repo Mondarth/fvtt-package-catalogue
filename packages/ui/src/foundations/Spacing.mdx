@@ -1,6 +1,6 @@
 import { Meta } from '@storybook/addon-docs/blocks';
 
-import { borderWidths, cssVariable, layout, radii, space } from './tokens';
+import { borderWidths, breakpoints, cssVariable, layout, radii, space } from './tokens';
 
 <Meta title="Foundations/Spacing" />
 
@@ -84,3 +84,42 @@ means the same thing everywhere: a hairline between a label and its field, a sec
   `layout.dialog`.
 - Every page works at a phone's width, with a side gutter of `space.4` at least, and never scrolls sideways: only a
   table or code may be wider, scrolling inside its own box.
+
+## Breakpoints
+
+A component's layout changes at three widths, `breakpoint.sm` to `breakpoint.lg`, measured as the room the component
+has (a container query), not the window's: a grid in a narrow column sets out as few to a row as on a phone. Below
+`breakpoint.sm` is the narrowest layout, for a phone.
+
+<table>
+  <thead>
+    <tr>
+      <th>Token</th>
+      <th>Width</th>
+      <th>For</th>
+      <th>Property</th>
+    </tr>
+  </thead>
+  <tbody>
+    {breakpoints.map(size => (
+      <tr key={size.path}>
+        <td>
+          <code>{size.path}</code>
+        </td>
+        <td>
+          <code>{size.css}</code>
+        </td>
+        <td>{size.description}</td>
+        <td>
+          <code>{cssVariable(size.path)}</code>
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+- CSS cannot take a custom property in a query's condition (`@container (min-width: var(…))` is never true), so a
+  component writes a breakpoint's value in its `@container` rules, with a comment naming the token, and its tests hold
+  the value to the token. The custom properties are there for scripts and for reference.
+- A component that changes at a breakpoint is its own container: it sets `container-type: inline-size` on an element of
+  its own around what changes, as `Grid` does.
