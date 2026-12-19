@@ -1,3 +1,21 @@
+## [@mondarth/ui-v0.9.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.8.0...@mondarth/ui-v0.9.0) (2026-12-19)
+
+### Features
+
+* **ui:** add Tabs, Card and Grid ([d1949d1](https://github.com/Mondarth/fvtt-package-catalogue/commit/d1949d18e14eb8403f5a110a7f4f3414231c444f))
+
+### Bug Fixes
+
+* **ui:** keep a card within its grid row ([991c4c7](https://github.com/Mondarth/fvtt-package-catalogue/commit/991c4c78fecffd33f6e25c65a053e31879db8887))
+
+### Build System
+
+* **deps-dev:** Bump the svelte group across 1 directory with 6 updates ([52eab45](https://github.com/Mondarth/fvtt-package-catalogue/commit/52eab45dd4bdd7fcfaccaebb5da7caf6990db526))
+* **deps-dev:** Bump the svelte group with 2 updates ([0f6cf47](https://github.com/Mondarth/fvtt-package-catalogue/commit/0f6cf47c627fd81194a2c7f274e9415d84ec2471))
+* **deps-dev:** Bump vite ([018b364](https://github.com/Mondarth/fvtt-package-catalogue/commit/018b364f3917358e4084119fd121660329a72e9b))
+* **deps-dev:** Bump vite from 8.3.8 to 8.4.0 in the vite group ([f4ea9b8](https://github.com/Mondarth/fvtt-package-catalogue/commit/f4ea9b889bed302ce9b15e93e8c87b9a964da70b))
+* **deps-dev:** Bump vite from 8.4.0 to 8.4.1 in the vite group ([a7fe60d](https://github.com/Mondarth/fvtt-package-catalogue/commit/a7fe60d5d3bcda3027f0f41b0bfd58211c4b7877))
+
 ## [@mondarth/ui-v0.8.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/ui-v0.7.0...@mondarth/ui-v0.8.0) (2026-12-01)
 
 ### Features
