@@ -67,7 +67,7 @@ export interface Ramp {
 }
 
 /** The palette's ramps, in the order the tokens give them. */
-export const ramps: readonly Ramp[] = groupsOf(palette.palette as Group).map(([name, ramp]) => ({
+export const ramps: readonly Ramp[] = groupsOf(palette.palette).map(([name, ramp]) => ({
   name,
   description: typeof ramp.$description === 'string' ? ramp.$description : undefined,
   steps: tokensOf(ramp).map(([step, token]) => ({ step, hex: hexOf(token), pinned: token.$description })),
@@ -136,7 +136,8 @@ export interface Size {
 function sizesOf(path: string, group: Group): Size[] {
   return tokensOf(group).map(([name, token]) => ({
     path: `${path}.${name}`,
-    css: typeof token.$value === 'object' ? cssOf(token) : String(token.$value as number | string),
+    // A size is a number or a string as it is, or else a value the format writes as an object (a dimension).
+    css: typeof token.$value === 'string' || typeof token.$value === 'number' ? String(token.$value) : cssOf(token),
     description: token.$description,
   }));
 }
@@ -145,6 +146,7 @@ export const space: readonly Size[] = sizesOf('space', sizes.space);
 export const radii: readonly Size[] = sizesOf('radius', sizes.radius);
 export const borderWidths: readonly Size[] = sizesOf('border.width', sizes.border.width);
 export const layout: readonly Size[] = sizesOf('layout', sizes.layout);
+export const breakpoints: readonly Size[] = sizesOf('breakpoint', sizes.breakpoint);
 export const fontSizes: readonly Size[] = sizesOf('font.size', sizes.font.size);
 export const fontWeights: readonly Size[] = sizesOf('font.weight', sizes.font.weight);
 export const lineHeights: readonly Size[] = sizesOf('font.line-height', sizes.font['line-height']);

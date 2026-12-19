@@ -347,11 +347,7 @@ export class ProjectWorkspace {
       if (hypothetical === undefined) await deleteProject(project);
       else await deleteHypothetical(hypothetical);
       const open = this.#open;
-      if (
-        open !== null &&
-        open.project === project.id &&
-        (hypothetical === undefined || open.hypothetical === hypothetical.id)
-      )
+      if (open?.project === project.id && (hypothetical === undefined || open.hypothetical === hypothetical.id))
         this.close();
       this.#host.tell(m.project_deleted({ name: hypothetical?.name ?? project.name }), {
         label: m.saved_filter_undo(),

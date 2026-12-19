@@ -113,7 +113,7 @@ it publishable is on `dev` (`pnpm --filter @mondarth/accounts-contract build`, `
 
    npm does not check these when you save them. A mistake only shows when the release fails to publish; reading them
    back (`npm trust list <package>`) needs your second factor.
-5. **Release** (see {doc}`ci-cd`), and check the version on npm: published by GitHub Actions, with an attestation.
+5. **Release** (see [](ci-cd.md)), and check the version on npm: published by GitHub Actions, with an attestation.
 6. **Stop token publishing.** Set the package's **Publishing access** to **Require two-factor authentication and
    disallow tokens**. Trusted publishing keeps working, and nothing else can publish without your second factor.
 7. **Deprecate the placeholders**, which the release left beside it:
@@ -126,6 +126,7 @@ it publishable is on `dev` (`pnpm --filter @mondarth/accounts-contract build`, `
 There is no provenance: npm attests it only for a package published from a public repository, and this one is
 private. Nothing asks for it (no `--provenance`, no `publishConfig.provenance`), so the publish goes ahead without it.
 
+(the-container-image)=
 ## The container image
 
 The release workflow pushes `ghcr.io/mondarth/fvtt-package-catalogue` with its own `GITHUB_TOKEN`. The first release

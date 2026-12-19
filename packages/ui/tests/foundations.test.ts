@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
   borderWidths,
+  breakpoints,
   cssVariable,
   durations,
   fontFamilies,
@@ -75,5 +79,22 @@ describe('the tokens, as the foundations pages read them', () => {
     expect(durations.map(size => size.css)).toEqual(['150ms', '300ms']);
     expect(fontFamilies[0]?.css).toBe('system-ui, -apple-system, "Segoe UI", Roboto, sans-serif');
     expect(cssVariable('font.line-height.body')).toBe('--mdr-font-line-height-body');
+  });
+});
+
+describe('the breakpoints', () => {
+  it('are the tokens, narrowest first, each with what it is for', () => {
+    expect(breakpoints.map(({ path, css }) => [path, css])).toEqual([
+      ['breakpoint.sm', '36rem'],
+      ['breakpoint.md', '48rem'],
+      ['breakpoint.lg', '64rem'],
+    ]);
+    for (const breakpoint of breakpoints) expect(breakpoint.description).toBeTruthy();
+  });
+
+  it("are what Grid's container queries are written with, as a query cannot take a custom property", () => {
+    const grid = readFileSync(join(import.meta.dirname, '../src/Grid.svelte'), 'utf8');
+    const queries = [...grid.matchAll(/@container \(min-width: ([\d.]+rem)\)/g)].map(match => match[1]);
+    expect(queries).toEqual(breakpoints.map(({ css }) => css));
   });
 });
