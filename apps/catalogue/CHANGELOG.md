@@ -1,3 +1,16 @@
+## [@mondarth/fvtt-package-catalogue-v0.22.3](https://github.com/Mondarth/fvtt-package-catalogue/compare/%40mondarth%2Ffvtt-package-catalogue-v0.22.2...%40mondarth%2Ffvtt-package-catalogue-v0.22.3) (2026-12-20)
+
+### Build System
+
+* **deps-dev:** Bump @inlang/paraglide-js from 3.2.2 to 3.5.1 ([6b114db](https://github.com/Mondarth/fvtt-package-catalogue/commit/6b114dbda6b889fdfda7d4cc0a8f1788ef42cc2d))
+* **deps-dev:** Bump the database group across 1 directory with 2 updates ([8980d9f](https://github.com/Mondarth/fvtt-package-catalogue/commit/8980d9ff8f647e7a7ecca4a117bde3bbb120ecfa))
+* **deps-dev:** Bump the svelte group across 1 directory with 6 updates ([52eab45](https://github.com/Mondarth/fvtt-package-catalogue/commit/52eab45dd4bdd7fcfaccaebb5da7caf6990db526))
+* **deps-dev:** Bump vite ([018b364](https://github.com/Mondarth/fvtt-package-catalogue/commit/018b364f3917358e4084119fd121660329a72e9b))
+* **deps-dev:** move to Playwright 1.66 ([ae95c63](https://github.com/Mondarth/fvtt-package-catalogue/commit/ae95c63781cd65508e0743c79c08071a92f0b7bc)), references [#272](https://github.com/Mondarth/fvtt-package-catalogue/issues/272)
+* **deps-dev:** move to Storybook 11 ([1aa28f7](https://github.com/Mondarth/fvtt-package-catalogue/commit/1aa28f73e035b67a2e9bfafd242b839143b19def)), references [#273](https://github.com/Mondarth/fvtt-package-catalogue/issues/273)
+* **deps:** move to Node.js 26 ([43336d7](https://github.com/Mondarth/fvtt-package-catalogue/commit/43336d7770e09e96fa4cde2b7c33e4a76d6cfe02))
+* **repo:** keep the storybook.lock files Storybook 11 writes ([c8cd792](https://github.com/Mondarth/fvtt-package-catalogue/commit/c8cd7927f6289ff6c5a21467b1b6cb7f1dfe64e2))
+
 ## [@mondarth/fvtt-package-catalogue-v0.22.2](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-v0.22.1...@mondarth/fvtt-package-catalogue-v0.22.2) (2026-12-05)
 
 ### Bug Fixes
