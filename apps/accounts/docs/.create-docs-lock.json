@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "layout": {
     "name": "accounts",
     "tagPrefix": "@mondarth/accounts-v",
@@ -9,7 +9,7 @@
   "files": {
     "apps/accounts/docs/.gitignore": "eff32536eb00132c8150043b569777daf4422f1966ec58f2bf0b12151c1fadc6",
     "apps/accounts/docs/compose.yaml": "f2adaf46727b77e09b50539ee29b783cb680be7084c7bcda0ddea1f5ec21797a",
-    ".github/workflows/docs-mondarth-accounts.yml": "c1958e911b603b91b38bd3aa206fec3d85370408c02ac7829f40dc9e64679251"
+    ".github/workflows/docs-mondarth-accounts.yml": "30d437a62fc86f6f877750d684b90d84330db4081c54389112f02b3b74205101"
   },
   "scripts": {
     "docs:accounts:build": "pnpm run --if-present docs:accounts:prepare && DOCS_UID=$(id -u) DOCS_GID=$(id -g) docker compose -f apps/accounts/docs/compose.yaml run --rm --no-deps -T docs mondarth-docs html",
