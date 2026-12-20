@@ -5,10 +5,11 @@
 
 # The build runs on the builder's own platform: what it makes is JavaScript, the same for every platform, so an arm64
 # image's build is not emulated, which is slow and can stall.
-FROM --platform=$BUILDPLATFORM node:24-alpine AS build
+FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 WORKDIR /repo
-RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm, the version package.json's packageManager names, installed with npm (Node.js no longer ships corepack).
+RUN npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
 COPY packages/catalogue-contract/package.json packages/catalogue-contract/
 COPY packages/accounts-contract/package.json packages/accounts-contract/
 COPY packages/catalogue-internal-contract/package.json packages/catalogue-internal-contract/
@@ -35,7 +36,7 @@ RUN DATABASE_URL=postgres://build:build@localhost:5432/build API_KEYS=build-only
 # The runtime's package.json, written here so that the image's own stage runs nothing, and needs no emulation.
 RUN echo '{ "type": "module" }' > /repo/runtime-package.json
 
-FROM node:24-alpine
+FROM node:26-alpine
 ENV NODE_ENV=production \
     PORT=3000 \
     MIGRATIONS_DIR=/app/drizzle \

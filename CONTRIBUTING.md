@@ -7,7 +7,7 @@ depth. This file is the short version.
 
 ## Getting set up
 
-You need Node.js 24 or later, [pnpm](https://pnpm.io) 12 and Docker.
+You need Node.js 26 or later, [pnpm](https://pnpm.io) 12 and Docker.
 
 ```shell
 git clone <URL of your fork>

@@ -21,7 +21,7 @@ export function appPathsStandIn(): Plugin {
 
 const config: StorybookConfig = {
   stories: ['../src/**/*.mdx', '../src/**/*.stories.@(svelte|ts)'],
-  addons: ['@storybook/addon-svelte-csf', '@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
+  addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
   framework: '@storybook/sveltekit',
   core: { disableTelemetry: true },
   // A plugin's alias, as the SvelteKit framework's own stand-ins are: Vite puts the aliases plugins give before the

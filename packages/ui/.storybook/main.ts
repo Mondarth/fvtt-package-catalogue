@@ -2,12 +2,12 @@ import type { StorybookConfig } from '@storybook/svelte-vite';
 
 /**
  * Storybook for Mondarth's shared components: where they are reviewed, and, through the Vitest addon, tested. Stories
- * are written in Svelte (`*.stories.svelte`, with addon-svelte-csf), or in plain CSF (`*.stories.ts`) where the addon
- * cannot express one.
+ * are written in Svelte (`*.stories.svelte`, with the Svelte CSF built into the framework), or in plain CSF
+ * (`*.stories.ts`) where Svelte CSF cannot express one.
  */
 const config: StorybookConfig = {
   stories: ['../src/**/*.mdx', '../src/**/*.stories.@(svelte|ts)'],
-  addons: ['@storybook/addon-svelte-csf', '@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
+  addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
   framework: '@storybook/svelte-vite',
   core: { disableTelemetry: true },
 };

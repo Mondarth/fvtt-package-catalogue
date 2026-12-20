@@ -29,13 +29,19 @@ const ignoresMajor = (ecosystem: string, dependency: string): boolean =>
 describe('Dependabot', () => {
   it.each([
     ['npm', '@types/node'],
-    ['npm', 'conventional-changelog-conventionalcommits'],
-    ['npm', 'semantic-release'],
     ['docker', 'node'],
     ['docker-compose', 'postgres'],
   ])('leaves major updates of %s %s to be made by hand', (ecosystem, dependency) => {
     expect(ignoresMajor(ecosystem, dependency)).toBe(true);
   });
+
+  // Held for Node.js 26 and writer 9 until semantic-release 26: proposed like any other update now.
+  it.each([['semantic-release'], ['conventional-changelog-conventionalcommits']])(
+    'proposes major updates of npm %s',
+    dependency => {
+      expect(ignoresMajor('npm', dependency)).toBe(false);
+    },
+  );
 
   it('targets dev with every update', () => {
     expect(updates.map(update => (update as { 'target-branch'?: string })['target-branch'])).toEqual(

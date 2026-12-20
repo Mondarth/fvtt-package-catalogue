@@ -69,7 +69,7 @@ jobs:
     # The components' stories run as tests in Chromium (packages/ui, and the catalogue's own): in Playwright's image,
     # which has it, as the E2E tests are (e2e.yml).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --user 1001
     steps:
       - uses: actions/checkout@v7

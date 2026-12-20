@@ -1,7 +1,11 @@
 # Setting up
 
-You need Node.js 24 or later, [pnpm](https://pnpm.io) 12 and Docker. The documentation builds in a container, with
+You need Node.js 26 or later, [pnpm](https://pnpm.io) 12 and Docker. The documentation builds in a container, with
 mystmd and Mondarth's toolchain image: nothing of it is installed on the host.
+
+:::{note}
+Mondarth generally stays on the latest LTS release of Node.js, where practicable, its published packages included. The version a repository runs is in its `.nvmrc`, which CI reads and which a version manager such as fnm or nvm picks up.
+:::
 
 The catalogue and the accounts run side by side, each with its own database: the catalogue on
 <http://localhost:5173>, the accounts, where you sign in, on <http://localhost:5174>. Browsers share cookies between a
