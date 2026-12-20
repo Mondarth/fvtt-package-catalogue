@@ -54,7 +54,7 @@ updates:
       prefix: build(docker)
     ignore:
       # The image runs the Node.js the project supports (.nvmrc, engines, @types/node): an LTS line, moved by hand with
-      # them. Node.js 25 is not LTS, and ships without corepack, which the Dockerfile uses.
+      # them, as Node.js 26 was. An odd major (27) never becomes LTS.
       - dependency-name: node
         update-types: ['version-update:semver-major']
 
