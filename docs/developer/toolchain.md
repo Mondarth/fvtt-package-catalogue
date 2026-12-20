@@ -11,9 +11,9 @@
 | Paraglide JS      | 2.29    | The website's messages                                                          |
 | Vitest            | 5.0     | With `@vitest/coverage-v8`, happy-dom, `@testing-library/svelte`                |
 | Playwright        | 1.64    |                                                                                 |
-| Storybook         | 10.6    | `@storybook/svelte-vite`, addon-svelte-csf 5, a11y, docs, vitest (`packages/ui`)  |
+| Storybook         | 11.0    | `@storybook/svelte-vite` (`packages/ui`) and `@storybook/sveltekit` (the catalogue), with Svelte CSF built in; a11y, docs, vitest |
 | ESLint            | 10      | typescript-eslint's strict type-checked rules, eslint-plugin-svelte             |
-| semantic-release  | 25      | With semantic-release-monorepo                                                  |
+| semantic-release  | 26      | With semantic-release-monorepo                                                  |
 | PostgreSQL        | 18      | `postgres:18-alpine`                                                           |
 | mystmd            | 1.15    | The documentation, in `ghcr.io/mondarth/myst:0`, set up by `@mondarth/create-docs` 1 |
 

@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
   import RestoreFrame from '../../../../tests/support/RestoreFrame.svelte';

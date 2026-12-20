@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
   import { ENTRIES, UNLISTED_ENTRY, loadSample, samplePage } from '../../../../tests/support/browse-samples.js';

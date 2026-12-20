@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/svelte-vite';
   import { expect, fn, userEvent, waitFor } from 'storybook/test';
 
   import { contextMenu, openContextMenu } from './context-menu.js';
