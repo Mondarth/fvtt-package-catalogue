@@ -46,7 +46,7 @@
     "@mondarth/fvtt-package-catalogue-contract": "workspace:*",
     "@mondarth/fvtt-resolver": "^0.11.7",
     "@mondarth/ui": "workspace:*",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.0",
     "@storybook/addon-a11y": "~10.6.9",
     "@storybook/addon-docs": "~10.6.9",
     "@storybook/addon-svelte-csf": "^5.1.6",
