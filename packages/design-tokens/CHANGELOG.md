@@ -1,3 +1,11 @@
+## [@mondarth/design-tokens-v0.4.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/%40mondarth%2Fdesign-tokens-v0.4.0...%40mondarth%2Fdesign-tokens-v0.4.1) (2026-12-20)
+
+### Build System
+
+* **deps-dev:** move to Playwright 1.66 ([ae95c63](https://github.com/Mondarth/fvtt-package-catalogue/commit/ae95c63781cd65508e0743c79c08071a92f0b7bc)), references [#272](https://github.com/Mondarth/fvtt-package-catalogue/issues/272)
+* **deps:** move to Node.js 26 ([43336d7](https://github.com/Mondarth/fvtt-package-catalogue/commit/43336d7770e09e96fa4cde2b7c33e4a76d6cfe02))
+* **deps:** require Node.js 26 for the published packages ([bc8c037](https://github.com/Mondarth/fvtt-package-catalogue/commit/bc8c037442a8695d69f5b1a298cfcf8a287bd380))
+
 ## [@mondarth/design-tokens-v0.4.0](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/design-tokens-v0.3.1...@mondarth/design-tokens-v0.4.0) (2026-12-19)
 
 ### Features
