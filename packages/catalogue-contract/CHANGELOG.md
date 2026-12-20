@@ -1,3 +1,10 @@
+## [@mondarth/fvtt-package-catalogue-contract-v0.9.2](https://github.com/Mondarth/fvtt-package-catalogue/compare/%40mondarth%2Ffvtt-package-catalogue-contract-v0.9.1...%40mondarth%2Ffvtt-package-catalogue-contract-v0.9.2) (2026-12-20)
+
+### Build System
+
+* **deps:** move to Node.js 26 ([43336d7](https://github.com/Mondarth/fvtt-package-catalogue/commit/43336d7770e09e96fa4cde2b7c33e4a76d6cfe02))
+* **deps:** require Node.js 26 for the published packages ([bc8c037](https://github.com/Mondarth/fvtt-package-catalogue/commit/bc8c037442a8695d69f5b1a298cfcf8a287bd380))
+
 ## [@mondarth/fvtt-package-catalogue-contract-v0.9.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/fvtt-package-catalogue-contract-v0.9.0...@mondarth/fvtt-package-catalogue-contract-v0.9.1) (2026-12-05)
 
 ### Build System
