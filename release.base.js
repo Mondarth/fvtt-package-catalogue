@@ -14,9 +14,8 @@ export const RELEASE_RULES = [{ type: 'build', scope: 'deps', release: 'patch' }
 
 /**
  * The sections of the release notes: the preset's, with the build changes shown, so that a release
- * cut for a dependency bump says what it brings. A type is hidden both ways: by `hidden`, as the
- * preset 9 that semantic-release 25 renders with reads it, and by `effect`, as preset 10 does, so
- * that moving to semantic-release 26 (with Node.js 26) keeps the notes as they are.
+ * cut for a dependency bump says what it brings. A type is kept out of the notes by its `effect`
+ * (conventionalcommits 10; the `hidden` that 9 read is ignored now).
  */
 export const NOTE_TYPES = [
   { type: 'feat', section: 'Features' },
@@ -25,12 +24,12 @@ export const NOTE_TYPES = [
   { type: 'perf', section: 'Performance Improvements' },
   { type: 'revert', section: 'Reverts' },
   { type: 'build', section: 'Build System' },
-  { type: 'docs', section: 'Documentation', hidden: true, effect: 'hidden' },
-  { type: 'style', section: 'Styles', hidden: true, effect: 'hidden' },
-  { type: 'chore', section: 'Miscellaneous Chores', hidden: true, effect: 'hidden' },
-  { type: 'refactor', section: 'Code Refactoring', hidden: true, effect: 'hidden' },
-  { type: 'test', section: 'Tests', hidden: true, effect: 'hidden' },
-  { type: 'ci', section: 'Continuous Integration', hidden: true, effect: 'hidden' },
+  { type: 'docs', section: 'Documentation', effect: 'hidden' },
+  { type: 'style', section: 'Styles', effect: 'hidden' },
+  { type: 'chore', section: 'Miscellaneous Chores', effect: 'hidden' },
+  { type: 'refactor', section: 'Code Refactoring', effect: 'hidden' },
+  { type: 'test', section: 'Tests', effect: 'hidden' },
+  { type: 'ci', section: 'Continuous Integration', effect: 'hidden' },
 ];
 
 /**
