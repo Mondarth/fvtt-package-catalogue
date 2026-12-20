@@ -46,7 +46,7 @@
     "@mondarth/fvtt-package-catalogue-contract": "workspace:*",
     "@mondarth/fvtt-resolver": "^0.11.7",
     "@mondarth/ui": "workspace:*",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@storybook/addon-a11y": "~11.0.7",
     "@storybook/addon-docs": "~11.0.7",
     "@storybook/addon-vitest": "~11.0.7",

@@ -41,7 +41,7 @@
     "@mondarth/accounts-contract": "workspace:*",
     "@mondarth/catalogue-internal-contract": "workspace:*",
     "@mondarth/ui": "workspace:*",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@sveltejs/adapter-node": "^6.0.7",
     "@sveltejs/kit": "^3.5.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

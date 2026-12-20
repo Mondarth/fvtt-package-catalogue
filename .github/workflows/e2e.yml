@@ -31,7 +31,7 @@ jobs:
     # a slow Ubuntu mirror, most evenings after about 18:00 UTC, for longer than the job's timeout. Its version is the
     # lockfile's Playwright (tests/config/playwright-image.test.ts). Firefox will not run as root.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --user 1001
     # The catalogue's PostgreSQL and the accounts', as tests/e2e/compose.yaml has them on a developer's machine: a job in a
     # container cannot run compose. GitHub prints their logs as the job ends.
@@ -106,7 +106,7 @@ jobs:
     timeout-minutes: 20
     # In Playwright's image, as the catalogue's.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --user 1001
     # Its PostgreSQL, as its tests/e2e/compose.yaml has it.
     services:
