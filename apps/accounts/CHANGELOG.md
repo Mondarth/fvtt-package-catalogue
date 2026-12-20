@@ -1,3 +1,15 @@
+## [@mondarth/accounts-v0.10.2](https://github.com/Mondarth/fvtt-package-catalogue/compare/%40mondarth%2Faccounts-v0.10.1...%40mondarth%2Faccounts-v0.10.2) (2026-12-20)
+
+### Build System
+
+* **deps-dev:** Bump @inlang/paraglide-js from 3.2.2 to 3.5.1 ([6b114db](https://github.com/Mondarth/fvtt-package-catalogue/commit/6b114dbda6b889fdfda7d4cc0a8f1788ef42cc2d))
+* **deps-dev:** Bump better-auth from 1.7.29 to 1.7.30 ([41cc523](https://github.com/Mondarth/fvtt-package-catalogue/commit/41cc523594b63a36a22b397de9e9e6e266b1c482))
+* **deps-dev:** Bump the database group across 1 directory with 2 updates ([8980d9f](https://github.com/Mondarth/fvtt-package-catalogue/commit/8980d9ff8f647e7a7ecca4a117bde3bbb120ecfa))
+* **deps-dev:** Bump the svelte group across 1 directory with 6 updates ([52eab45](https://github.com/Mondarth/fvtt-package-catalogue/commit/52eab45dd4bdd7fcfaccaebb5da7caf6990db526))
+* **deps-dev:** Bump vite ([018b364](https://github.com/Mondarth/fvtt-package-catalogue/commit/018b364f3917358e4084119fd121660329a72e9b))
+* **deps-dev:** move to Playwright 1.66 ([ae95c63](https://github.com/Mondarth/fvtt-package-catalogue/commit/ae95c63781cd65508e0743c79c08071a92f0b7bc)), references [#272](https://github.com/Mondarth/fvtt-package-catalogue/issues/272)
+* **deps:** move to Node.js 26 ([43336d7](https://github.com/Mondarth/fvtt-package-catalogue/commit/43336d7770e09e96fa4cde2b7c33e4a76d6cfe02))
+
 ## [@mondarth/accounts-v0.10.1](https://github.com/Mondarth/fvtt-package-catalogue/compare/@mondarth/accounts-v0.10.0...@mondarth/accounts-v0.10.1) (2026-12-17)
 
 ### Bug Fixes
