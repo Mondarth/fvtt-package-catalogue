@@ -17,7 +17,7 @@ export default defineConfig({
     },
     outDir: 'build/worker',
     emptyOutDir: true,
-    target: 'node24',
+    target: 'node26',
     sourcemap: true,
   },
   define: DEFINE,

@@ -9,7 +9,7 @@ export default defineConfig({
     ssr: 'src/migrate.ts',
     outDir: 'build',
     emptyOutDir: false,
-    target: 'node24',
+    target: 'node26',
     sourcemap: true,
     rolldownOptions: { output: { entryFileNames: 'migrate.js' } },
   },

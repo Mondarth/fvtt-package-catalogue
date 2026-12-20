@@ -1,6 +1,6 @@
 # Setting up
 
-You need Node.js 24 or later, [pnpm](https://pnpm.io) 12 and Docker. The documentation builds in a container, with
+You need Node.js 26 or later, [pnpm](https://pnpm.io) 12 and Docker. The documentation builds in a container, with
 mystmd and Mondarth's toolchain image: nothing of it is installed on the host.
 
 The catalogue and the accounts run side by side, each with its own database: the catalogue on
