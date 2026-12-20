@@ -152,8 +152,9 @@ Type, Spacing, Motion, Wording and Accessibility. The colour, type, spacing and 
 the house style of every message the applications show; Accessibility is what every component and page must do, and
 what is checked.
 
-Each component has its stories beside it, `<Component>.stories.svelte`, written with
-[addon-svelte-csf](https://github.com/storybookjs/addon-svelte-csf); a story it cannot express is written in plain
+Each component has its stories beside it, `<Component>.stories.svelte`, written in
+[Svelte CSF](https://github.com/storybookjs/addon-svelte-csf), built into Storybook's Svelte frameworks (`defineMeta`
+from `@storybook/svelte-vite`, or `@storybook/sveltekit` in an app); a story it cannot express is written in plain
 CSF, `<Component>.stories.ts`. The release publishes the Storybook with this documentation, at
 [`storybook/`][storybook], where an application's own Storybook can
 compose it.
