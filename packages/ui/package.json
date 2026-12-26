@@ -71,15 +71,15 @@
     "smoke": "node scripts/smoke.ts"
   },
   "peerDependencies": {
-    "svelte": "^5.61.1"
+    "svelte": "^5.63.0"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "~11.0.7",
     "@storybook/addon-docs": "~11.0.7",
     "@storybook/addon-vitest": "~11.0.7",
     "@storybook/svelte-vite": "~11.0.7",
-    "@sveltejs/package": "^3.0.3",
-    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@sveltejs/package": "^4.0.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/svelte": "^5.4.2",
     "@testing-library/user-event": "^14.6.15",
@@ -90,8 +90,8 @@
     "happy-dom": "^21.0.4",
     "playwright": "^1.66.1",
     "storybook": "~11.0.7",
-    "svelte": "^5.61.1",
-    "svelte-check": "^4.8.1",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript7": "npm:typescript@^7.0.2",
     "vite": "^8.4.4",
