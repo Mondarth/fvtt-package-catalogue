@@ -84,7 +84,7 @@ jobs:
           done
       - name: Upload the contract's coverage to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: packages/catalogue-contract/coverage/lcov.info
           flags: contract
@@ -92,7 +92,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload the accounts contract's coverage to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: packages/accounts-contract/coverage/lcov.info
           flags: accounts-contract
@@ -100,7 +100,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload the design tokens' coverage to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: packages/design-tokens/coverage/lcov.info
           flags: design-tokens
@@ -108,7 +108,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload the shared UI's coverage to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: packages/ui/coverage/lcov.info
           flags: ui
@@ -116,7 +116,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload the catalogue's coverage to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: apps/catalogue/coverage/lcov.info
           flags: catalogue
@@ -124,7 +124,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload the accounts' coverage to Codecov
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: apps/accounts/coverage/lcov.info
           flags: accounts
